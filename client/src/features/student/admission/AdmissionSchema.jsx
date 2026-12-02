@@ -1,20 +1,15 @@
 /* ------------------------------------------------------------------ */
 /* Admission form schema — the 104 fields, grouped in the 8 steps.     */
-/* The dropdown lists below are SAMPLE values: replace them with the   */
-/* lists from your database / API.                                     */
+/* The dropdown values are the ones the server accepts                 */
+/* (server/src/utils/constants.js); the class list is the programmes   */
+/* open for admission, loaded from the server.                         */
 /* ------------------------------------------------------------------ */
 
-export const CLASSES = [
-  { name: "F.Y.B.A.", section: "Arts" },
-  { name: "M.A. Part I", section: "Arts" },
-  { name: "F.Y.B.Com.", section: "Commerce" },
-  { name: "F.Y.B.B.A.", section: "Commerce" },
-  { name: "F.Y.B.B.A.(C.A.)", section: "Commerce" },
-  { name: "M.Com. Part I", section: "Commerce" },
-  { name: "F.Y.B.Sc.", section: "Science" },
-  { name: "F.Y.B.C.A.(Science)", section: "Science" },
-  { name: "M.Sc. Part I", section: "Science" },
-];
+// Programmes open for admission: [{ id, name, section }]. Filled from the server by setAdmissionClasses().
+export const CLASSES = [];
+export function setAdmissionClasses(list) {
+  CLASSES.splice(0, CLASSES.length, ...(list || []));
+}
 
 // Same departments as the college website's Departments pages
 export const DEPARTMENTS = {
@@ -23,7 +18,25 @@ export const DEPARTMENTS = {
   Science: ["BCA (Science)", "Computer Science", "Chemistry", "Microbiology", "Statistics", "Electronics", "Physics", "Zoology", "Biotechnology", "Mathematics", "Botany", "Environmental Science"],
 };
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// Server enums (server/src/utils/constants.js).
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ADMISSION_TYPES = ["Provisional"];
+const DIVISION_TYPES = ["P.N.G.", "Grantable"];
+const FEES_CATEGORIES = ["PAYING", "OTHER STATE", "N.R.I.", "SAARC", "FOREIGNER", "PM J&K SCH."];
+const GENDERS = ["Male", "Female", "Transgender"];
+const MARITAL_STATUSES = ["Single", "Married", "Divorced", "Separated", "Widow/Widower"];
+const HANDICAPS = ["No", "Acid Attack Victim", "Autism Spectrum Disorder", "Blind", "Cerebral Palsy", "Chronic Neurological Conditions", "Deaf", "Dumb", "Dwarfism", "Hearing Imairment", "Hemophilia", "Intellectual Disability - Mentally", "L.D.", "Leprosy Cured Persons", "Locomotor Disability", "Low Vision/Partial Blind", "Mental Illness", "Multiple Disabilities", "Multiple Sclerosis", "Muscular Dystrophy", "Orthopedic", "Orthopedic Disability", "Parkinsons Disease", "Sickle Cell Disease", "Spastic", "Specific Learning Disability", "Speech and Language Disability", "Thalassemia / Cancer"];
+const RELIGIONS = ["BUDDHIST", "CHRISTIAN", "HINDU", "ISLAM", "ISLAM-MUSLIM", "JAIN", "JUDAISM", "MUSLIM", "PARSI", "SIKH"];
+const CASTE_CATEGORIES = ["OPEN", "EWS", "NT-B", "NT-C", "NT-D", "OBC", "SBC", "SC", "SEBC", "ST", "VJ-A"];
+const MINORITY_TYPES = ["Religious", "Linguistic", "No"];
+const MINORITY_DETAILS = ["Buddhist", "Christian", "Jain", "Muslim", "Navbodh", "Parsi", "Sikh"];
+const ELIGIBILITIES = ["Foreigner", "J & K Quota", "N.R.I.", "Other Board/Other University", "Other Institute/College", "Other State", "P.I.O.", "SAARC", "Same Institute/College"];
+const STATES_OF_RESIDENCE = ["Maharashtra", "Out Of Maharastra"];
+const EXAM_RESULTS = ["-", "A Grade", "A.T.K.T.", "A+ Grade", "Appeared", "B Grade", "B+ Grade", "C Grade", "C+ Grade", "D Grade", "D+ Grade", "Distinction", "Fail", "I Class", "II Class", "O Grade", "Pass Class"];
+const EXAM_ATTEMPTS = ["1st", "2nd", "3rd", "4th", "5th"];
+const PASSPORT_TYPES = ["P"];
+const VISA_NATURES = ["-", "Business", "Conference", "Employment", "Entry", "Journalist", "Other", "Student", "Tourist", "Transit"];
+const VISA_ENTRIES = ["Double", "Multiple", "Single", "Triple"];
 const YN = ["Yes", "No"];
 const COUNTRIES = ["India", "Other"];
 const TALUKAS = ["Haveli", "Pune City", "Mulshi", "Maval", "Khed", "Baramati", "Other"];
@@ -52,12 +65,12 @@ export const STEPS = [
   {
     id: "admission", title: "Admission Form Information", short: "Admission",
     fields: [
-      sel("class", "Select Class", CLASSES.map((c) => c.name)),
-      sel("admissionType", "Admission Type", ["New Admission", "Re-admission", "Transfer / Migration", "Direct Second Year"]),
+      sel("class", "Select Class", () => CLASSES.map((c) => c.name)),
+      sel("admissionType", "Admission Type", ADMISSION_TYPES),
       f("section", "Section", "text", { readOnly: true, auto: (v) => sectionOf(v) }),
       f("classShown", "Class", "text", { readOnly: true, auto: (v) => v.class || "" }),
-      sel("divisionType", "Division Type", ["Regular", "Self Finance", "Evening"]),
-      sel("feesCategory", "Fees Category", ["Open", "OBC", "SC", "ST", "VJ/NT", "SBC", "EWS", "Minority"]),
+      sel("divisionType", "Division Type", DIVISION_TYPES),
+      sel("feesCategory", "Fees Category", FEES_CATEGORIES),
       f("abcId", "Acad. Bank of Credits (ABC ID) / APAAR ID", "text", { req: false, pattern: P12, msg: "ABC ID must be 12 digits", inputMode: "numeric", maxLength: 12 }),
       f("aadhaar", "Aadhaar Card Number", "text", { pattern: P12, msg: "Aadhaar must be 12 digits", inputMode: "numeric", maxLength: 12 }),
     ],
@@ -71,7 +84,7 @@ export const STEPS = [
       f("noMiddle", "I don't have middle name", "checkbox", { req: false }),
       sel("nameFormat", "Full Name Format", ["Surname First Middle", "First Middle Surname"]),
       f("fullName", "Student's Full Name (As per last mark sheet)", "text", { auto: composeName, hint: "Filled automatically — edit if it differs from your mark sheet" }),
-      sel("gender", "Gender", ["Female", "Male", "Other"]),
+      sel("gender", "Gender", GENDERS),
       f("addr1", "Student's Address Line One (Local Address)", "text", { wide: true }),
       f("addr2", "Student's Address Line Two (Local Address)", "text", { wide: true }),
       sel("country", "Country", COUNTRIES),
@@ -87,16 +100,16 @@ export const STEPS = [
       sel("birthCountry", "Birth Place Country", COUNTRIES),
       sel("nationality", "Nationality", ["Indian", "Other"]),
       sel("motherTongue", "Mother Tongue", ["Marathi", "Hindi", "Urdu", "English", "Gujarati", "Kannada", "Other"]),
-      sel("marital", "Marital Status", ["Unmarried", "Married"]),
+      sel("marital", "Marital Status", MARITAL_STATUSES),
       sel("bloodGroup", "Blood Group", ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]),
-      sel("handicap", "Handicap", ["No", "Yes"]),
-      sel("religion", "Religion", ["Islam", "Hinduism", "Christianity", "Buddhism", "Jainism", "Sikhism", "Other"]),
+      sel("handicap", "Handicap", HANDICAPS),
+      sel("religion", "Religion", RELIGIONS),
       sel("caste", "Caste", ["Not Applicable", "Other (as per certificate)"]),
       sel("subCaste", "Sub Caste", ["Not Applicable", "Other (as per certificate)"]),
-      sel("casteCategory", "Caste Category", ["Open", "OBC", "SC", "ST", "VJ/NT", "SBC", "EWS", "Other"]),
+      sel("casteCategory", "Caste Category", CASTE_CATEGORIES),
       f("casteValidity", "Caste Validity No.", "text", { hint: "Enter NA if not applicable" }),
-      sel("isMinority", "Is Minority?", YN),
-      sel("minorityDetail", "Minority Detail", ["Muslim", "Christian", "Sikh", "Buddhist", "Jain", "Parsi"], { showIf: (v) => v.isMinority === "Yes" }),
+      sel("isMinority", "Is Minority?", MINORITY_TYPES),
+      sel("minorityDetail", "Minority Detail", MINORITY_DETAILS, { showIf: (v) => !!v.isMinority && v.isMinority !== "No" }),
     ],
   },
   {
@@ -125,8 +138,8 @@ export const STEPS = [
       f("lastClass", "Last Attended Class"),
       f("lastInstitute", "Last Attended Institute Name", "text", { wide: true }),
       f("lastBoard", "Last Attended Board/University Name", "text", { wide: true }),
-      sel("eligibility", "Eligibility", ["Eligible", "Provisionally Eligible", "Not Applicable"]),
-      sel("stateOfResidence", "State Of Residence", ["Maharashtra", "Karnataka", "Gujarat", "Goa", "Madhya Pradesh", "Uttar Pradesh", "Other"]),
+      sel("eligibility", "Eligibility", ELIGIBILITIES),
+      sel("stateOfResidence", "State Of Residence", STATES_OF_RESIDENCE),
       f("lastExam", "Last Qualified Examination"),
       sel("passMonth", "Last Exam Passing Month", MONTHS),
       f("passYear", "Last Exam Passing Year", "text", { pattern: P4, msg: "Enter a 4-digit year", inputMode: "numeric", maxLength: 4 }),
@@ -136,8 +149,8 @@ export const STEPS = [
         readOnly: true,
         auto: (v) => (+v.outOf > 0 && v.obtained !== undefined && v.obtained !== "" ? ((+v.obtained / +v.outOf) * 100).toFixed(2) + "%" : ""),
       }),
-      sel("result", "Last Exam Result", ["Pass", "Pass with ATKT", "Fail"]),
-      sel("attempt", "Last Exam Attempt", ["First", "Second", "Third", "More than three"]),
+      sel("result", "Last Exam Result", EXAM_RESULTS),
+      sel("attempt", "Last Exam Attempt", EXAM_ATTEMPTS),
       f("seatNo", "Last Exam Seat No."),
       f("tcNo", "T.C/L.C. No.", "text", { req: false }),
       dt("tcDate", "T.C/L.C. Issue Date", { req: false }),
@@ -150,7 +163,7 @@ export const STEPS = [
     id: "passport", title: "Passport Information", short: "Passport",
     fields: [
       f("passportNA", "Click Here if Not Applicable to You", "checkbox", { req: false }),
-      pp(sel("passportType", "Passport Type", ["Ordinary", "Official", "Diplomatic"])),
+      pp(sel("passportType", "Passport Type", PASSPORT_TYPES)),
       pp(sel("passCountry", "Country", COUNTRIES)),
       pp(f("countryCode", "Country Code")),
       pp(f("passportNo", "Passport Number")),
@@ -158,9 +171,9 @@ export const STEPS = [
       pp(dt("ppIssue", "Issue Date")),
       pp(dt("ppExpiry", "Expiry Date")),
       pp(f("visaNo", "Visa No.")),
-      pp(sel("visaNature", "Nature Of Visa", ["Student", "Tourist", "Other"])),
+      pp(sel("visaNature", "Nature Of Visa", VISA_NATURES)),
       pp(f("visaIssuedAt", "Issued At")),
-      pp(sel("visaEntries", "No. Of Entries", ["Single", "Double", "Multiple"])),
+      pp(sel("visaEntries", "No. Of Entries", VISA_ENTRIES)),
       pp(dt("visaIssue", "Visa Issue Date")),
       pp(dt("visaExpiry", "Visa Expiry Date")),
       pp(f("uniLetterNo", "University Letter No.")),
@@ -200,7 +213,7 @@ export const STEPS = [
 ];
 
 export const INITIAL_VALUES = {
-  country: "India", birthCountry: "India", nationality: "Indian", marital: "Unmarried", handicap: "No",
+  country: "India", birthCountry: "India", nationality: "Indian", marital: "Single", handicap: "No",
   nameFormat: "Surname First Middle", passportNA: true, sameAddress: false, noMiddle: false,
 };
 

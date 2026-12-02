@@ -213,27 +213,6 @@ const StudentHallTickets = lazy(
 const StudentResults = lazy(() => import("../features/student/Results"));
 const StudentFees = lazy(() => import("../features/student/Fees"));
 const StudentNotices = lazy(() => import("../features/student/Notices"));
-const ApplicantDashboard = lazy(
-  () => import("../features/applicant/ApplicantDashboard"),
-);
-const ApplicantApplication = lazy(
-  () => import("../features/applicant/MyApplication"),
-);
-const ApplicantDocuments = lazy(
-  () => import("../features/applicant/Documents"),
-);
-const ApplicantStatus = lazy(
-  () => import("../features/applicant/ApplicationStatus"),
-);
-const ApplicantPayments = lazy(
-  () => import("../features/applicant/Payments"),
-);
-const ApplicantNotifications = lazy(
-  () => import("../features/applicant/Notifications"),
-);
-const ApplicantProfile = lazy(
-  () => import("../features/applicant/Profile"),
-);
 
 const NAACPage = lazy(
   () => import("../features/public-website/pages/NAACPage")
@@ -312,15 +291,11 @@ const ROLE_PAGES = {
     fees: StudentFees,
     notices: StudentNotices,
   },
-  applicant: {
-    application: ApplicantApplication,
-    documents: ApplicantDocuments,
-    status: ApplicantStatus,
-    payments: ApplicantPayments,
-    notifications: ApplicantNotifications,
-    profile: ApplicantProfile,
-  },
 };
+
+// Applicants (registered, not admitted yet) use the student portal: they fill the admission form there.
+// Their role becomes "student" when the admission office creates their student record.
+const EXTRA_ROLES = { student: ["applicant"] };
 
 const ROLE_ROUTES = [
   { role: "superAdmin", path: "/super-admin", dashboard: SuperAdminDashboard },
@@ -342,7 +317,6 @@ const ROLE_ROUTES = [
   { role: "hod", path: "/hod", dashboard: HODDashboard },
   { role: "teacher", path: "/teacher", dashboard: TeacherDashboard },
   { role: "student", path: "/student", dashboard: StudentDashboard },
-  { role: "applicant", path: "/applicant", dashboard: ApplicantDashboard },
 ];
 function TeacherRouteLayout() {
   const { user } = useAuth();
@@ -396,6 +370,8 @@ export default function AppRoutes() {
 <Route path="/iqac/naac" element={<NAACPage />} />
 <Route path="/iqac/nirf" element={<NIRFPage />} />
 <Route path="/contact" element={<ContactPage />} />
+        {/* The old applicant pages were removed; old links open the student portal. */}
+        <Route path="/applicant/*" element={<Navigate to="/student/dashboard" replace />} />
 
         {ROLE_ROUTES.map(({ role, path, dashboard: Dashboard }) => {
           const navItems = navigationByRole[role] ?? [];
@@ -408,7 +384,7 @@ export default function AppRoutes() {
               key={role}
               path={path}
               element={
-                <ProtectedRoute allowedRoles={[role]}>
+                <ProtectedRoute allowedRoles={[role, ...(EXTRA_ROLES[role] ?? [])]}>
                   <Layout />
                 </ProtectedRoute>
               }

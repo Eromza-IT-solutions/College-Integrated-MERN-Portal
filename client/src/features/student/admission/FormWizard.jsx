@@ -14,14 +14,30 @@ function FileField({ fld, v, set, error, label }) {
   const input = useRef();
   const [msg, setMsg] = useState("");
 
+  // The college needs the photo at exactly 80 x 100 pixels and the signature at 80 x 50 (the server checks this too).
+  const SIZE = { photo: [80, 100], signature: [80, 50] }[fld.id];
+
   const pick = (file) => {
     if (!file) return;
     if (!/^image\/jpe?g$/.test(file.type)) return setMsg("Only JPEG / JPG files are accepted");
     if (file.size > 500 * 1024) return setMsg("File must be smaller than 500 KB");
     const r = new FileReader();
     r.onload = () => {
-      setMsg("");
-      set(fld.id, { name: file.name, size: Math.round(file.size / 1024), data: r.result });
+      const keep = () => {
+        setMsg("");
+        set(fld.id, { name: file.name, size: Math.round(file.size / 1024), data: r.result, file });
+      };
+      if (!SIZE) return keep();
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth !== SIZE[0] || img.naturalHeight !== SIZE[1]) {
+          setMsg(`The image must be exactly ${SIZE[0]} x ${SIZE[1]} pixels (this one is ${img.naturalWidth} x ${img.naturalHeight})`);
+          return;
+        }
+        keep();
+      };
+      img.onerror = () => setMsg("This image could not be read. Choose another JPEG file.");
+      img.src = r.result;
     };
     r.readAsDataURL(file);
   };
@@ -260,6 +276,10 @@ export default function FormWizard({ mode = "fill" }) {
         const app = await submitApplication(v);
         setDone({ ref: app.ref });
       }
+    } catch (err) {
+      // Show the server's answer (for example a missing field or a rejected file) in the form's notice.
+      const fields = (err?.errors || err?.cause?.response?.data?.error?.errors || []).map((e) => e.field).filter(Boolean);
+      setNotice(`${err?.message || "The application could not be saved."}${fields.length ? ` (${fields.join(", ")})` : ""}`);
     } finally {
       setBusy(false);
     }

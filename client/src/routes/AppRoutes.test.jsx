@@ -4,31 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../context/AuthContext";
 import AppRoutes from "./AppRoutes";
 
-// Applicant pages load the applicant's own records first; give them an API answer so the routes render.
-vi.mock("../services/applicantPortalApi", () => {
-  const profile = { applicationId: "ADM2026001", name: "Test User", program: "B.Com", submitted: "—", stage: "Application submitted", status: "under review", nextStep: "—", counselor: "Admission office" };
-  return {
-    loadApplicantWorkspace: vi.fn().mockResolvedValue({
-      applicationId: "app-1",
-      userId: "user-1",
-      applicantKpis: [],
-      applicantProfile: profile,
-      applicantTimeline: [],
-      applicantDocuments: [],
-      applicantPayment: { amount: 0, status: "not due", dueDate: "—", reference: "ADM2026001" },
-      applicantNotices: [],
-      applicantApplication: { ...profile, email: "—", phone: "—", dateOfBirth: "—", gender: "—", category: "—", specialization: "—", previousSchool: "—", previousBoard: "—", previousPercentage: "—", address: "—", guardian: "—", guardianPhone: "—" },
-      applicantPaymentHistory: [],
-      applicantPersonalProfile: { name: "Test User", email: "—", phone: "—", dateOfBirth: "—", gender: "—", address: "—", guardian: "—", guardianPhone: "—", preferredContact: "Email", status: "active" },
-    }),
-    DOCUMENT_TYPE_BY_NAME: {},
-    uploadApplicantDocument: vi.fn(),
-    saveApplicantContact: vi.fn(),
-    markAllNotificationsRead: vi.fn(),
-    markNotificationRead: vi.fn(),
-  };
-});
-
 afterEach(cleanup);
 
 function authValue(role) {
@@ -203,15 +178,9 @@ const roleSecondaryRoutes = [
   ["student", "/student/results", "Results"],
   ["student", "/student/fees", "Fees"],
   ["student", "/student/notices", "Notices"],
-  ["applicant", "/applicant/application", "My Application"],
-  ["applicant", "/applicant/documents", "Documents"],
-  ["applicant", "/applicant/status", "Application Status"],
-  ["applicant", "/applicant/payments", "Payments"],
-  ["applicant", "/applicant/notifications", "Notifications"],
-  ["applicant", "/applicant/profile", "Profile"],
 ];
 
-describe("teacher, student, and applicant secondary routes", () => {
+describe("teacher and student secondary routes", () => {
   it.each(roleSecondaryRoutes)(
     "renders %s route %s",
     async (role, path, heading) => {
@@ -238,8 +207,14 @@ describe("role dashboard routes", () => {
     await expectPageHeading("Student Dashboard");
   });
 
-  it("renders the applicant dashboard route", async () => {
+  // Applicants have no separate dashboard any more: they use the student portal (admission form, fee payment).
+  it("sends an applicant to the student dashboard", async () => {
+    renderRoute("applicant", "/student/dashboard");
+    await expectPageHeading("Student Dashboard");
+  });
+
+  it("redirects old applicant links to the student dashboard", async () => {
     renderRoute("applicant", "/applicant/dashboard");
-    await expectPageHeading("Applicant Dashboard");
+    await expectPageHeading("Student Dashboard");
   });
 });

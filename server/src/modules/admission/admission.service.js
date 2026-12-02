@@ -649,7 +649,7 @@ async function verifyDocument(req, id, body) {
   await notify(application.applicantUserId, {
     title: body.approve ? 'Document verified' : 'Document needs to be uploaded again',
     message: body.approve ? `Your ${document.type} document was verified.` : `Your ${document.type} document was rejected${body.note ? `: ${body.note}` : '.'} Please upload it again.`,
-    category: 'document', link: '/applicant/documents',
+    category: 'document', link: '/student/dashboard',
   });
   return documentView(document);
 }
@@ -674,7 +674,7 @@ async function approveApplication(req, id) {
     entityId: updated._id,
     details: { feeAmountPaise: updated.feeAmountPaise, feeDueAt: updated.feeDueAt },
   });
-  await notify(updated.applicantUserId, { title: 'Application approved', message: `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`, category: 'admission', link: '/applicant/payments' });
+  await notify(updated.applicantUserId, { title: 'Application approved', message: `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`, category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -687,7 +687,7 @@ async function waitlistApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/applicant/status' });
+  await notify(updated.applicantUserId, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -700,7 +700,7 @@ async function returnApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/applicant/application' });
+  await notify(updated.applicantUserId, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -713,7 +713,7 @@ async function rejectApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/applicant/status' });
+  await notify(updated.applicantUserId, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -726,7 +726,7 @@ async function cancelApplication(req, id, body) {
     entityId: updated._id,
     details: { reason: body.reason },
   });
-  await notify(updated.applicantUserId, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/applicant/status' });
+  await notify(updated.applicantUserId, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 

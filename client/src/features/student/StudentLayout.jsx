@@ -36,6 +36,8 @@ import {
   loadExamWorkspace, loadPaymentsWorkspace, loadAdmissionWorkspace, submitExamFormSelection, payExamFormFee,
   saveMyAbcId, uploadMyPhoto, requestRevaluation, payStudentDues,
 } from "../../services/studentPortalApi";
+import { setApplicantMode } from "../../services/studentApi";
+import { saveApplicantApplication } from "../../services/admissionFormApi";
 import { PaymentsProvider } from "./payments/PaymentsShared";
 import BrochureCodes from "./payments/BrochureCodes";
 import PayAdmissionFee from "./payments/PayAdmissionFee";
@@ -46,6 +48,10 @@ import DownloadCollegeReceipts from "./payments/DownloadCollegeReceipts";
 
 export default function StudentLayout() {
  const { logout, user } = useAuth();
+  // A registered applicant (not admitted yet) uses this portal to fill the admission form and follow it.
+  // Set before the pages below load their data, so student-only calls answer "nothing yet" for them.
+  const isApplicant = user?.role === "applicant";
+  setApplicantMode(isApplicant);
   // const [activePage, setActivePage] = useState("dashboard");
   const { pathname } = useLocation();
   const routePage = pathname.startsWith("/student/") ? pathname.slice("/student/".length) : "dashboard";
@@ -101,7 +107,18 @@ export default function StudentLayout() {
   student={admWs.data?.student}
   academicYear={admWs.data?.academicYear}
   initialApplication={admWs.data?.application || null}
-  onSubmitApplication={() => Promise.reject(new Error("Your admission is already confirmed. Please contact the admission office to change your details."))}
+  initialDraft={admWs.data?.draft || null}
+  fees={admWs.data?.fees}
+  dates={admWs.data?.dates}
+  onPayFee={() => setActivePage("payments/pay-admission-fee")}
+  onSubmitApplication={(app) =>
+    isApplicant
+      ? saveApplicantApplication({ values: app.values, previous: app.id ? app : null, draftId: admWs.data?.draftId }).then((saved) => {
+          payWs.reload();
+          return saved;
+        })
+      : Promise.reject(new Error("Your admission is already confirmed. Please contact the admission office to change your details."))
+  }
   onNavigate={(id) =>
     setActivePage(
       id === "fill" ? "admission/fill-form" :

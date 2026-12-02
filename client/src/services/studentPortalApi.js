@@ -8,11 +8,14 @@ import {
   fetchExamForm,
   fetchExamEligibility,
   fetchHallTickets,
+  fetchExamForms,
   startExamForm,
   saveExamFormSubjects,
   continueExamForm,
+  isApplicantMode,
 } from "./studentApi";
 import { fetchMemberNotices } from "./websiteApi";
+import { loadApplicantAdmission, findApplicationAwaitingFee } from "./admissionFormApi";
 
 // Real data for the student portal (dashboard, profile, examinations, payments and admission pages).
 // Every call is limited by the server to the signed-in student's own records.
@@ -28,7 +31,8 @@ const t12 = (t) => {
 const safe = (promise, fallback) => Promise.resolve(promise).then((value) => value ?? fallback).catch(() => fallback);
 
 // ---------------------------------------------------------------- self-service endpoints
-export const fetchMyProfile = async () => dataOf(await http.get("/students/me/profile"));
+// An applicant has no student record yet, so there is no student profile, photo, ABC ID or revaluation.
+export const fetchMyProfile = async () => (isApplicantMode() ? {} : dataOf(await http.get("/students/me/profile")));
 export const saveMyAbcId = async (abcId) => dataOf(await http.patch("/students/me/abc-id", { abcId }));
 export async function uploadMyPhoto(file) {
   const form = new FormData();
@@ -39,12 +43,14 @@ export async function fetchMyPhotoUrl() {
   const response = await http.get("/students/me/photo", { responseType: "blob" });
   return URL.createObjectURL(response.data);
 }
-export const listMyRevaluations = async () => dataOf(await http.get("/revaluations", { params: { limit: 100 } }));
+export const listMyRevaluations = async () => (isApplicantMode() ? [] : dataOf(await http.get("/revaluations", { params: { limit: 100 } })));
 export const requestRevaluation = async (body) => dataOf(await http.post("/revaluations", body));
 // GET /payments needs a purpose; a student has both admission and exam payments (own records only).
+// An applicant only has the admission payment.
 export async function listMyPayments() {
+  const purposes = isApplicantMode() ? ["admission"] : ["admission", "exam"];
   const [admission, exam] = await Promise.all(
-    ["admission", "exam"].map((purpose) => http.get("/payments", { params: { purpose, limit: 100 } }).then(dataOf)),
+    purposes.map((purpose) => http.get("/payments", { params: { purpose, limit: 100 } }).then(dataOf)),
   );
   return [...(admission || []), ...(exam || [])];
 }
@@ -60,7 +66,7 @@ export async function loadStudentDashboard() {
     safe(fetchHallTickets(), []),
     safe(fetchMemberNotices({ limit: 4 }), { items: [] }),
     safe(listMyPayments(), []),
-    safe(http.get("/exam-forms", { params: { limit: 100 } }).then(dataOf), []),
+    safe(fetchExamForms(), []),
   ]);
 
   const sgpas = (results || []).map((r) => Number(r.sgpa)).filter((n) => Number.isFinite(n));
@@ -247,15 +253,20 @@ export async function payExamFormFee(workspace) {
 const PURPOSE_TITLE = { admission: "Admission fee", exam: "Examination fee" };
 
 export async function loadPaymentsWorkspace() {
-  const [overview, payments, forms, eligibility] = await Promise.all([
+  const [overview, payments, forms, eligibility, awaitingFee] = await Promise.all([
     fetchStudentOverview(),
     listMyPayments(),
-    safe(http.get("/exam-forms", { params: { limit: 100 } }).then(dataOf), []),
+    safe(fetchExamForms(), []),
     safe(fetchExamEligibility(), []),
+    isApplicantMode() ? safe(findApplicationAwaitingFee(), null) : null,
   ]);
   const exams = new Map((Array.isArray(eligibility) ? eligibility : eligibility?.exams || []).map((e) => [String(e._id), e]));
   const paid = (payments || []).filter((p) => p.status === "paid");
   const admissionPayment = paid.find((p) => p.purpose === "admission");
+  // An applicant whose form is approved pays the admission fee here; the amount is the one fixed at approval.
+  const admissionDue = !admissionPayment && awaitingFee
+    ? { status: "due", title: `Admission fee · ${awaitingFee.program?.name || overview.program?.name || ""}`, lastDate: day(awaitingFee.feeDueAt) || day(new Date()), items: [["Admission fee (all heads)", rupees(awaitingFee.feeAmountPaise)]] }
+    : null;
   return {
     student: {
       name: overview.user?.fullName || "Student",
@@ -269,9 +280,9 @@ export async function loadPaymentsWorkspace() {
         const exam = exams.get(String(f.examId));
         return { id: String(f._id), label: `Examination fee — ${exam?.name || `form ${String(f._id).slice(-6)}`}`, amount: rupees(f.feeAmountPaise), due: day(exam?.formClosesAt) || day(new Date()) };
       }),
-    admission: admissionPayment
+    admission: admissionDue || (admissionPayment
       ? { status: "paid", title: `Admission fee · ${overview.program?.name || ""}`, lastDate: day(admissionPayment.paidAt), items: [["Admission fee (all heads)", rupees(admissionPayment.amountPaise)]] }
-      : { status: "locked", title: `Admission fee · ${overview.program?.name || ""}`, lastDate: "", items: [] },
+      : { status: "locked", title: `Admission fee · ${overview.program?.name || ""}`, lastDate: "", items: [] }),
     payments: paid.map((p) => ({
       id: p._id,
       no: p.receiptNumber || `PAY-${String(p._id).slice(-6).toUpperCase()}`,
@@ -288,6 +299,12 @@ export async function loadPaymentsWorkspace() {
 
 /** Pays the selected examination dues one by one through the payment gateway (test mode unless configured). */
 export async function payStudentDues({ type, paidIds = [] }) {
+  if (type === "admission") {
+    // The applicant's approved application; the server takes the amount fixed at approval.
+    const app = await findApplicationAwaitingFee();
+    if (!app) throw new Error("There is no admission fee to pay right now.");
+    return payFee({ purpose: "admission", applicationId: app.id }, `Admission fee · ${app.applicationNumber || ""}`);
+  }
   if (type !== "pending") throw new Error("This fee cannot be paid online yet. Please contact the college accounts office.");
   const results = [];
   for (const examFormId of paidIds) {
@@ -298,6 +315,8 @@ export async function payStudentDues({ type, paidIds = [] }) {
 
 // ---------------------------------------------------------------- Admission (the student's own, completed admission)
 export async function loadAdmissionWorkspace() {
+  // An applicant fills, submits and follows their admission form here.
+  if (isApplicantMode()) return loadApplicantAdmission();
   const [overview, profile] = await Promise.all([fetchStudentOverview(), safe(fetchMyProfile(), {})]);
   const s = overview.student || {};
   return {
