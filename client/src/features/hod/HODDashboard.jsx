@@ -18,15 +18,19 @@ import {
   CalendarClock,
 } from "lucide-react";
 
-import {
-  hodKpis,
-  hodAttendanceSeries,
-  hodProgramPerformance,
-  hodFacultyWorkload,
-  hodPendingApprovals,
-  hodActivities,
-  hodDepartment,
-} from "../../mocks/hodData";
+import { useApiData } from "../../hooks/useApiData";
+import { fetchHodDashboard } from "../../services/hodApi";
+
+// Shown while the dashboard loads, or when the API fails (the error is shown in the hero text).
+const EMPTY_DASHBOARD = {
+  department: { name: "Department", academicYear: "—" },
+  kpis: [],
+  attendanceSeries: { labels: [], values: [] },
+  programPerformance: [],
+  facultyWorkload: [],
+  pendingApprovals: [],
+  activities: [],
+};
 
 /* Shared logo from the Super Admin sidebar */
 import { collegeLogo } from "../admin/super/SuperAdmin_Sidebar";
@@ -303,6 +307,16 @@ function ProgressBar({ label, value, max = 100, suffix = "%", color }) {
 
 export default function HODDashboard() {
   const [showAllActivities, setShowAllActivities] = useState(false);
+  const dashboard = useApiData(() => fetchHodDashboard(), "hod-dashboard");
+  const {
+    kpis: hodKpis,
+    attendanceSeries: hodAttendanceSeries,
+    programPerformance: hodProgramPerformance,
+    facultyWorkload: hodFacultyWorkload,
+    pendingApprovals: hodPendingApprovals,
+    activities: hodActivities,
+    department: hodDepartment,
+  } = dashboard.data || EMPTY_DASHBOARD;
 
   const attendanceValues = Array.isArray(hodAttendanceSeries?.values)
     ? hodAttendanceSeries.values
@@ -1219,9 +1233,10 @@ export default function HODDashboard() {
             <div className="exam-hero-underline" />
 
             <p className="exam-hero-description">
-              {hodDepartment.name} · Academic year 2026–27 · Odd
-              Semester. Monitor academic performance, support faculty,
-              review requests and keep every programme moving forward.
+              {dashboard.error
+                ? `Could not load the department dashboard: ${dashboard.error.message}`
+                : <>{hodDepartment.name} · Academic year {hodDepartment.academicYear}. Monitor academic performance, support faculty,
+              review requests and keep every programme moving forward.</>}
             </p>
 
             <div className="exam-college-badges">

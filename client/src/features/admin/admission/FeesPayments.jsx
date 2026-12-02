@@ -17,25 +17,47 @@ import {
   ArrowUpRight,
   Receipt,
 } from "lucide-react";
+import { useApiData } from "../../../hooks/useApiData";
+import {
+  downloadAdmissionReceipt,
+  exportAdmissionPaymentsCsv,
+  fetchAdmissionFeeSummary,
+  fetchAdmissionPayments,
+  fetchAdmissionStats,
+  requestAdmissionRefund,
+} from "../../../services/admissionAdminApi";
+import { academicYearLabel, formatDay, rupeesOf, studentName } from "./admissionData";
 
-const initialPayments = [
-  { id: "PAY1001", name: "Aarav Sharma", appId: "APP2026001", course: "BCA", amount: 45000, paid: 45000, date: "12 Nov 2026", method: "UPI", status: "Paid" },
-  { id: "PAY1002", name: "Sara Khan", appId: "APP2026002", course: "BBA", amount: 52000, paid: 52000, date: "11 Nov 2026", method: "Card", status: "Paid" },
-  { id: "PAY1003", name: "Rahul Patil", appId: "APP2026003", course: "B.Com", amount: 38000, paid: 20000, date: "10 Nov 2026", method: "UPI", status: "Partial" },
-  { id: "PAY1004", name: "Zoya Shaikh", appId: "APP2026004", course: "BCA", amount: 45000, paid: 0, date: "-", method: "-", status: "Pending" },
-  { id: "PAY1005", name: "Arjun Deshmukh", appId: "APP2026005", course: "B.Sc", amount: 42000, paid: 42000, date: "09 Nov 2026", method: "Net Banking", status: "Paid" },
-  { id: "PAY1006", name: "Ayesha Shaikh", appId: "APP2026006", course: "BBA", amount: 52000, paid: 30000, date: "08 Nov 2026", method: "UPI", status: "Partial" },
-  { id: "PAY1007", name: "Faiz Mansuri", appId: "APP2026007", course: "BCA", amount: 45000, paid: 0, date: "-", method: "-", status: "Pending" },
-  { id: "PAY1008", name: "Iqra Khan", appId: "APP2026008", course: "B.Com", amount: 38000, paid: 38000, date: "06 Nov 2026", method: "Card", status: "Paid" },
-  { id: "PAY1009", name: "Junaid Khan", appId: "APP2026009", course: "B.Sc", amount: 42000, paid: 42000, date: "05 Nov 2026", method: "UPI", status: "Paid" },
-];
+const METHOD_LABELS = { upi: "UPI", card: "Card", netbanking: "Net Banking", wallet: "Wallet", emi: "EMI", other: "Other" };
 
-const courseFees = [
-  { name: "BCA", fee: 45000, collected: 315000, total: 405000 },
-  { name: "BBA", fee: 52000, collected: 82000, total: 312000 },
-  { name: "B.Com", fee: 38000, collected: 58000, total: 228000 },
-  { name: "B.Sc", fee: 42000, collected: 84000, total: 252000 },
-];
+function paymentStatus(p) {
+  if (p.status === "paid") {
+    if (p.refundedPaise > 0 && p.refundedPaise >= p.amountPaise) return "Refunded";
+    if (p.refundedPaise > 0) return "Partly Refunded";
+    return "Paid";
+  }
+  if (p.status === "failed") return "Failed";
+  return "Pending";
+}
+
+// One payment as the table shows it. Amounts are worked out by the server; this only converts paise to rupees.
+function toPaymentRow(p) {
+  const paid = p.status === "paid";
+  return {
+    id: p.receiptNumber || p.gatewayPaymentId || p.gatewayOrderId || String(p._id).slice(-8).toUpperCase(),
+    key: String(p._id),
+    name: studentName({ fullName: p.application?.studentName || p.payer?.fullName }),
+    appId: p.application?.applicationNumber || "-",
+    course: p.program?.code || p.program?.name || "-",
+    amount: rupeesOf(p.amountPaise),
+    paid: paid ? rupeesOf(p.amountPaise) : 0,
+    refunded: rupeesOf(p.refundedPaise),
+    date: paid ? formatDay(p.paidAt) : "-",
+    method: paid ? METHOD_LABELS[p.gatewayMethod] || (p.gatewayMethod ? p.gatewayMethod : "Online") : "-",
+    status: paymentStatus(p),
+    raw: p,
+  };
+}
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-IN", {
@@ -45,29 +67,49 @@ const formatCurrency = (amount) =>
   }).format(amount);
 
 function FeesPayments() {
-  const [payments, setPayments] = useState(initialPayments);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
   const [selectedPayment, setSelectedPayment] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
 
-  const stats = useMemo(() => {
-    const collected = payments.reduce((sum, p) => sum + p.paid, 0);
-    const pending = payments.reduce((sum, p) => sum + (p.amount - p.paid), 0);
+  const notify = (message) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 3500);
+  };
 
-    return {
-      total: payments.reduce((sum, p) => sum + p.amount, 0),
-      collected,
-      pending,
-      transactions: payments.filter((p) => p.paid > 0).length,
-    };
-  }, [payments]);
+  const { data: listData, loading, error, reload } = useApiData(() => fetchAdmissionPayments());
+  const { data: summary, reload: reloadSummary } = useApiData(() => fetchAdmissionFeeSummary());
+  const { data: counts } = useApiData(() => fetchAdmissionStats());
+  const yearLabel = academicYearLabel(counts);
+
+  const payments = useMemo(() => (listData?.items || []).map(toPaymentRow), [listData]);
+  const totalRecords = listData?.meta?.total || payments.length;
+
+  const totals = summary?.totals || {};
+  const stats = {
+    total: rupeesOf(totals.expectedPaise),
+    collected: rupeesOf(totals.collectedPaise),
+    pending: rupeesOf(totals.duePaise),
+    transactions: totals.paidCount || 0,
+  };
+
+  const courseFees = (summary?.programs || []).map((program) => ({
+    name: program.code || program.name,
+    fee: rupeesOf(program.feeFromPaise),
+    collected: rupeesOf(program.collectedPaise),
+    total: rupeesOf(program.expectedPaise),
+  }));
+
+  const courseOptions = [...new Set(payments.map((p) => p.course).filter((c) => c && c !== "-"))];
 
   const filteredPayments = payments.filter((payment) => {
+    const query = search.toLowerCase();
     const matchesSearch =
-      payment.name.toLowerCase().includes(search.toLowerCase()) ||
-      payment.appId.toLowerCase().includes(search.toLowerCase()) ||
-      payment.id.toLowerCase().includes(search.toLowerCase());
+      payment.name.toLowerCase().includes(query) ||
+      payment.appId.toLowerCase().includes(query) ||
+      payment.id.toLowerCase().includes(query);
 
     const matchesStatus =
       statusFilter === "All" || payment.status === statusFilter;
@@ -78,37 +120,49 @@ function FeesPayments() {
     return matchesSearch && matchesStatus && matchesCourse;
   });
 
-  const markAsPaid = (id) => {
-    setPayments((prev) =>
-      prev.map((payment) =>
-        payment.id === id
-          ? {
-              ...payment,
-              paid: payment.amount,
-              status: "Paid",
-              date: "15 Nov 2026",
-              method: "UPI",
-            }
-          : payment
-      )
-    );
+  const refundable = (payment) =>
+    payment.raw.status === "paid" && payment.raw.amountPaise - (payment.raw.reservedRefundPaise || 0) > 0;
 
-    setSelectedPayment((prev) =>
-      prev && prev.id === id
-        ? {
-            ...prev,
-            paid: prev.amount,
-            status: "Paid",
-            date: "15 Nov 2026",
-            method: "UPI",
-          }
-        : prev
-    );
+  // The Admission Admin only REQUESTS a refund; the Super Admin approves or rejects it.
+  const requestRefund = async (payment) => {
+    if (busy) return;
+    const maxPaise = payment.raw.amountPaise - (payment.raw.reservedRefundPaise || 0);
+    const amountText = window.prompt(`Refund amount in rupees (up to ${formatCurrency(rupeesOf(maxPaise))}):`, String(rupeesOf(maxPaise)));
+    if (amountText === null) return;
+    const amountPaise = Math.round(Number(amountText) * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise < 1 || amountPaise > maxPaise) {
+      notify("Enter an amount greater than zero and not more than the refundable amount.");
+      return;
+    }
+    const reason = window.prompt("Reason for the refund (at least 3 letters):");
+    if (reason === null) return;
+    if (reason.trim().length < 3) {
+      notify("Give a reason for the refund (at least 3 letters).");
+      return;
+    }
+    setBusy(true);
+    try {
+      await requestAdmissionRefund({ paymentId: payment.raw._id, amountPaise, reason: reason.trim() });
+      notify("Refund requested. It will be sent after the Super Admin approves it.");
+      setSelectedPayment(null);
+      reload();
+      reloadSummary();
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const downloadReceipt = (payment) =>
+    downloadAdmissionReceipt(payment.raw).catch((err) => notify(err.message));
+
+  const exportPayments = () => exportAdmissionPaymentsCsv().catch((err) => notify(err.message));
 
   const statusStyle = (status) => {
     if (status === "Paid") return "bg-emerald-50 text-emerald-700";
-    if (status === "Partial") return "bg-amber-50 text-amber-700";
+    if (status === "Pending" || status === "Partly Refunded") return "bg-amber-50 text-amber-700";
+    if (status === "Refunded") return "bg-slate-100 text-slate-700";
     return "bg-red-50 text-red-700";
   };
 
@@ -167,7 +221,7 @@ function FeesPayments() {
             <CalendarDays size={25} className="text-yellow-300" />
             <div>
               <p className="text-xs text-blue-100">Academic Year</p>
-              <p className="text-lg font-bold">2026–27</p>
+              <p className="text-lg font-bold">{yearLabel}</p>
             </div>
           </div>
         </div>
@@ -220,7 +274,7 @@ function FeesPayments() {
               </p>
             </div>
             <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-              Academic Year 2026–27
+              Academic Year {yearLabel}
             </span>
           </div>
 
@@ -329,15 +383,15 @@ function FeesPayments() {
               </span>
             </div>
             <div className="flex items-center justify-between border-b border-white/20 pb-3">
-              <span className="text-sm text-red-100">Partial Payments</span>
+              <span className="text-sm text-red-100">Refund Requests</span>
               <span className="text-xl font-bold">
-                {payments.filter((p) => p.status === "Partial").length}
+                {totals.refundsRequested || 0}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-red-100">Pending Payments</span>
               <span className="text-xl font-bold">
-                {payments.filter((p) => p.status === "Pending").length}
+                {totals.dueCount || 0}
               </span>
             </div>
           </div>
@@ -361,6 +415,9 @@ function FeesPayments() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {courseFees.length === 0 && (
+            <p className="text-sm text-slate-500">No admission fees are set up for the current academic year yet.</p>
+          )}
           {courseFees.map((course) => (
             <div
               key={course.name}
@@ -377,14 +434,14 @@ function FeesPayments() {
               <div className="mt-4 flex justify-between text-xs">
                 <span className="text-slate-500">Collection</span>
                 <span className="font-semibold text-emerald-700">
-                  {Math.round((course.collected / course.total) * 100)}%
+                  {course.total ? Math.round((course.collected / course.total) * 100) : 0}%
                 </span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
                 <div
                   className="h-full rounded-full bg-[#243D70]"
                   style={{
-                    width: `${(course.collected / course.total) * 100}%`,
+                    width: `${course.total ? Math.min(100, (course.collected / course.total) * 100) : 0}%`,
                   }}
                 />
               </div>
@@ -434,8 +491,10 @@ function FeesPayments() {
               >
                 <option value="All">All Status</option>
                 <option value="Paid">Paid</option>
-                <option value="Partial">Partial</option>
                 <option value="Pending">Pending</option>
+                <option value="Failed">Failed</option>
+                <option value="Partly Refunded">Partly Refunded</option>
+                <option value="Refunded">Refunded</option>
               </select>
             </div>
 
@@ -445,11 +504,20 @@ function FeesPayments() {
               className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#243D70]"
             >
               <option value="All">All Courses</option>
-              <option value="BCA">BCA</option>
-              <option value="BBA">BBA</option>
-              <option value="B.Com">B.Com</option>
-              <option value="B.Sc">B.Sc</option>
+              {courseOptions.map((course) => (
+                <option key={course} value={course}>
+                  {course}
+                </option>
+              ))}
             </select>
+
+            <button
+              onClick={exportPayments}
+              className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#172951] transition hover:bg-slate-50"
+            >
+              <Download size={15} />
+              Export
+            </button>
           </div>
         </div>
 
@@ -470,7 +538,7 @@ function FeesPayments() {
             <tbody className="divide-y divide-slate-100">
               {filteredPayments.map((payment) => (
                 <tr
-                  key={payment.id}
+                  key={payment.key}
                   className="transition hover:bg-slate-50/80"
                 >
                   <td className="px-5 py-4">
@@ -522,7 +590,7 @@ function FeesPayments() {
                     colSpan="7"
                     className="px-5 py-12 text-center text-sm text-slate-500"
                   >
-                    No payment records found.
+                    {loading ? "Loading payment records…" : error ? `Could not load payments: ${error.message}` : "No payment records found."}
                   </td>
                 </tr>
               )}
@@ -532,10 +600,10 @@ function FeesPayments() {
 
         <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 text-xs text-slate-500 sm:flex-row">
           <span>
-            Showing {filteredPayments.length} of {payments.length} payment
+            Showing {filteredPayments.length} of {totalRecords} payment
             records
           </span>
-          <span>Academic Year 2026–27</span>
+          <span>Academic Year {yearLabel}</span>
         </div>
       </section>
 
@@ -551,7 +619,7 @@ function FeesPayments() {
                 <div>
                   <h3 className="font-bold">Payment Details</h3>
                   <p className="text-xs text-blue-100">
-                    Transaction ID: {selectedPayment.id}
+                    Transaction ID: {selectedPayment.raw.gatewayPaymentId || selectedPayment.raw.gatewayOrderId || selectedPayment.id}
                   </p>
                 </div>
               </div>
@@ -613,7 +681,34 @@ function FeesPayments() {
                     {selectedPayment.date}
                   </p>
                 </div>
+                <div>
+                  <p className="text-xs text-slate-500">Receipt Number</p>
+                  <p className="mt-1 font-semibold text-slate-800">
+                    {selectedPayment.raw.receiptNumber || "-"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Refunded Amount</p>
+                  <p className="mt-1 font-semibold text-slate-800">
+                    {formatCurrency(selectedPayment.refunded)}
+                  </p>
+                </div>
               </div>
+
+              {(selectedPayment.raw.refunds || []).length > 0 && (
+                <div className="space-y-2 rounded-xl border border-slate-100 p-4">
+                  <p className="text-sm font-medium text-slate-600">Refund History</p>
+                  {selectedPayment.raw.refunds.map((refund) => (
+                    <div key={refund._id} className="flex items-center justify-between gap-3 text-xs text-slate-500">
+                      <span>
+                        {formatCurrency(rupeesOf(refund.amountPaise))} · {refund.reason}
+                        {refund.decisionNote ? ` · ${refund.decisionNote}` : ""}
+                      </span>
+                      <span className="font-semibold capitalize text-slate-700">{refund.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center justify-between rounded-xl border border-slate-100 p-4">
                 <span className="text-sm font-medium text-slate-600">
@@ -629,26 +724,43 @@ function FeesPayments() {
               </div>
 
               <div className="flex flex-col gap-3 pt-1 sm:flex-row">
-                {selectedPayment.status !== "Paid" && (
+                {refundable(selectedPayment) && (
                   <button
-                    onClick={() => markAsPaid(selectedPayment.id)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#8E0018] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#700014]"
+                    disabled={busy}
+                    onClick={() => requestRefund(selectedPayment)}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#8E0018] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#700014] disabled:opacity-50"
                   >
                     <CheckCircle size={17} />
-                    Mark as Paid
+                    Request Refund
                   </button>
                 )}
 
-                <button
-                  onClick={() => window.print()}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-[#172951] transition hover:bg-slate-50"
-                >
-                  <Download size={17} />
-                  Print Details
-                </button>
+                {selectedPayment.raw.status === "paid" ? (
+                  <button
+                    onClick={() => downloadReceipt(selectedPayment)}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-[#172951] transition hover:bg-slate-50"
+                  >
+                    <Download size={17} />
+                    Download Receipt
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => window.print()}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-[#172951] transition hover:bg-slate-50"
+                  >
+                    <Download size={17} />
+                    Print Details
+                  </button>
+                )}
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-[110] rounded-xl bg-[#142B50] px-5 py-3 text-sm font-medium text-white shadow-xl">
+          {toast}
         </div>
       )}
     </div>

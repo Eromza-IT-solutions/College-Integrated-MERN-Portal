@@ -1,3 +1,4 @@
+import { registerApplicant, verifyEmail } from "../../services/authService";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -124,12 +125,26 @@ function OtpInput({ value, onChange, disabled, label }) {
 
 /* ---------- page ---------- */
 export default function StudentRegistration({
-  logo, bgImage, onLogin = () => {}, onRecover = () => {},
+  logo, bgImage, onLogin, onRecover = () => {},
   // async (values) => {}  – call your API here; throw to show an error
-  onRegister = async () => {}, onVerify = async () => {},
+  onRegister = (values) => registerApplicant({ fullName: values.name, email: values.email, mobile: values.mobile, password: values.password }),
+  onVerify = async () => {},
 }) {
   const navigate = useNavigate();
   const [step, setStep] = useState("form"); // form | otp | done
+  // The server verifies the email address with a link (no SMS OTP service exists), so after registering
+  // the page asks the applicant to open that link; /verify-email?token=... activates the account here.
+  const [verified, setVerified] = useState(false);
+  const goLogin = onLogin || (() => navigate("/login"));
+  const verifyStarted = useRef(false); // a verification link works once; never send it twice
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (!token || verifyStarted.current) return;
+    verifyStarted.current = true;
+    verifyEmail(token)
+      .then(() => { setVerified(true); setStep("done"); })
+      .catch((err) => setApiErr(err?.message || "This verification link is invalid or has expired."));
+  }, []);
   const [v, setV] = useState(EMPTY);
   const [touched, setTouched] = useState({});
   const [tried, setTried] = useState(false);
@@ -177,8 +192,7 @@ export default function StudentRegistration({
     setBusy(true);
     try {
       await onRegister({ name: v.name.trim(), email: v.email.trim(), mobile: v.mobile, dob: v.dob, password: v.password });
-      await new Promise((r) => setTimeout(r, 900)); // demo delay – remove with real API
-      setLeft(OTP_SECONDS); setOtp({ mobile: "", email: "" }); setStep("otp");
+      setVerified(false); setStep("done");
     } catch (err) {
       setApiErr(err?.message || "Registration failed. Please try again.");
       refresh();
@@ -191,7 +205,6 @@ export default function StudentRegistration({
     setBusy(true); setApiErr("");
     try {
       await onVerify({ mobile: v.mobile, email: v.email, mobileOtp: otp.mobile, emailOtp: otp.email });
-      await new Promise((r) => setTimeout(r, 900)); // demo delay – remove with real API
       setStep("done");
     } catch (err) { setApiErr(err?.message || "Invalid OTP. Please check and try again."); }
     finally { setBusy(false); }
@@ -290,7 +303,7 @@ export default function StudentRegistration({
               </div>
 
               <div className="sr-links">
-                <button type="button" className="sr-btn sr-outline" onClick={onLogin}><LogIn size={16} /> If Already Registered Click to Login</button>
+                <button type="button" className="sr-btn sr-outline" onClick={goLogin}><LogIn size={16} /> If Already Registered Click to Login</button>
                 <button type="button" className="sr-btn sr-outline" onClick={onRecover}><KeyRound size={16} /> If Forgot Password Click to Recover</button>
               </div>
             </form>
@@ -338,10 +351,12 @@ export default function StudentRegistration({
           {step === "done" && (
             <div className="sr-step sr-center">
               <div className="sr-success"><CheckCircle2 size={46} /></div>
-              <h1>Account activated</h1>
-              <p className="sr-sub">Welcome, <b>{v.name.trim().split(" ")[0]}</b>! You will receive an SMS confirmation on {maskedMobile} shortly.</p>
+              <h1>{verified ? "Account activated" : "Verify your email"}</h1>
+              <p className="sr-sub">{verified
+                ? <>Your email address is verified. You can now log in to the applicant portal.</>
+                : <>Welcome, <b>{v.name.trim().split(" ")[0]}</b>! We have sent a verification link to {maskedEmail}. Open it to activate your account, then log in.</>}</p>
               <div className="sr-actions sr-actions-c">
-                <button className="sr-btn sr-primary" onClick={onLogin}><LogIn size={17} /> Continue to Login</button>
+                <button className="sr-btn sr-primary" onClick={goLogin}><LogIn size={17} /> Continue to Login</button>
               </div>
             </div>
           )}

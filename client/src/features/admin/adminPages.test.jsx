@@ -2,6 +2,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../services/admissionAdminApi", async () => {
+  const { createAdmissionApiMock } = await import("../../test/admissionApiFixture");
+  return createAdmissionApiMock();
+});
+
 vi.mock("../../services/adminApi", async () => {
   const { createAdminApiMock } = await import("../../test/adminApiFixture");
   return createAdminApiMock();
@@ -37,22 +42,22 @@ describe("primary admin pages", () => {
     expect(screen.getByText("Total Notices")).toBeInTheDocument();
   });
 
-  it("renders admission applications", () => {
+  it("renders admission applications", async () => {
     renderPage(<ManageApplications />);
     expect(
       screen.getByRole("heading", { name: "Manage Applications" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Application Overview")).toBeInTheDocument();
-    expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
+    expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
   });
 
-  it("renders admission fees and payments", () => {
+  it("renders admission fees and payments", async () => {
     renderPage(<FeesPayments />);
     expect(
       screen.getByRole("heading", { name: "Fees & Payments Management" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Payment Highlights")).toBeInTheDocument();
-    expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
+    expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
   });
 
   it("renders examination sessions", () => {

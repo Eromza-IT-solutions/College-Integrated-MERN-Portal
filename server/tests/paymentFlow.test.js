@@ -16,6 +16,7 @@ import FeeStructure from '../src/models/FeeStructure.js';
 import AcademicYear from '../src/models/AcademicYear.js';
 import Counter from '../src/models/Counter.js';
 import User from '../src/models/User.js';
+import Program from '../src/models/Program.js';
 import { clearPermissionCache } from '../src/services/permissionService.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { setGatewayForTests, buildGateway } from '../src/services/payment/index.js';
@@ -33,7 +34,7 @@ const copy = (o) => (o ? { ...o } : null);
 const q = (value) => ({ then: (a, b) => Promise.resolve(value).then(a, b), session: () => q(value), select: () => q(value), lean: () => q(value) });
 const cursor = (rows) => {
   const c = {
-    sort: () => c, lean: () => c, skip: (n) => { c.s = n; return c; }, limit: (n) => { c.l = n; return c; },
+    sort: () => c, lean: () => c, select: () => c, skip: (n) => { c.s = n; return c; }, limit: (n) => { c.l = n; return c; },
     then: (a, b) => { let r = rows; if (c.s) r = r.slice(c.s); if (c.l) r = r.slice(0, c.l); return Promise.resolve(r).then(a, b); },
   };
   return c;
@@ -103,6 +104,15 @@ function wireFakes() {
     if (update.$unset) Object.keys(update.$unset).forEach((k) => { delete a[k]; });
     return Application.hydrate(copy(a));
   };
+  // Lookups the office payment list makes to show who paid and for what.
+  const inIds = (rows, filter) => rows.filter((r) => filter._id.$in.map(String).includes(String(r._id)));
+  Application.find = (filter) => cursor(inIds(Object.values(apps), filter).map(copy));
+  ExamForm.find = (filter) => cursor(inIds(Object.values(forms), filter).map(copy));
+  User.find = () => cursor([]);
+  Program.find = () => cursor([]);
+  Refund.find = (filter) => cursor(Object.values(refunds).filter((r) => (filter.paymentId && filter.paymentId.$in
+    ? filter.paymentId.$in.map(String).includes(String(r.paymentId))
+    : matches(r, filter))).map(copy));
   Student.findById = (sid) => q(copy(students[sid]));
   Exam.findById = (eid) => q(exams[eid] ? { ...exams[eid], isOpen: () => exams[eid].open } : null);
   FeeStructure.findOne = (filter) => q(copy(fees.find((f) => matches(f, filter))));

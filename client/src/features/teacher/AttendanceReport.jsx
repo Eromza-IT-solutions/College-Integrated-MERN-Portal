@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Download, BarChart3 } from "lucide-react";
 // import { Card, Pill, Stat, Bar, Avatar, ClassPicker, Empty, PageShell, useTeacher, CLASSES, MIN_ATT, studentsOf, studentStats, downloadCsv, fmt } from "./TeacherShared";
-import { Card, Pill, Stat, Bar, Avatar, ClassPicker, Empty, PageShell, useTeacher, CLASSES, MIN_ATT, studentsOf, downloadCsv, fmt } from "./TeacherShared";
+import { Card, Pill, Stat, Bar, Avatar, ClassPicker, Empty, PageShell, useTeacher, MIN_ATT, downloadCsv, fmt, EMPTY_CLASS } from "./TeacherShared";
 
 export default function AttendanceReport() {
+  const { classes: CLASSES, studentsOf } = useTeacher();
   const { attendance } = useTeacher();
-  const [classId, setClassId] = useState(CLASSES[0].id);
+  const [classId, setClassId] = useState((CLASSES[0]?.id ?? ""));
   const [range, setRange] = useState("20");
-  const c = CLASSES.find((x) => x.id === classId);
+  const c = (CLASSES.find((x) => x.id === classId) || EMPTY_CLASS);
 
   const dates = useMemo(() => Object.keys(attendance[classId] || {}).sort().slice(range === "all" ? 0 : -Number(range)), [attendance, classId, range]);
 

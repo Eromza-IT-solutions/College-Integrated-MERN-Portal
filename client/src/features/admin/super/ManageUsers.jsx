@@ -1,3 +1,4 @@
+import { ROLE_LABELS, ROLE_KEYS, STAFF_ROLE_KEYS, listUsers, createUser, updateUser, deactivateUser, temporaryPassword } from "../../../services/userAdminApi";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
@@ -30,37 +31,38 @@ import {
   <ManageUsers />
 
   Theme (same as the login page and dashboard): navy #14234b · maroon #8f0014 · gold #f2c200
-  Sample data lives in SEED_USERS. To connect your backend, load users in the useEffect marked
-  "load users" and call your API inside saveUser / confirmDelete / toggleStatus.
+  Users come from GET /admin/users; add / edit / activate / deactivate call the /admin/users API.
 */
 
 // Optional blurred campus photo behind the counts strip.
 // Paste your original base64 string here, or leave "" to use the plain navy gradient.
 const campusBg = "";
 
-/* ───────────── sample data ───────────── */
-const ROLES = ["Super Admin", "Admin", "Faculty", "Student"];
+/* ───────────── roles (the portal's real roles) ───────────── */
+const ROLES = Object.values(ROLE_LABELS);
+const STAFF_ROLES = STAFF_ROLE_KEYS.map((key) => ROLE_LABELS[key]);
+const ADMIN_STYLE = { badge: "bg-[#14234b]/10 text-[#14234b]", avatar: "from-[#14234b] to-[#4a5a86]", bar: "#14234b" };
+const FACULTY_STYLE = { badge: "bg-[#0f9488]/10 text-[#0f9488]", avatar: "from-[#0f9488] to-[#34c3b6]", bar: "#0f9488" };
+const STUDENT_STYLE = { badge: "bg-[#d99a00]/15 text-[#946500]", avatar: "from-[#e0a800] to-[#f7d23a]", bar: "#f2c200" };
 
-const SEED_USERS = [
-  { id: "U001", name: "Iqra Shaikh", email: "iqra@abc.com", role: "Super Admin", status: "Active" },
-  { id: "U002", name: "Ayesha Khan", email: "ayesha@abc.com", role: "Admin", status: "Active" },
-  { id: "U003", name: "Sana Patel", email: "sana@abc.com", role: "Faculty", status: "Active" },
-  { id: "U004", name: "Zara Ansari", email: "zara@abc.com", role: "Student", status: "Active" },
-  { id: "U005", name: "Riya Mehta", email: "riya@abc.com", role: "Student", status: "Inactive" },
-  { id: "U006", name: "Omar Farooq", email: "omar@abc.com", role: "Faculty", status: "Active" },
-  { id: "U007", name: "Neha Deshmukh", email: "neha@abc.com", role: "Student", status: "Active" },
-  { id: "U008", name: "Imran Qureshi", email: "imran@abc.com", role: "Admin", status: "Inactive" },
-  { id: "U009", name: "Fatima Sheikh", email: "fatima@abc.com", role: "Student", status: "Active" },
-  { id: "U010", name: "Rohan Kulkarni", email: "rohan@abc.com", role: "Faculty", status: "Active" },
-  { id: "U011", name: "Aisha Siddiqui", email: "aisha@abc.com", role: "Student", status: "Active" },
-  { id: "U012", name: "Kabir Joshi", email: "kabir@abc.com", role: "Student", status: "Inactive" },
-];
+const toRow = (u) => ({
+  _id: u._id,
+  id: `U-${String(u._id).slice(-6).toUpperCase()}`,
+  name: u.fullName || "",
+  email: u.email || "",
+  role: ROLE_LABELS[u.role] || u.role,
+  status: u.status === "active" ? "Active" : "Inactive",
+});
 
 const ROLE_STYLE = {
   "Super Admin": { badge: "bg-[#8f0014]/10 text-[#8f0014]", avatar: "from-[#8f0014] to-[#c9162c]", bar: "#8f0014" },
-  Admin: { badge: "bg-[#14234b]/10 text-[#14234b]", avatar: "from-[#14234b] to-[#4a5a86]", bar: "#14234b" },
-  Faculty: { badge: "bg-[#0f9488]/10 text-[#0f9488]", avatar: "from-[#0f9488] to-[#34c3b6]", bar: "#0f9488" },
-  Student: { badge: "bg-[#d99a00]/15 text-[#946500]", avatar: "from-[#e0a800] to-[#f7d23a]", bar: "#f2c200" },
+  "Website Admin": ADMIN_STYLE,
+  "Admission Admin": ADMIN_STYLE,
+  "Exam Admin": ADMIN_STYLE,
+  HOD: FACULTY_STYLE,
+  Teacher: FACULTY_STYLE,
+  Student: STUDENT_STYLE,
+  Applicant: STUDENT_STYLE,
 };
 
 const COLUMNS = [
@@ -168,7 +170,9 @@ function StatusBadge({ status, onClick }) {
 }
 
 function UserForm({ mode, initial, users, onSave, onClose }) {
-  const [form, setForm] = useState(initial || { name: "", email: "", role: "Student", status: "Active" });
+  const [form, setForm] = useState(initial || { name: "", email: "", role: STAFF_ROLES[1] || STAFF_ROLES[0], status: "Active" });
+  // Office roles can be given here; teacher, HOD, student and applicant accounts keep their own role.
+  const roleOptions = !initial || STAFF_ROLES.includes(initial.role) ? STAFF_ROLES : [initial.role];
   const [errors, setErrors] = useState({});
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -205,7 +209,7 @@ function UserForm({ mode, initial, users, onSave, onClose }) {
           <div>
             <label htmlFor="uf-role" className="mb-1.5 block text-xs font-semibold tracking-wide text-[#14234b] uppercase">Role</label>
             <select id="uf-role" value={form.role} onChange={(e) => set("role", e.target.value)} className={`${input} ${ok}`}>
-              {ROLES.map((r) => (
+              {roleOptions.map((r) => (
                 <option key={r}>{r}</option>
               ))}
             </select>
@@ -282,14 +286,19 @@ export default function ManageUsers() {
   const [modal, setModal] = useState(null); // { type: "add" | "edit" | "view" | "delete", user? }
   const [toasts, setToasts] = useState([]);
 
-  // load users (replace this timeout with your API call)
+  // load users from GET /admin/users (all pages)
+  const [loadError, setLoadError] = useState(null);
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
   useEffect(() => {
-    const id = setTimeout(() => {
-      setUsers(SEED_USERS);
-      setLoading(false);
-    }, 600);
-    return () => clearTimeout(id);
-  }, []);
+    let active = true;
+    setLoading(true);
+    listUsers()
+      .then((rows) => { if (active) { setUsers(rows.map(toRow)); setLoadError(null); } })
+      .catch((error) => { if (active) { setUsers([]); setLoadError(error); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [version]);
 
   /* derived data */
   const counts = useMemo(
@@ -339,34 +348,43 @@ export default function ManageUsers() {
 
   const toggleStatus = (u) => {
     const status = u.status === "Active" ? "Inactive" : "Active";
-    setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, status } : x)));
-    toast(`${u.name} is now ${status.toLowerCase()}.`);
+    updateUser(u._id, { status: status === "Active" ? "active" : "deactivated" })
+      .then(() => { setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, status } : x))); toast(`${u.name} is now ${status.toLowerCase()}.`); })
+      .catch((error) => toast(error.message));
   };
 
-  const saveUser = (data) => {
-    if (modal.type === "add") {
-      const next = Math.max(0, ...users.map((u) => parseInt(u.id.slice(1), 10))) + 1;
-      const newUser = { ...data, id: `U${String(next).padStart(3, "0")}` };
-      setUsers((list) => [...list, newUser]);
-      toast(`${newUser.name} was added.`);
-    } else {
-      setUsers((list) => list.map((u) => (u.id === modal.user.id ? { ...u, ...data } : u)));
-      toast(`${data.name} was updated.`);
+  const saveUser = async (data) => {
+    try {
+      if (modal.type === "add") {
+        const password = temporaryPassword();
+        await createUser({ fullName: data.name, email: data.email, role: ROLE_KEYS[data.role], password });
+        // Shown once so it can be shared securely; the user must change it at first sign-in.
+        window.prompt(`Account created for ${data.name}. Copy this temporary password and share it securely:`, password);
+        toast(`${data.name} was added.`);
+      } else {
+        const body = { fullName: data.name, email: data.email, status: data.status === "Active" ? "active" : "deactivated" };
+        if (STAFF_ROLES.includes(data.role) && STAFF_ROLES.includes(modal.user.role)) body.role = ROLE_KEYS[data.role];
+        await updateUser(modal.user._id, body);
+        toast(`${data.name} was updated.`);
+      }
+      setModal(null);
+      reload();
+    } catch (error) {
+      toast(error.message);
     }
-    setModal(null);
   };
 
+  // Accounts are deactivated, never erased (DELETE /admin/users/:id); Undo re-activates the account.
   const confirmDelete = () => {
     const target = modal.user;
-    const index = users.findIndex((u) => u.id === target.id);
-    setUsers((list) => list.filter((u) => u.id !== target.id));
-    toast(`${target.name} was deleted.`, () => {
-      setUsers((list) => {
-        const copy = [...list];
-        copy.splice(Math.min(index, copy.length), 0, target);
-        return copy;
-      });
-    });
+    deactivateUser(target._id)
+      .then(() => {
+        setUsers((list) => list.map((u) => (u.id === target.id ? { ...u, status: "Inactive" } : u)));
+        toast(`${target.name} was deactivated.`, () => {
+          updateUser(target._id, { status: "active" }).then(reload).catch((error) => toast(error.message));
+        });
+      })
+      .catch((error) => toast(error.message));
     setModal(null);
   };
 
@@ -569,9 +587,9 @@ export default function ManageUsers() {
             {!loading && rows.length === 0 && (
               <div className="grid place-items-center px-6 py-16 text-center">
                 <span className="grid h-16 w-16 place-items-center rounded-full bg-slate-100 text-slate-400"><SearchX size={28} /></span>
-                <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">No users found</p>
+                <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">{loadError ? "Could not load users" : "No users found"}</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  {filtersActive ? "Try a different search or clear the filters." : "Add your first user to get started."}
+                  {loadError ? loadError.message : filtersActive ? "Try a different search or clear the filters." : "Add your first user to get started."}
                 </p>
                 {filtersActive && (
                   <button onClick={clearFilters} className="mt-4 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-4 py-2 text-sm font-semibold text-white hover:brightness-110">

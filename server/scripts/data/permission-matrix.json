@@ -1174,5 +1174,341 @@
   "resource": "feeStructures",
   "action": "delete",
   "scope": "all"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "leaves",
+  "action": "create",
+  "scope": "own"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "leaves",
+  "action": "update",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "leaves",
+  "action": "create",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "leaves",
+  "action": "update",
+  "scope": "own"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "leaves",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "leaves",
+  "action": "view",
+  "scope": "department"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "leaves",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "leaves",
+  "action": "approve",
+  "scope": "department"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "leaves",
+  "action": "approve",
+  "scope": "all"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "examDuties",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "examDuties",
+  "action": "view",
+  "scope": "department"
+ },
+ {
+  "roleKey": "examAdmin",
+  "resource": "examDuties",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "examDuties",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "examAdmin",
+  "resource": "examDuties",
+  "action": "create",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "examDuties",
+  "action": "create",
+  "scope": "all"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "examDuties",
+  "action": "update",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "examDuties",
+  "action": "update",
+  "scope": "own"
+ },
+ {
+  "roleKey": "examAdmin",
+  "resource": "examDuties",
+  "action": "delete",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "examDuties",
+  "action": "delete",
+  "scope": "all"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "assignments",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "assignments",
+  "action": "view",
+  "scope": "department"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "assignments",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "assignments",
+  "action": "create",
+  "scope": "own"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "assignments",
+  "action": "update",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "assignments",
+  "action": "create",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "assignments",
+  "action": "update",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "facultyAttendance",
+  "action": "view",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "facultyAttendance",
+  "action": "create",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "facultyAttendance",
+  "action": "update",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "facultyAttendance",
+  "action": "delete",
+  "scope": "department"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "facultyAttendance",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "departmentRecords",
+  "action": "view",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "departmentRecords",
+  "action": "create",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "departmentRecords",
+  "action": "update",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "departmentRecords",
+  "action": "delete",
+  "scope": "department"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "departmentRecords",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "applicant",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "student",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "admissionAdmin",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "examAdmin",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "notifications",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "systemSettings",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "systemSettings",
+  "action": "update",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "enquiries",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "enquiries",
+  "action": "update",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "enquiries",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "enquiries",
+  "action": "update",
+  "scope": "all"
+ },
+ {
+  "roleKey": "teacher",
+  "resource": "teachingResults",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "student",
+  "resource": "revaluations",
+  "action": "create",
+  "scope": "own"
+ },
+ {
+  "roleKey": "student",
+  "resource": "revaluations",
+  "action": "view",
+  "scope": "own"
+ },
+ {
+  "roleKey": "examAdmin",
+  "resource": "revaluations",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "examAdmin",
+  "resource": "revaluations",
+  "action": "approve",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "revaluations",
+  "action": "view",
+  "scope": "all"
  }
 ]

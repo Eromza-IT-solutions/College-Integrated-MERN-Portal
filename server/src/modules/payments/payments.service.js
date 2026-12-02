@@ -12,8 +12,10 @@ import Exam from '../../models/Exam.js';
 import Student from '../../models/Student.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import User from '../../models/User.js';
+import Refund from '../../models/Refund.js';
+import Program from '../../models/Program.js';
 import {
-  PAYMENT_PURPOSE, PAYMENT_STATUS, APPLICATION_STATUS, EXAM_FORM_STATUS, AUDIT_OUTCOME, PAYMENT_CONFIRMED_VIA, PAYMENT_METHODS,
+  PAYMENT_PURPOSE, PAYMENT_STATUS, APPLICATION_STATUS, EXAM_FORM_STATUS, AUDIT_OUTCOME, PAYMENT_CONFIRMED_VIA, PAYMENT_METHODS, REFUND_STATUS,
 } from '../../utils/constants.js';
 
 // The admission fee is fixed when the form is approved. Nothing is collected before that.
@@ -230,7 +232,61 @@ function toClient(p) {
     gatewayPaymentId: p.gatewayPaymentId, receiptNumber: p.receiptNumber, paidAt: p.paidAt,
     failureReason: p.failureReason, applicationId: p.applicationId, examFormId: p.examFormId,
     payerUserId: p.payerUserId, isTestMode: p.isTestMode, createdAt: p.createdAt,
+    gatewayMethod: p.gatewayMethod, confirmedVia: p.confirmedVia,
   };
+}
+
+/**
+ * Adds what an office list needs to show a payment: who paid, for which application / exam form, the program,
+ * and the refunds raised against it. A few batched lookups per page, never one query per row.
+ */
+async function withDetails(rows) {
+  if (!rows.length) return [];
+  const ids = (key) => [...new Set(rows.map((r) => r[key]).filter(Boolean).map(String))];
+  const [applications, forms, payers, refunds] = await Promise.all([
+    ids('applicationId').length
+      ? Application.find({ _id: { $in: ids('applicationId') } }).select('applicationNumber programId student.fullName student.email status').lean()
+      : [],
+    ids('examFormId').length
+      ? ExamForm.find({ _id: { $in: ids('examFormId') } }).select('examId status details.fullName details.enrollmentNumber').lean()
+      : [],
+    User.find({ _id: { $in: ids('payerUserId') } }).select('fullName email').lean(),
+    Refund.find({ paymentId: { $in: rows.map((r) => r._id) } }).sort({ createdAt: -1 }).lean(),
+  ]);
+  const programIds = [...new Set((applications || []).map((a) => String(a.programId)).filter(Boolean))];
+  const programs = programIds.length ? await Program.find({ _id: { $in: programIds } }).select('name code').lean() : [];
+  const map = (list) => new Map((list || []).map((x) => [String(x._id), x]));
+  const appOf = map(applications);
+  const formOf = map(forms);
+  const payerOf = map(payers);
+  const programOf = map(programs);
+
+  return rows.map((p) => {
+    const app = p.applicationId ? appOf.get(String(p.applicationId)) : null;
+    const form = p.examFormId ? formOf.get(String(p.examFormId)) : null;
+    const payer = payerOf.get(String(p.payerUserId));
+    const program = app ? programOf.get(String(app.programId)) : null;
+    const own = (refunds || []).filter((r) => String(r.paymentId) === String(p._id));
+    const refundedPaise = own.filter((r) => r.status === REFUND_STATUS.APPROVED).reduce((n, r) => n + r.amountPaise, 0);
+    return {
+      ...toClient(p),
+      payer: payer ? { fullName: payer.fullName, email: payer.email } : null,
+      application: app ? {
+        applicationNumber: app.applicationNumber, status: app.status,
+        studentName: app.student && app.student.fullName, email: app.student && app.student.email,
+      } : null,
+      examForm: form ? {
+        examId: form.examId, status: form.status,
+        studentName: form.details && form.details.fullName, enrollmentNumber: form.details && form.details.enrollmentNumber,
+      } : null,
+      program: program ? { name: program.name, code: program.code } : null,
+      refundedPaise,
+      refunds: own.map((r) => ({
+        _id: r._id, amountPaise: r.amountPaise, reason: r.reason, status: r.status, createdAt: r.createdAt,
+        decidedAt: r.decidedAt, decisionNote: r.decisionNote, processedAt: r.processedAt,
+      })),
+    };
+  });
 }
 
 function getOwnPayment(req, payment) {
@@ -244,7 +300,34 @@ async function listPayments(req, { purpose, status, page, limit }) {
     Payment.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Payment.countDocuments(filter),
   ]);
-  return { rows: rows.map(toClient), total, page, limit };
+  return { rows: await withDetails(rows), total, page, limit };
+}
+
+const rupees = (paise) => Math.round(paise || 0) / 100;
+const iso = (d) => (d ? new Date(d).toISOString() : '');
+
+/** CSV of the payments of one purpose, for the office roles that have the "export" permission on it. */
+async function exportPayments(req, { purpose, status }) {
+  const filter = { ...scopeFilter(req, OWNER), purpose, ...(status ? { status } : {}) };
+  const rows = await Payment.find(filter).sort({ createdAt: -1, _id: -1 }).limit(5000).lean();
+  const detailed = await withDetails(rows);
+  const lines = detailed.map((p) => ({
+    'Receipt Number': p.receiptNumber || '',
+    Status: p.status,
+    'Amount (Rs)': rupees(p.amountPaise),
+    'Refunded (Rs)': rupees(p.refundedPaise),
+    'Application / Enrollment': (p.application && p.application.applicationNumber) || (p.examForm && p.examForm.enrollmentNumber) || '',
+    Student: (p.application && p.application.studentName) || (p.examForm && p.examForm.studentName) || (p.payer && p.payer.fullName) || '',
+    Program: (p.program && (p.program.code || p.program.name)) || '',
+    Method: p.gatewayMethod || '',
+    'Gateway Order': p.gatewayOrderId || '',
+    'Gateway Payment': p.gatewayPaymentId || '',
+    'Test Mode': p.isTestMode ? 'yes' : 'no',
+    'Paid At': iso(p.paidAt),
+    'Created At': iso(p.createdAt),
+  }));
+  await auditSafe(req, { action: 'paymentsExported', entityType: 'payment', details: { purpose, status: status || null, rows: lines.length } });
+  return lines;
 }
 
 /** The receipt of a paid payment, ready for the Receipt screen. */
@@ -271,5 +354,5 @@ async function getReceipt(req, payment) {
 }
 
 export {
-  createOrder, verifyPayment, settlePaid, orderReply, getOwnPayment, listPayments, getReceipt, toClient, ADMISSION_PAYABLE,
+  createOrder, verifyPayment, settlePaid, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt, toClient, ADMISSION_PAYABLE,
 };

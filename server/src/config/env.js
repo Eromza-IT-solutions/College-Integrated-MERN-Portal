@@ -233,6 +233,11 @@ export default {
   sessionMaxAgeMs: positiveNumber(process.env.SESSION_MAX_AGE_MS, 30 * 60 * 1000),
 
   security: {
+    // Whole-API limit. Signed-in users are counted per account (a campus behind one NAT address is not locked
+    // out together); visitors who are not signed in are counted per IP address.
+    globalWindowMs: positiveNumber(process.env.RATE_LIMIT_GLOBAL_WINDOW_MS, 15 * 60 * 1000),
+    globalUserMax: positiveNumber(process.env.RATE_LIMIT_GLOBAL_USER_MAX, 1500),
+    globalIpMax: positiveNumber(process.env.RATE_LIMIT_GLOBAL_IP_MAX, 3000),
     loginIpMax: positiveNumber(process.env.RATE_LIMIT_LOGIN_MAX, 20),
     loginIpWindowMs: positiveNumber(process.env.RATE_LIMIT_LOGIN_WINDOW_MS, 15 * 60 * 1000),
     forgotIpMax: positiveNumber(process.env.RATE_LIMIT_FORGOT_IP_MAX, 5),

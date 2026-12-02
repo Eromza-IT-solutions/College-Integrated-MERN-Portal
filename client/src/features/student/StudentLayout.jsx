@@ -12,6 +12,8 @@ import StudentTimetable from "./Timetable";
 import StudentHallTickets from "./HallTickets";
 import StudentResults from "./Results";
 import StudentNotices from "./Notices";
+import StudentExaminations from "./Examinations";
+import StudentFees from "./Fees";
 import ExamDashboard from "./examinations/ExamDashboard";
 import ExamForm from "./examinations/ExamForm";
 import ExamFeePayment from "./examinations/ExamFeePayment";
@@ -28,6 +30,12 @@ import AdmissionFeeDetails from "./admission/AdmissionFeeDetails";
 import AdmissionMyInfo from "./admission/AdmissionMyInfo";
 import { AdmissionProvider } from "./admission/AdmissionShared";
 import { useAuth } from "../../hooks/useAuth";
+import { useApiData } from "../../hooks/useApiData";
+import { useNotifications } from "../../hooks/useNotifications";
+import {
+  loadExamWorkspace, loadPaymentsWorkspace, loadAdmissionWorkspace, submitExamFormSelection, payExamFormFee,
+  saveMyAbcId, uploadMyPhoto, requestRevaluation, payStudentDues,
+} from "../../services/studentPortalApi";
 import { PaymentsProvider } from "./payments/PaymentsShared";
 import BrochureCodes from "./payments/BrochureCodes";
 import PayAdmissionFee from "./payments/PayAdmissionFee";
@@ -43,25 +51,57 @@ export default function StudentLayout() {
   const routePage = pathname.startsWith("/student/") ? pathname.slice("/student/".length) : "dashboard";
   const [activePage, setActivePage] = useState(routePage);
   useEffect(() => { setActivePage(routePage); }, [routePage]);
+  // Real data for the Examinations, Payments and Admission sections (the student's own records only).
+  const examWs = useApiData(() => loadExamWorkspace(), "student-exams");
+  const payWs = useApiData(() => loadPaymentsWorkspace(), "student-payments");
+  const admWs = useApiData(() => loadAdmissionWorkspace(), "student-admission");
+  const notifications = useNotifications();
+  const ex = examWs.data;
+  const reloadMoney = () => { examWs.reload(); payWs.reload(); };
+  const examActions = {
+    submitForm: (codes) => submitExamFormSelection(ex, codes).then(reloadMoney),
+    payFee: () => payExamFormFee(ex).then(reloadMoney),
+    saveAbc: (abc) => saveMyAbcId(abc),
+    uploadPhoto: (file) => uploadMyPhoto(file),
+    requestReval: ({ codes, reason }) => {
+      const subjectIds = (ex?.resultExams || []).filter((e) => codes.includes(e.code)).map((e) => e.id);
+      if (!ex?.latestResult?._id) return Promise.reject(new Error("You have no published result to request revaluation for."));
+      return requestRevaluation({ resultId: ex.latestResult._id, subjectIds, reason }).then(() => examWs.reload());
+    },
+  };
   const pageTitle = menuItems.find((item) => item.id === activePage)?.label
     ?? activePage.split("/").pop().replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (
 <PaymentsProvider
+  key={payWs.data ? "pay-ready" : "pay-loading"}
+  student={payWs.data?.student}
+  initialDues={payWs.data?.dues}
+  initialAdmission={payWs.data?.admission}
+  initialPayments={payWs.data?.payments}
+  brochures={[]}
+  miscCatalogue={[]}
+  collegeReceipts={[]}
+  onPay={(payment) => payStudentDues(payment).then((paid) => { reloadMoney(); return paid; })}
   onNavigate={(id) =>
     setActivePage(
-      id === "brochures" ? "payments/brochure-codes" :
+      id === "brochures" ? "payments/view-brochure-codes" :
       id === "admission" ? "payments/pay-admission-fee" :
       id === "pending" ? "payments/pay-pending-fee" :
       id === "misc" ? "payments/pay-miscellaneous-fee" :
       id === "receipts" ? "payments/download-payment-receipts" :
       id === "college" ? "payments/download-college-receipts" :
-      "payments/brochure-codes"
+      "payments/view-brochure-codes"
     )
   }
 >
 
    <AdmissionProvider
+  key={admWs.data ? "adm-ready" : "adm-loading"}
+  student={admWs.data?.student}
+  academicYear={admWs.data?.academicYear}
+  initialApplication={admWs.data?.application || null}
+  onSubmitApplication={() => Promise.reject(new Error("Your admission is already confirmed. Please contact the admission office to change your details."))}
   onNavigate={(id) =>
     setActivePage(
       id === "fill" ? "admission/fill-form" :
@@ -76,6 +116,16 @@ export default function StudentLayout() {
   }
 >
   <ExamProvider
+  key={ex ? "exam-ready" : "exam-loading"}
+  student={ex?.student}
+  session={ex?.session}
+  exams={ex?.exams}
+  deadlines={ex?.deadlines}
+  initialStatus={ex?.initialStatus}
+  feeItems={ex?.form?.feeAmountPaise ? [{ label: `Examination fee (${ex.form.subjects?.length || ex.exams.length} subjects)`, amount: ex.feeAmount }] : []}
+  resultExams={ex?.resultExams}
+  hallTicket={ex?.hallTicket}
+  actions={examActions}
   onNavigate={(id) =>
     setActivePage(
       id === "form" ? "examinations/examination-form" :
@@ -108,8 +158,9 @@ export default function StudentLayout() {
   title={pageTitle}
   student={{
     name: user?.name || "Student",
-    rollNo: user?.rollNo || "N/A",
+    rollNo: ex?.student?.roll || payWs.data?.student?.roll || "N/A",
   }}
+  notifications={notifications.items}
   onNavigate={setActivePage}
   onProfile={() => setActivePage("profile")}
   onViewNotices={() => setActivePage("notices")}
@@ -136,6 +187,10 @@ export default function StudentLayout() {
   <StudentResults />
 ) : activePage === "notices" ? (
   <StudentNotices />
+) : activePage === "examinations" ? (
+  <StudentExaminations />
+) : activePage === "fees" ? (
+  <StudentFees />
   ) : activePage === "admission/fill-form" ? (
   <AdmissionFillForm />
 ) : activePage === "admission/update-form" ? (

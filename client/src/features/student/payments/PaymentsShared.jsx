@@ -5,55 +5,26 @@ import { CheckCircle2, AlertCircle, X } from "lucide-react";
 /* SAMPLE DATA — replace with your API data (or pass as props).        */
 /* ------------------------------------------------------------------ */
 
-export const DEFAULT_STUDENT = { name: "Ayesha Khan", course: "B.Sc. Computer Science", semester: 5, roll: "CS2023-045" };
+// Real values are passed in by StudentLayout (services/studentPortalApi.js -> loadPaymentsWorkspace).
+// Brochure codes, miscellaneous fees and office (cash) receipts have no online records yet, so they stay empty.
+export const DEFAULT_STUDENT = { name: "", course: "", semester: "", roll: "" };
 
-export const DEFAULT_BROCHURES = [
-  { code: "BRC-SCI-2627-04821", name: "Science Faculty Brochure 2026–27", price: 100, purchasedOn: "2026-05-28", validUntil: "2026-12-31", status: "Used" },
-  { code: "BRC-PG-2627-01377", name: "Post Graduate Brochure 2026–27", price: 100, purchasedOn: "2026-11-02", validUntil: "2026-12-31", status: "Active" },
-  { code: "BRC-ART-2526-07745", name: "Arts Faculty Brochure 2025–26", price: 100, purchasedOn: "2025-06-10", validUntil: "2025-12-31", status: "Expired" },
-];
+export const DEFAULT_BROCHURES = [];
 
 // Fees still to be paid (type "pending"). lateFinePerDay is charged after the due date.
-export const DEFAULT_DUES = [
-  { id: "d1", label: "Tuition fee — Semester 5 balance", amount: 8000, due: "2026-12-05" },
-  { id: "d2", label: "Laboratory fee", amount: 2500, due: "2026-11-15" },
-  { id: "d3", label: "Development fund", amount: 1000, due: "2026-11-30" },
-  { id: "d4", label: "Gymkhana & activities fee", amount: 1000, due: "2026-11-30" },
-];
+export const DEFAULT_DUES = [];
 export const LATE_FINE = { perDay: 10, max: 500 };
 
 // Admission fee for the application the student has submitted (status: locked | due | paid)
-export const DEFAULT_ADMISSION = {
-  status: "due",
-  title: "Admission fee · M.Sc. Part I",
-  lastDate: "2026-12-29",
-  items: [["Tuition fee", 6500], ["Admission fee", 500], ["Laboratory fee", 1500], ["Library fee", 300], ["Gymkhana fee", 400], ["Development fund", 1000], ["Student welfare fund", 200], ["University enrolment / eligibility", 450]],
-};
+export const DEFAULT_ADMISSION = { status: "locked", title: "Admission fee", lastDate: "", items: [] };
 
-export const DEFAULT_MISC = [
-  { id: "bonafide", label: "Bonafide certificate", price: 50, icon: "file" },
-  { id: "character", label: "Character certificate", price: 50, icon: "file" },
-  { id: "tc", label: "Transfer certificate (TC)", price: 100, icon: "file" },
-  { id: "migration", label: "Migration certificate", price: 300, icon: "file" },
-  { id: "marksheet", label: "Duplicate mark sheet", price: 200, icon: "file" },
-  { id: "idcard", label: "Duplicate ID card", price: 150, icon: "id" },
-  { id: "library", label: "Duplicate library card", price: 50, icon: "id" },
-  { id: "transcript", label: "Transcript (per copy)", price: 250, icon: "file" },
-];
+export const DEFAULT_MISC = [];
 
 // Online payments (receipts the student can download)
-export const DEFAULT_PAYMENTS = [
-  { no: "RCP-2026-00412", date: "2026-07-10T11:20:00", title: "Tuition fee — Semester 5 (instalment 1)", items: [{ label: "Tuition fee", amount: 20000 }], total: 20000, mode: "UPI", txn: "TXN4021877310", type: "pending" },
-  { no: "RCP-2026-00987", date: "2026-08-02T16:05:00", title: "Tuition fee — Semester 5 (instalment 2)", items: [{ label: "Tuition fee", amount: 10000 }], total: 10000, mode: "Net banking", txn: "TXN4021955526", type: "pending" },
-  { no: "RCP-2026-01544", date: "2026-09-14T10:42:00", title: "Miscellaneous — Bonafide certificate", items: [{ label: "Bonafide certificate × 1", amount: 50 }], total: 50, mode: "UPI", txn: "TXN4022210984", type: "misc" },
-];
+export const DEFAULT_PAYMENTS = [];
 
 // Receipts issued at the college office (cash / cheque / DD)
-export const DEFAULT_COLLEGE_RECEIPTS = [
-  { no: "COL-23-1184", date: "2023-07-18T12:10:00", title: "Admission fee · F.Y.B.Sc.", items: [{ label: "Admission fee (all heads)", amount: 8650 }], total: 8650, mode: "Cash", txn: "—", type: "admission" },
-  { no: "COL-24-0877", date: "2024-07-22T11:35:00", title: "Tuition & other fees · S.Y.B.Sc.", items: [{ label: "Tuition & other fees", amount: 9400 }], total: 9400, mode: "Cheque", txn: "Chq 004512", type: "pending" },
-  { no: "COL-25-0932", date: "2025-07-25T13:05:00", title: "Tuition & other fees · T.Y.B.Sc.", items: [{ label: "Tuition & other fees", amount: 10200 }], total: 10200, mode: "Demand Draft", txn: "DD 118273", type: "pending" },
-];
+export const DEFAULT_COLLEGE_RECEIPTS = [];
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -158,22 +129,27 @@ export function PaymentsProvider({
   const [dues, setDues] = useState(initialDues);
   const [admission, setAdmission] = useState(initialAdmission);
   const [payments, setPayments] = useState(initialPayments);
+  // Fresh server data replaces the lists in place, so an open page (e.g. a payment receipt) keeps its state.
+  useEffect(() => { setDues(initialDues); }, [initialDues]);
+  useEffect(() => { setAdmission(initialAdmission); }, [initialAdmission]);
+  useEffect(() => { setPayments(initialPayments); }, [initialPayments]);
   const now = useNow();
   const go = (id) => (onNavigate ? onNavigate(id) : (window.location.href = ROUTES[id]));
 
   const TITLES = { admission: "Admission fee", pending: "Pending fee", misc: "Miscellaneous fee" };
   const pay = async ({ type, items, total, method, paidIds = [], title }) => {
-    if (onPay) await onPay({ type, items, total, method });
-    else await new Promise((r) => setTimeout(r, 1500)); // simulated gateway
+    if (!onPay) throw new Error("Online payment is not available.");
+    // onPay runs the real gateway flow and returns the verified payment from the server.
+    const paid = await onPay({ type, items, total, method, paidIds });
     const stamp = Date.now().toString();
     const receipt = {
-      no: `RCP-${new Date().getFullYear()}-${stamp.slice(-5)}`,
-      date: new Date().toISOString(),
+      no: paid?.receiptNumber || `PAY-${String(paid?._id || stamp).slice(-6).toUpperCase()}`,
+      date: paid?.paidAt || new Date().toISOString(),
       title: title || TITLES[type],
       items: items.map((i) => ({ label: i.label, amount: i.amount })),
       total,
       mode: { upi: "UPI", card: "Credit / Debit card", net: "Net banking" }[method],
-      txn: `TXN${stamp.slice(-10)}`,
+      txn: paid?.gatewayPaymentId || "—",
       type,
     };
     setPayments((p) => [receipt, ...p]);

@@ -12,64 +12,6 @@ import { useApiData } from "../../../hooks/useApiData";
 import "../../../assets/styles/aisc-premium.css";
 
 /* -------------------------------------------------------
-   DEMO DATA
-------------------------------------------------------- */
-
-const ODD = "Odd Semester 2026-27";
-const EVEN = "Even Semester 2026-27";
-
-const student = (n) => ({
-  name: `Demo Student ${String(n).padStart(2, "0")}`,
-  rollNo: `DEMO-${String(n).padStart(3, "0")}`,
-});
-
-const makeMark = (n, studentNo, subject, internal, external, status) => ({
-  _id: `mark-demo-${String(n).padStart(3, "0")}`,
-  ...student(studentNo),
-  programName: "B.Com CA",
-  semester: "V",
-  term: ODD,
-  subject,
-  internal,
-  external,
-  status,
-  isDemo: true,
-});
-
-const SEED_MARKS = [
-  makeMark(1, 1, "Cost Accounting", 34, 48, "Verified"),
-  makeMark(2, 2, "Cost Accounting", 28, 39, "Verified"),
-  makeMark(3, 3, "Cost Accounting", 15, 18, "Submitted"),
-  makeMark(4, 4, "Java Programming", 37, 52, "Submitted"),
-  makeMark(5, 5, "Java Programming", 25, 31, "Pending"),
-  makeMark(6, 1, "Java Programming", 31, 44, "Verified"),
-  makeMark(7, 2, "Business Taxation", 22, 27, "Draft"),
-  makeMark(8, 3, "Business Taxation", 30, 41, "Pending"),
-];
-
-const makeResult = (n, semester, term, obtained, status) => ({
-  _id: `result-demo-${String(n).padStart(3, "0")}`,
-  ...student(n),
-  programName: "B.Com CA",
-  semester,
-  term,
-  obtained,
-  totalMarks: 500,
-  status,
-  isDemo: true,
-});
-
-const SEED_RESULTS = [
-  makeResult(1, "V", ODD, 392, "Published"),
-  makeResult(2, "V", ODD, 318, "Published"),
-  makeResult(3, "V", ODD, 174, "Withheld"),
-  makeResult(4, "III", ODD, 421, "Pending"),
-  makeResult(5, "III", ODD, 266, "Pending"),
-  makeResult(6, "VI", EVEN, 347, "Draft"),
-  makeResult(7, "I", ODD, 189, "Draft"),
-];
-
-/* -------------------------------------------------------
    CALCULATIONS
    Change these rules to match your college / university.
 ------------------------------------------------------- */
@@ -91,6 +33,17 @@ const isBlank = (value) =>
   Number.isNaN(Number(value));
 
 const deriveMark = (record) => {
+  // A real marks entry is one assessment component (obtained / outOf).
+  if (!isBlank(record.obtained) && Number(record.outOf) > 0) {
+    const percent = (Number(record.obtained) / Number(record.outOf)) * 100;
+    return {
+      ...record,
+      total: `${record.obtained} / ${record.outOf}`,
+      grade: getGrade(percent),
+      result: percent >= PASS_PERCENT ? "Pass" : "Fail",
+    };
+  }
+
   if (isBlank(record.internal) || isBlank(record.external)) {
     return { ...record, total: "—", grade: "—", result: "—" };
   }
@@ -106,7 +59,19 @@ const deriveMark = (record) => {
   };
 };
 
+const OUTCOME_LABEL = { pass: "Pass", fail: "Fail", atkt: "A.T.K.T.", absent: "Absent" };
+
 const deriveResult = (record) => {
+  // Use the grade, percentage and outcome calculated by the server when present.
+  if (record.percentage != null && record.percentage !== "—") {
+    return {
+      ...record,
+      percentage: Number(Number(record.percentage).toFixed(2)),
+      grade: record.finalGrade || getGrade(Number(record.percentage)),
+      result: OUTCOME_LABEL[record.outcome] || record.outcome || "—",
+    };
+  }
+
   if (isBlank(record.obtained) || !(Number(record.totalMarks) > 0)) {
     return { ...record, percentage: "—", grade: "—", result: "—" };
   }
@@ -135,7 +100,6 @@ const CONFIG = {
     noun: "marks entries",
     icon: ClipboardList,
     idPrefix: "MRK",
-    demoPrefix: "mark-demo-",
     derive: deriveMark,
     filterKey: "subject",
     filterAll: "All Subjects",
@@ -153,9 +117,9 @@ const CONFIG = {
       ["_id", "Entry ID"],
       ["name", "Student"],
       ["subject", "Subject"],
-      ["internal", "Internal"],
-      ["external", "External"],
-      ["total", "Total"],
+      ["internal", "Component"],
+      ["external", "Academic Year"],
+      ["total", "Marks"],
       ["grade", "Grade"],
       ["status", "Status"],
     ],
@@ -171,7 +135,7 @@ const CONFIG = {
       { key: "status", label: "Entry Status", options: ["Verified", "Submitted", "Pending", "Draft"], full: true },
     ],
     blank: {
-      name: "", rollNo: "", programName: "B.Com CA", semester: "V", term: ODD,
+      name: "", rollNo: "", programName: "", semester: "V", term: "",
       subject: "", internal: "", external: "", status: "Draft",
     },
     details: [
@@ -188,7 +152,6 @@ const CONFIG = {
     noun: "results",
     icon: Award,
     idPrefix: "RES",
-    demoPrefix: "result-demo-",
     derive: deriveResult,
     filterKey: "term",
     filterAll: "All Academic Terms",
@@ -222,7 +185,7 @@ const CONFIG = {
       { key: "status", label: "Result Status", options: ["Published", "Pending", "Withheld", "Draft"], full: true },
     ],
     blank: {
-      name: "", rollNo: "", programName: "B.Com CA", semester: "V", term: ODD,
+      name: "", rollNo: "", programName: "", semester: "V", term: "",
       obtained: "", totalMarks: 500, status: "Draft",
     },
     details: [
@@ -286,43 +249,56 @@ const displayValue = (key, value) => {
   return value;
 };
 
-const shortId = (config, id) =>
-  String(id).startsWith(config.demoPrefix)
-    ? `${config.idPrefix}-${String(id).slice(-3)}`
-    : String(id).slice(-8);
+const shortId = (config, id) => `${config.idPrefix}-${String(id).slice(-6).toUpperCase()}`;
 
-const normalizeStatus = (type, value = "") => {
-  const status = String(value).toLowerCase();
-  const match = CONFIG[type].statuses.find(
-    (item) => item.toLowerCase() === status
-  );
-  return match || "Draft";
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const romanOf = (value) => (Number.isInteger(Number(value)) && ROMAN[Number(value)]) || (value ?? "—");
+
+const MARK_STATUS = { approved: "Verified", submitted: "Submitted", returned: "Pending", draft: "Draft" };
+
+const resultStatusOf = (record) => {
+  if (record.isPublished) return "Published";
+  if (record.unpublishReason) return "Withheld";
+  if (record.isComplete) return "Ready to publish";
+  return "Pending";
 };
 
-const normalizeBackendRecord = (type) => (record, index) => ({
-  ...record,
-  _id: record._id || record.id || `backend-${type}-${index}`,
-  name: record.name || record.studentName || record.fullName || "Unnamed Student",
-  rollNo: record.rollNo || record.rollNumber || record.enrollmentNumber || record.details?.enrollmentNumber || "—",
-  programName: record.programName || record.program || "—",
-  semester: record.semester ?? "—",
-  term: record.term || record.academicTerm || "—",
-  subject: record.subjectName || record.subject?.name || record.subject || "—",
-  internal: record.internal ?? record.internalMarks ?? "—",
-  external: record.external ?? record.externalMarks ?? "—",
-  obtained: record.obtained ?? record.obtainedMarks ?? record.totalObtained ?? "—",
-  totalMarks: record.totalMarks ?? record.maxMarks ?? record.totalMax ?? "—",
-  status: normalizeStatus(type, record.status || (type === "results" ? (record.isPublished ? "Published" : record.isComplete ? "Ready to publish" : "Pending") : "Draft")),
-  isDemo: false,
-});
+/* Real internal-marks entries (GET /marks). Read-only for the Exam Admin. */
+async function loadMarks() {
+  const rows = (await adminApi.fetchMarks()) || [];
+  return rows.map((record) => ({
+    ...record,
+    name: record.studentId?.fullName || record.studentId?.enrollmentNumber || "Student",
+    rollNo: record.studentId?.enrollmentNumber || "—",
+    programName: record.programId?.name || "—",
+    semester: romanOf(record.semester),
+    term: record.component || "—",
+    subject: record.subjectId?.name || record.subjectId?.code || "—",
+    internal: record.component || "—",
+    external: record.academicYearId?.label || "—",
+    status: MARK_STATUS[record.status] || "Draft",
+  }));
+}
 
-/* Uses the API function only if it exists in adminApi */
-const optionalFetch = (functionName) => {
-  const api = { ...adminApi };
-  return typeof api[functionName] === "function"
-    ? api[functionName]()
-    : Promise.resolve([]);
-};
+/* Real result sheets (GET /results), labelled with their examination. */
+async function loadResults() {
+  const [rows, exams] = await Promise.all([adminApi.fetchResults(), adminApi.fetchExams()]);
+  const examById = new Map((exams || []).map((exam) => [String(exam._id), exam]));
+  return (rows || []).map((record) => {
+    const exam = examById.get(String(record.examId?._id || record.examId));
+    return {
+      ...record,
+      name: record.fullName || "Student",
+      rollNo: record.enrollmentNumber || "—",
+      programName: exam?.programName || exam?.name || "—",
+      semester: romanOf(record.semester),
+      term: exam?.name || "—",
+      obtained: record.totalObtained ?? "—",
+      totalMarks: record.totalMax ?? "—",
+      status: resultStatusOf(record),
+    };
+  });
+}
 
 /* -------------------------------------------------------
    REUSABLE COMPONENTS
@@ -556,8 +532,7 @@ function RecordForm({ config, initial, onSave, onClose }) {
         )}
 
         <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-          Demo {config.noun} are stored only in this page's local state. They
-          are not saved to the college database.
+          Changes are saved to the college database.
         </p>
 
         <div className="flex justify-end gap-3 pt-1">
@@ -587,21 +562,17 @@ function RecordForm({ config, initial, onSave, onClose }) {
 
 export default function MarksAndResults() {
   const marksResource = useApiData(
-    () => optionalFetch("fetchMarks"),
+    () => loadMarks(),
     "examination-marks"
   );
 
   const resultsResource = useApiData(
-    () => optionalFetch("fetchResults"),
+    () => loadResults(),
     "examination-results"
   );
 
   const [tab, setTab] = useState("results");
 
-  const [demo, setDemo] = useState(() => ({
-    marks: SEED_MARKS.map((item) => ({ ...item })),
-    results: SEED_RESULTS.map((item) => ({ ...item })),
-  }));
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -614,26 +585,17 @@ export default function MarksAndResults() {
 
   const config = CONFIG[tab];
   const TabIcon = config.icon;
-  const demoRecords = demo[tab];
 
   const resource = tab === "marks" ? marksResource : resultsResource;
   const apiData = resource.data;
   const loading = resource.loading;
+  const loadError = resource.error;
 
-  const setDemoRecords = (key, updater) => {
-    setDemo((current) => ({ ...current, [key]: updater(current[key]) }));
-  };
-
-  /* Normalize API records and combine demo records */
+  /* Only real database records are shown */
 
   const allRecords = useMemo(
-    () => [
-      ...(Array.isArray(apiData) ? apiData : []).map(
-        normalizeBackendRecord(tab)
-      ),
-      ...(Array.isArray(apiData) && apiData.length > 0 ? [] : demoRecords),
-    ].map(config.derive),
-    [apiData, demoRecords, tab, config]
+    () => (Array.isArray(apiData) ? apiData : []).map(config.derive),
+    [apiData, config]
   );
 
   /* Statistics */
@@ -774,86 +736,82 @@ export default function MarksAndResults() {
 
   /* Add / Edit */
 
-  const saveRecord = (data) => {
-    const target = modal?.record;
+  const MARKS_INFO =
+    "Internal marks are entered by teachers and approved by the HOD. The Exam Admin can review them here.";
 
-    if (!target) {
-      const nextNumber =
-        demoRecords.reduce((max, item) => {
-          const number = Number(
-            String(item._id).match(/\d+$/)?.[0] || 0
-          );
-          return Math.max(max, number);
-        }, 0) + 1;
+  const info = (message) => setModal({ type: "info", message });
 
-      const newRecord = {
-        ...data,
-        _id: `${config.demoPrefix}${String(nextNumber).padStart(3, "0")}`,
-        isDemo: true,
-      };
-
-      setDemoRecords(tab, (current) => [...current, newRecord]);
-      toast(`${newRecord.name} was added successfully.`);
-      setModal(null);
+  // "Add" on the Results tab opens result sheets for every approved exam form that does not have one yet.
+  const openAdd = async () => {
+    if (tab === "marks") {
+      info(MARKS_INFO);
       return;
     }
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === target._id ? { ...item, ...data } : item
-      )
-    );
-
-    toast(`${data.name} was updated successfully.`);
-    setModal(null);
+    try {
+      const approved = (await adminApi.fetchExamForms({ status: "approved" })) || [];
+      const opened = new Set((apiData || []).map((row) => String(row.examFormId)));
+      const pending = approved.filter((form) => !opened.has(String(form._id)));
+      if (pending.length === 0) {
+        toast("Every approved exam form already has a result sheet.");
+        return;
+      }
+      let created = 0;
+      for (const form of pending) {
+        try {
+          await adminApi.openResult(form._id);
+          created += 1;
+        } catch {
+          /* counted below */
+        }
+      }
+      await resource.reload();
+      toast(`Opened ${created} result sheet${created === 1 ? "" : "s"}${created < pending.length ? ` (${pending.length - created} could not be opened)` : ""}.`);
+    } catch (error) {
+      toast(error?.message || "Could not open result sheets.");
+    }
   };
 
-  /* Delete */
-
-  const confirmDelete = () => {
-    const target = modal?.record;
-
-    if (!target?.isDemo) return;
-
-    const key = tab;
-    const index = demoRecords.findIndex((item) => item._id === target._id);
-
-    setDemoRecords(key, (current) =>
-      current.filter((item) => item._id !== target._id)
-    );
-
-    toast(`${target.name} was deleted.`, () => {
-      setDemoRecords(key, (current) => {
-        const next = [...current];
-        next.splice(Math.min(index, next.length), 0, target);
-        return next;
-      });
-    });
-
-    setModal(null);
+  const openEdit = (record) => {
+    if (tab === "marks") return info(MARKS_INFO);
+    if (record.isPublished) return info("This result is published. Click its Published status to withhold it before changing marks.");
+    return setModal({ type: "enter-marks", record });
   };
 
-  /* Status update for demo records */
+  const saveRecord = () => setModal(null);
 
-  const changeStatus = (record) => {
-    if (!record.isDemo) {
-      toast("Database status changes require the backend update API.");
+  /* Status: publish a ready result, or withhold (unpublish) a published one */
+
+  const changeStatus = async (record) => {
+    if (tab === "marks") return info(MARKS_INFO);
+    if (record.isPublished) {
+      const reason = window.prompt(`Reason for withholding ${record.name}'s result:`);
+      if (reason === null) return;
+      try {
+        await adminApi.unpublishResult(record._id, reason.trim());
+        await resource.reload();
+        toast(`${record.name}'s result was withheld.`);
+      } catch (error) {
+        toast(error?.message || "Could not withhold the result.");
+      }
       return;
     }
-
-    const nextStatus =
-      config.statuses[
-        (config.statuses.indexOf(record.status) + 1) % config.statuses.length
-      ];
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === record._id ? { ...item, status: nextStatus } : item
-      )
-    );
-
-    toast(`${record.name}: status changed to ${nextStatus}.`);
+    if (record.isComplete) return setModal({ type: "publish-result", record });
+    return info("Enter all marks for this result sheet before publishing it.");
   };
+
+  const downloadPdf = async (record) => {
+    try {
+      await adminApi.downloadAdminResultPdf(record);
+      toast(`Result PDF download started for ${record.name}.`);
+    } catch (error) {
+      toast(error?.message || "Could not download the result PDF.");
+    }
+  };
+
+  const deleteInfo = () =>
+    tab === "marks"
+      ? MARKS_INFO
+      : "Result sheets are never deleted. Click a Published status to withhold the result instead.";
 
   /* CSV Export */
 
@@ -868,15 +826,12 @@ export default function MarksAndResults() {
     ];
 
     const csv = [
-      [...columns.map(([label]) => label), "Record Type"]
+      columns.map(([label]) => label)
         .map(escapeCsv)
         .join(","),
 
       ...filtered.map((item) =>
-        [
-          ...columns.map(([, key]) => item[key]),
-          item.isDemo ? "Demo" : "Database",
-        ]
+        columns.map(([, key]) => item[key])
           .map(escapeCsv)
           .join(",")
       ),
@@ -1000,20 +955,16 @@ export default function MarksAndResults() {
             type="button"
             onClick={() => changeStatus(record)}
             title={
-              record.isDemo
-                ? "Click to change demo status"
+              tab === "results"
+                ? record.isPublished
+                  ? "Click to withhold this result"
+                  : "Click to publish"
                 : "Database status"
             }
             className="rounded-full transition hover:scale-105"
           >
             <StatusBadge status={record.status} />
           </button>
-
-          {record.isDemo && (
-            <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-              DEMO
-            </span>
-          )}
         </div>
       );
     }
@@ -1284,7 +1235,7 @@ export default function MarksAndResults() {
 
               <button
                 type="button"
-                onClick={() => setModal({ type: "add" })}
+                onClick={openAdd}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110"
               >
                 <Plus size={16} />
@@ -1361,7 +1312,12 @@ export default function MarksAndResults() {
 
                       <td className="px-5 py-3.5">
                         <div className="flex justify-end gap-1">
-                                                    {tab === "results" && !record.isPublished && (
+                                                    {tab === "results" && record.isPublished && (
+                            <button type="button" title="Download PDF" onClick={() => downloadPdf(record)} className="rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50">
+                              <Download size={17} />
+                            </button>
+                          )}
+                          {tab === "results" && !record.isPublished && (
                             <>
                               <button type="button" title="Enter marks" onClick={() => setModal({ type: "enter-marks", record })} className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]">
                                 <Pencil size={17} />
@@ -1382,7 +1338,7 @@ export default function MarksAndResults() {
 
                           <button
                             type="button"
-                            onClick={() => setModal({ type: "edit", record })}
+                            onClick={() => openEdit(record)}
                             aria-label={`Edit ${record.name}`}
                             title="Edit"
                             className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]"
@@ -1392,7 +1348,7 @@ export default function MarksAndResults() {
 
                           <button
                             type="button"
-                            onClick={() => setModal({ type: "delete", record })}
+                            onClick={() => setModal({ type: "delete", record, message: deleteInfo() })}
                             aria-label={`Delete ${record.name}`}
                             title="Delete"
                             className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
@@ -1415,13 +1371,17 @@ export default function MarksAndResults() {
                 </span>
 
                 <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">
-                  No {config.noun} found
+                  {loadError ? `Could not load ${config.noun}` : `No ${config.noun} found`}
                 </p>
 
                 <p className="mt-1 max-w-sm text-sm text-slate-500">
-                  {filtersActive
+                  {loadError
+                    ? loadError.message
+                    : filtersActive
                     ? "Try a different search or clear the filters."
-                    : `Use the Add ${config.singular} button to get started.`}
+                    : tab === "results"
+                    ? "No result sheets yet. Use Add to open sheets for approved exam forms."
+                    : "No internal marks have been entered yet."}
                 </p>
 
                 {filtersActive && (
@@ -1516,8 +1476,7 @@ export default function MarksAndResults() {
         </section>
 
         <p className="mt-3 text-center text-[10px] text-slate-400">
-          Demo {config.noun} are sample records for preview only. Database
-          records appear when the matching API function is available.
+          Showing {config.noun} stored in the college database.
         </p>
       </main>
       {modal?.type === "enter-marks" && (
@@ -1550,8 +1509,8 @@ export default function MarksAndResults() {
 
       {/* Add / Edit */}
 
-      {(modal?.type === "add" || modal?.type === "edit") &&
-        (modal.type === "edit" && !modal.record.isDemo ? (
+      {(modal?.type === "info" || modal?.type === "edit") &&
+        (modal.type === "info" ? (
           <Modal title="Database Record" onClose={() => setModal(null)}>
             <div className="px-6 pb-6 pt-4">
               <div className="flex gap-3">
@@ -1560,9 +1519,7 @@ export default function MarksAndResults() {
                 </span>
 
                 <p className="text-sm leading-relaxed text-slate-600">
-                  This record comes from the database. An update API has not
-                  been confirmed in the available frontend service functions,
-                  so it cannot safely be edited from this page yet.
+                  {modal.message}
                 </p>
               </div>
 
@@ -1580,7 +1537,7 @@ export default function MarksAndResults() {
         ) : (
           <RecordForm
             config={config}
-            initial={modal.type === "edit" ? modal.record : null}
+            initial={modal.record}
             onSave={saveRecord}
             onClose={() => setModal(null)}
           />
@@ -1612,12 +1569,6 @@ export default function MarksAndResults() {
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge status={modal.record.status} />
-
-                  {modal.record.isDemo && (
-                    <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-                      DEMO RECORD
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -1638,13 +1589,6 @@ export default function MarksAndResults() {
               )}
             </div>
 
-            {modal.record.isDemo && (
-              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-                This is a sample demo record. It is not stored in the college
-                database.
-              </p>
-            )}
-
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
@@ -1657,7 +1601,7 @@ export default function MarksAndResults() {
               <button
                 type="button"
                 onClick={() =>
-                  setModal({ type: "edit", record: modal.record })
+                  openEdit(modal.record)
                 }
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
               >
@@ -1683,21 +1627,7 @@ export default function MarksAndResults() {
               </span>
 
               <p className="text-sm leading-relaxed text-slate-600">
-                {modal.record.isDemo ? (
-                  <>
-                    You are about to delete the demo record{" "}
-                    <strong className="text-[#14234b]">
-                      {modal.record.name}
-                    </strong>
-                    . You can undo this action immediately.
-                  </>
-                ) : (
-                  <>
-                    This record is stored in the college database. A delete
-                    API has not been confirmed, so it cannot be deleted from
-                    the database through this page.
-                  </>
-                )}
+                {modal.message}
               </p>
             </div>
 
@@ -1709,16 +1639,6 @@ export default function MarksAndResults() {
               >
                 Cancel
               </button>
-
-              {modal.record.isDemo && (
-                <button
-                  type="button"
-                  onClick={confirmDelete}
-                  className="rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 hover:bg-rose-700"
-                >
-                  Delete {config.singular}
-                </button>
-              )}
             </div>
           </div>
         </Modal>

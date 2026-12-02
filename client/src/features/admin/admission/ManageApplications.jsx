@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Users,
   Clock,
@@ -22,144 +22,85 @@ import {
   UserCheck,
   ClipboardList,
 } from "lucide-react";
-
-const initialApplications = [
-  {
-    id: "ADM2026001",
-    name: "Aarav Sharma",
-    email: "aarav.sharma@gmail.com",
-    phone: "+91 98765 43210",
-    course: "BCA",
-    date: "2026-11-12",
-    qualification: "HSC",
-    percentage: "89%",
-    category: "Open",
-    city: "Pune",
-    status: "Pending",
-    documents: "Under Review",
-    initials: "AS",
-    color: "bg-blue-100 text-blue-700",
-  },
-  {
-    id: "ADM2026002",
-    name: "Sara Khan",
-    email: "sara.khan@gmail.com",
-    phone: "+91 98765 12345",
-    course: "BBA",
-    date: "2026-11-11",
-    qualification: "HSC",
-    percentage: "92%",
-    category: "OBC",
-    city: "Pune",
-    status: "Approved",
-    documents: "Verified",
-    initials: "SK",
-    color: "bg-pink-100 text-pink-700",
-  },
-  {
-    id: "ADM2026003",
-    name: "Rahul Patil",
-    email: "rahul.patil@gmail.com",
-    phone: "+91 98765 67890",
-    course: "B.Com",
-    date: "2026-11-10",
-    qualification: "HSC",
-    percentage: "78%",
-    category: "Open",
-    city: "Mumbai",
-    status: "Pending",
-    documents: "Pending",
-    initials: "RP",
-    color: "bg-amber-100 text-amber-700",
-  },
-  {
-    id: "ADM2026004",
-    name: "Zoya Shaikh",
-    email: "zoya.shaikh@gmail.com",
-    phone: "+91 98765 11111",
-    course: "BCA",
-    date: "2026-11-09",
-    qualification: "HSC",
-    percentage: "95%",
-    category: "OBC",
-    city: "Pune",
-    status: "Approved",
-    documents: "Verified",
-    initials: "ZS",
-    color: "bg-purple-100 text-purple-700",
-  },
-  {
-    id: "ADM2026005",
-    name: "Arjun Deshmukh",
-    email: "arjun.d@gmail.com",
-    phone: "+91 98765 22222",
-    course: "BBA",
-    date: "2026-11-08",
-    qualification: "HSC",
-    percentage: "67%",
-    category: "SC",
-    city: "Satara",
-    status: "Rejected",
-    documents: "Incomplete",
-    initials: "AD",
-    color: "bg-green-100 text-green-700",
-  },
-  {
-    id: "ADM2026006",
-    name: "Ayesha Shaikh",
-    email: "ayesha.shaikh@gmail.com",
-    phone: "+91 98765 33333",
-    course: "BCA",
-    date: "2026-11-07",
-    qualification: "HSC",
-    percentage: "91%",
-    category: "Open",
-    city: "Pune",
-    status: "Pending",
-    documents: "Under Review",
-    initials: "AS",
-    color: "bg-rose-100 text-rose-700",
-  },
-  {
-    id: "ADM2026007",
-    name: "Faiz Mansuri",
-    email: "faiz.mansuri@gmail.com",
-    phone: "+91 98765 44444",
-    course: "B.Com",
-    date: "2026-11-06",
-    qualification: "HSC",
-    percentage: "82%",
-    category: "OBC",
-    city: "Pune",
-    status: "Approved",
-    documents: "Verified",
-    initials: "FM",
-    color: "bg-cyan-100 text-cyan-700",
-  },
-];
+import { useApiData } from "../../../hooks/useApiData";
+import {
+  approveApplication,
+  approveSubjects,
+  downloadApplicationPdf,
+  exportApplicationsCsv,
+  fetchAdmissionOptions,
+  fetchAdmissionStats,
+  fetchApplications,
+  rejectApplication,
+  returnApplication,
+} from "../../../services/admissionAdminApi";
+import {
+  academicYearLabel,
+  askReason,
+  DECISION_FILTERS,
+  decisionLabel,
+  documentState,
+  toApplicationRow,
+} from "./admissionData";
 
 const statusStyles = {
   Pending: "bg-amber-50 text-amber-700 border-amber-200",
   Approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
   Rejected: "bg-rose-50 text-rose-700 border-rose-200",
+  Waitlisted: "bg-slate-100 text-slate-700 border-slate-200",
+  Returned: "bg-orange-50 text-orange-700 border-orange-200",
+  Cancelled: "bg-slate-100 text-slate-600 border-slate-200",
 };
 
+const REVIEWABLE = ["submitted", "waitlisted"];
+
 function ManageApplications() {
-  const [applications, setApplications] = useState(initialApplications);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
 
   const itemsPerPage = 5;
 
-  const stats = useMemo(() => ({
-    total: applications.length,
-    pending: applications.filter((app) => app.status === "Pending").length,
-    approved: applications.filter((app) => app.status === "Approved").length,
-    rejected: applications.filter((app) => app.status === "Rejected").length,
-  }), [applications]);
+  // Wait until typing pauses before asking the server.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const notify = (message) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 3500);
+  };
+
+  const { data: options } = useApiData(() => fetchAdmissionOptions());
+  const { data: counts, reload: reloadCounts } = useApiData(() => fetchAdmissionStats());
+  const listKey = JSON.stringify([query, statusFilter, courseFilter, currentPage]);
+  const { data: listData, loading, error, reload } = useApiData(
+    () =>
+      fetchApplications({
+        status: (DECISION_FILTERS[statusFilter] || DECISION_FILTERS.All).join(","),
+        programId: courseFilter === "All" ? undefined : courseFilter,
+        search: query || undefined,
+        page: currentPage,
+        limit: itemsPerPage,
+      }),
+    listKey,
+  );
+
+  const yearLabel = academicYearLabel(counts, options);
+  const programs = options?.programs || [];
+
+  const stats = {
+    total: counts?.total || 0,
+    pending: counts?.pending || 0,
+    approved: counts?.approved || 0,
+    rejected: counts?.rejected || 0,
+  };
 
   const processedCount = stats.approved + stats.rejected;
 
@@ -167,94 +108,68 @@ function ManageApplications() {
     ? Math.round((processedCount / stats.total) * 100)
     : 0;
 
-  const filteredApplications = useMemo(() => {
-    return applications.filter((app) => {
-      const searchMatch =
-        app.name.toLowerCase().includes(search.toLowerCase()) ||
-        app.id.toLowerCase().includes(search.toLowerCase()) ||
-        app.email.toLowerCase().includes(search.toLowerCase());
-
-      const statusMatch =
-        statusFilter === "All" || app.status === statusFilter;
-
-      const courseMatch =
-        courseFilter === "All" || app.course === courseFilter;
-
-      return searchMatch && statusMatch && courseMatch;
-    });
-  }, [applications, search, statusFilter, courseFilter]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredApplications.length / itemsPerPage)
+  const paginatedApplications = useMemo(
+    () =>
+      (listData?.items || []).map((row) => ({
+        ...toApplicationRow(row),
+        status: decisionLabel(row.status),
+        documents: documentState(row),
+      })),
+    [listData],
   );
+  const totalMatching = listData?.meta?.total || 0;
+  const totalPages = Math.max(1, listData?.meta?.totalPages || 1);
 
-  const paginatedApplications = filteredApplications.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
-  const updateStatus = (id, newStatus) => {
-    setApplications((prev) =>
-      prev.map((app) =>
-        app.id === id
-          ? {
-              ...app,
-              status: newStatus,
-              documents:
-                newStatus === "Approved" ? "Verified" : app.documents,
-            }
-          : app
-      )
-    );
-
-    setSelectedApplication((prev) =>
-      prev && prev.id === id
-        ? {
-            ...prev,
-            status: newStatus,
-            documents:
-              newStatus === "Approved" ? "Verified" : prev.documents,
-          }
-        : prev
-    );
+  // Runs one workflow step on the server, then refreshes the table and the counts.
+  const runAction = async (message, action) => {
+    if (!selectedApplication || busy) return;
+    setBusy(true);
+    try {
+      const updated = await action(selectedApplication.raw);
+      notify(message);
+      reload();
+      reloadCounts();
+      if (updated) {
+        setSelectedApplication((prev) => {
+          if (!prev) return prev;
+          const raw = { ...prev.raw, ...updated, id: prev.raw.id, program: prev.raw.program, documents: prev.raw.documents };
+          return { ...prev, raw, status: decisionLabel(raw.status), reviewNote: raw.reviewNote };
+        });
+      }
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const exportCSV = () => {
-    const headers = [
-      "Application ID",
-      "Student Name",
-      "Email",
-      "Course",
-      "Applied Date",
-      "Status",
-    ];
-
-    const rows = filteredApplications.map((app) => [
-      app.id,
-      app.name,
-      app.email,
-      app.course,
-      app.date,
-      app.status,
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
+  // Approving the application also accepts the subjects the applicant chose; documents must be approved first.
+  const approveSelected = () =>
+    runAction("Application approved. The admission fee is now due.", async (raw) => {
+      if (!raw.documentsApprovedAt) {
+        throw new Error("Verify and approve this applicant's documents first (Verify Documents page).");
+      }
+      if (!raw.subjectsApprovedAt) await approveSubjects(raw.id);
+      return approveApplication(raw.id);
     });
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "admission-applications.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+  const rejectSelected = () => {
+    const note = askReason("Reason for rejecting this application (the applicant will see it):");
+    if (!note) return;
+    runAction("Application rejected.", (raw) => rejectApplication(raw.id, note));
+  };
+
+  const returnSelected = () => {
+    const note = askReason("What should the applicant correct? (required)");
+    if (!note) return;
+    runAction("Application returned to the applicant for correction.", (raw) => returnApplication(raw.id, note));
+  };
+
+  const downloadPdf = () =>
+    downloadApplicationPdf(selectedApplication.raw).catch((err) => notify(err.message));
+
+  const exportCSV = () => {
+    exportApplicationsCsv().catch((err) => notify(err.message));
   };
 
   const statCards = [
@@ -311,7 +226,7 @@ function ManageApplications() {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
               <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
-                Academic Year 2026–27
+                Academic Year {yearLabel}
               </span>
               <span className="flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1.5 text-emerald-100">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
@@ -545,7 +460,7 @@ function ManageApplications() {
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
               <CalendarDays size={15} />
-              Academic Year 2026–27
+              Academic Year {yearLabel}
             </div>
           </div>
 
@@ -581,10 +496,11 @@ function ManageApplications() {
                 }}
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-3 text-sm text-slate-600 outline-none focus:border-[#8E0018]"
               >
-                <option value="All">All Status</option>
-                <option value="Pending">Pending</option>
-                <option value="Approved">Approved</option>
-                <option value="Rejected">Rejected</option>
+                {Object.keys(DECISION_FILTERS).map((label) => (
+                  <option key={label} value={label}>
+                    {label === "All" ? "All Status" : label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -602,9 +518,11 @@ function ManageApplications() {
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-600 outline-none focus:border-[#8E0018]"
               >
                 <option value="All">All Courses</option>
-                <option value="BCA">BCA</option>
-                <option value="BBA">BBA</option>
-                <option value="B.Com">B.Com</option>
+                {programs.map((program) => (
+                  <option key={program._id} value={program._id}>
+                    {program.code || program.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -627,7 +545,7 @@ function ManageApplications() {
             <tbody className="divide-y divide-slate-100">
               {paginatedApplications.map((app) => (
                 <tr
-                  key={app.id}
+                  key={app.key}
                   className="transition hover:bg-slate-50/80"
                 >
                   <td className="px-5 py-4">
@@ -691,10 +609,10 @@ function ManageApplications() {
                       <Search size={24} />
                     </div>
                     <p className="mt-3 font-semibold text-slate-700">
-                      No applications found
+                      {loading ? "Loading applications…" : error ? "Could not load applications" : "No applications found"}
                     </p>
                     <p className="mt-1 text-sm text-slate-400">
-                      Try changing your search or filter.
+                      {error ? error.message : loading ? "Please wait." : "Try changing your search or filter."}
                     </p>
                   </td>
                 </tr>
@@ -707,12 +625,12 @@ function ManageApplications() {
         <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-500">
             Showing{" "}
-            {filteredApplications.length === 0
+            {totalMatching === 0
               ? 0
               : (currentPage - 1) * itemsPerPage + 1}
             {" "}to{" "}
-            {Math.min(currentPage * itemsPerPage, filteredApplications.length)}
-            {" "}of {filteredApplications.length} applications
+            {Math.min(currentPage * itemsPerPage, totalMatching)}
+            {" "}of {totalMatching} applications
           </p>
 
           <div className="flex items-center gap-2">
@@ -793,7 +711,7 @@ function ManageApplications() {
                   <Detail icon={Mail} label="Email Address" value={selectedApplication.email} />
                   <Detail icon={Phone} label="Phone Number" value={selectedApplication.phone} />
                   <Detail icon={MapPin} label="City" value={selectedApplication.city} />
-                  <Detail icon={GraduationCap} label="Applied Course" value={selectedApplication.course} />
+                  <Detail icon={GraduationCap} label="Applied Course" value={`${selectedApplication.courseName} · Year ${selectedApplication.raw.yearOfStudy || 1} · ${yearLabel}`} />
                   <Detail icon={ClipboardList} label="Qualification" value={selectedApplication.qualification} />
                   <Detail icon={CheckCircle} label="Percentage" value={selectedApplication.percentage} />
                 </div>
@@ -811,6 +729,16 @@ function ManageApplications() {
                     {selectedApplication.documents}
                   </span>
                 </div>
+                {selectedApplication.reviewNote && (
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="text-sm text-slate-500">
+                      Review Note
+                    </span>
+                    <span className="text-right text-sm font-semibold text-[#172951]">
+                      {selectedApplication.reviewNote}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <span className="text-sm text-slate-500">
                     Student Category
@@ -829,24 +757,41 @@ function ManageApplications() {
                   Close
                 </button>
 
-                {selectedApplication.status !== "Rejected" && (
+                <button
+                  onClick={downloadPdf}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#172951] transition hover:bg-slate-50"
+                >
+                  <Download size={17} />
+                  PDF
+                </button>
+
+                {REVIEWABLE.includes(selectedApplication.raw.status) && (
                   <button
-                    onClick={() =>
-                      updateStatus(selectedApplication.id, "Rejected")
-                    }
-                    className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 px-5 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+                    disabled={busy}
+                    onClick={returnSelected}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-orange-200 px-5 py-2.5 text-sm font-semibold text-orange-600 transition hover:bg-orange-50 disabled:opacity-50"
+                  >
+                    <ClipboardList size={17} />
+                    Return for Correction
+                  </button>
+                )}
+
+                {REVIEWABLE.includes(selectedApplication.raw.status) && (
+                  <button
+                    disabled={busy}
+                    onClick={rejectSelected}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 px-5 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
                   >
                     <XCircle size={17} />
                     Reject
                   </button>
                 )}
 
-                {selectedApplication.status !== "Approved" && (
+                {REVIEWABLE.includes(selectedApplication.raw.status) && (
                   <button
-                    onClick={() =>
-                      updateStatus(selectedApplication.id, "Approved")
-                    }
-                    className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                    disabled={busy}
+                    onClick={approveSelected}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                   >
                     <CheckCircle size={17} />
                     Approve Application
@@ -855,6 +800,12 @@ function ManageApplications() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-[110] rounded-xl bg-[#142B50] px-5 py-3 text-sm font-medium text-white shadow-xl">
+          {toast}
         </div>
       )}
     </div>

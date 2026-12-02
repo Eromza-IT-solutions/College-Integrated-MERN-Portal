@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Plus, ClipboardList, X, Save } from "lucide-react";
-import { Card, Pill, Bar, Avatar, Notice, Empty, PageShell, useTeacher, CLASSES, studentsOf, fmt, iso, daysLeft } from "./TeacherShared";
+import { Card, Pill, Bar, Avatar, Notice, Empty, PageShell, useTeacher, fmt, iso, daysLeft, EMPTY_CLASS } from "./TeacherShared";
 
 export default function Assignments() {
+  const { classes: CLASSES, studentsOf } = useTeacher();
   const { assignments, addAssignment, gradeAssignment, now } = useTeacher();
   const today = iso(now);
   const [creating, setCreating] = useState(false);
-  const [f, setF] = useState({ classId: CLASSES[0].id, title: "", instructions: "", due: "", max: "10" });
+  const [f, setF] = useState({ classId: (CLASSES[0]?.id ?? ""), title: "", instructions: "", due: "", max: "10" });
   const [err, setErr] = useState({});
   const [openId, setOpenId] = useState(null);
   const [draft, setDraft] = useState({});
@@ -22,16 +23,16 @@ export default function Assignments() {
     if (!(+f.max > 0 && +f.max <= 100)) er.max = "Enter marks between 1 and 100";
     setErr(er);
     if (Object.keys(er).length) return;
-    addAssignment({ id: `a${Date.now()}`, ...f, title: f.title.trim(), instructions: f.instructions.trim(), max: +f.max, created: today, subs: {} });
-    setF({ classId: f.classId, title: "", instructions: "", due: "", max: "10" });
-    setCreating(false); setMsg("Assignment created. Students have been notified.");
+    addAssignment({ ...f, title: f.title.trim(), instructions: f.instructions.trim(), max: +f.max })
+      .then(() => { setF({ classId: f.classId, title: "", instructions: "", due: "", max: "10" }); setCreating(false); setMsg("Assignment created."); })
+      .catch(() => {});
   };
 
   const open = assignments.find((a) => a.id === openId);
   const saveMark = (a, sid) => {
     const v = draft[`${a.id}:${sid}`];
     if (!(v !== undefined && v !== "" && +v >= 0 && +v <= a.max)) return setMsg(`Enter marks between 0 and ${a.max}.`);
-    gradeAssignment(a.id, sid, +v); setMsg("Marks saved.");
+    gradeAssignment(a.id, sid, +v).then(() => setMsg("Marks saved.")).catch(() => {});
   };
 
   return (
@@ -57,7 +58,7 @@ export default function Assignments() {
         {assignments.length ? (
           <div className="cards">
             {assignments.map((a) => {
-              const c = CLASSES.find((x) => x.id === a.classId);
+              const c = CLASSES.find((x) => x.id === a.classId) || EMPTY_CLASS;
               const total = studentsOf(a.classId).length;
               const done = Object.keys(a.subs).length;
               const graded = Object.values(a.subs).filter((s) => s.marks !== null).length;

@@ -1,8 +1,12 @@
 
+import { useEffect, useState } from "react";
 import { Bell, ChevronDown } from "lucide-react";
+import http from "../../../services/http";
 import { useLocation } from "react-router-dom";
 import ProfileDropdown from "../../../components/common/ProfileDropdown";
 import NotificationBell from "../../../components/common/NotificationBell";
+import { useAuth } from "../../../hooks/useAuth";
+import { ROLES } from "../../../config/roles";
 
 const PAGE_TITLES = {
   "/dashboard": "Super Admin Dashboard",
@@ -16,10 +20,30 @@ const PAGE_TITLES = {
   "/timetable": "Manage Timetable",
 };
 
+// "Live" follows the real API + database status (GET /health), checked every minute.
+function useApiHealth() {
+  const [live, setLive] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const check = () => http.get("/health")
+      .then((res) => active && setLive(res.data?.data?.database === "connected"))
+      .catch(() => active && setLive(false));
+    check();
+    const id = setInterval(check, 60000);
+    return () => { active = false; clearInterval(id); };
+  }, []);
+  return live;
+}
+
 export default function SuperAdmin_Topbar({
   titleOverride,
 }) {
   const location = useLocation();
+  // The pill shows the signed-in user's real role (this topbar is shared by Super Admin, Exam Admin and HOD).
+  const { user } = useAuth();
+  const roleLabel = ROLES[user?.role]?.shortLabel || ROLES[user?.role]?.label || "Super Admin";
+  const live = useApiHealth();
+  const roleInitials = roleLabel.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
  const pageTitle =
   titleOverride ||
@@ -53,7 +77,7 @@ export default function SuperAdmin_Topbar({
         <div className="flex items-center gap-2 px-4 py-2 rounded-full border border-green-200 bg-green-50">
           <span className="w-2 h-2 rounded-full bg-green-600"></span>
           <span className="text-sm font-semibold text-green-700">
-            Live
+            {live ? "Live" : "Offline"}
           </span>
         </div>
 
@@ -77,11 +101,11 @@ export default function SuperAdmin_Topbar({
           renderTrigger={({ buttonProps }) => (
         <button {...buttonProps} className="flex items-center gap-3 px-3 py-2 rounded-full bg-white border border-gray-200 shadow-sm">
           <div className="w-8 h-8 rounded-full bg-[#70243e] text-white flex items-center justify-center text-xs font-bold">
-            SA
+            {roleInitials}
           </div>
 
           <span className="text-sm font-semibold text-[#14264b]">
-            Super Admin
+            {roleLabel}
           </span>
 
           <ChevronDown size={17} className="text-gray-500" />

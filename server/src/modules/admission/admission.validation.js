@@ -23,14 +23,34 @@ const createBody = z
 
 const formBody = z.object({}).passthrough();
 
+// One status ("submitted") or several, comma separated ("submitted,waitlisted").
+const statusList = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((value) => [...new Set(value.split(',').map((part) => part.trim()).filter(Boolean))])
+  .refine((list) => list.length > 0 && list.every((s) => APPLICATION_STATUS_VALUES.includes(s)), {
+    message: `status must be one or more of: ${APPLICATION_STATUS_VALUES.join(', ')}`,
+  });
+
 const listQuery = z
   .object({
-    status: z.enum(APPLICATION_STATUS_VALUES).optional(),
+    status: statusList.optional(),
     academicYearId: objectId('academicYearId').optional(),
     programId: objectId('programId').optional(),
     mobile: z.string().trim().regex(/^\d{10}$/, 'mobile must be 10 digits').optional(),
+    // Application number, student name or e-mail. Matched as plain text, never as a pattern.
+    search: z.string().trim().max(100).optional(),
+    // Review state of the documents: pending (still to check), verified (approved), rejected (a document was rejected).
+    documentStatus: z.enum(['pending', 'verified', 'rejected']).optional(),
     page: z.coerce.number().int().min(1).max(100000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
+const statsQuery = z
+  .object({
+    academicYearId: objectId('academicYearId').optional(),
   })
   .strict();
 
@@ -117,6 +137,7 @@ export {
   createBody,
   formBody,
   listQuery,
+  statsQuery,
   subjectsQuery,
   subjectPicks,
   uploadBody,

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { sendEnquiry } from "../../../services/staffApi";
 import { ArrowLeft, Mail, Phone, MapPin, Clock, Send, CheckCircle2, ExternalLink } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -50,8 +51,13 @@ function EnquiryForm({ onSubmit }) {
     const er = validate();
     setErrors(er);
     if (Object.keys(er).length) return;
-    // Hook up your backend here (receives the form values).
-    if (onSubmit) await onSubmit(values);
+    // Saved as a contact enquiry on the server (POST /enquiries, rate limited).
+    try {
+      if (onSubmit) await onSubmit(values);
+    } catch (err) {
+      setErrors({ message: err?.message || "Your message could not be sent. Please try again." });
+      return;
+    }
     setSent(true);
     setValues({ name: "", email: "", phone: "", subject: "", message: "" });
   };
@@ -102,7 +108,7 @@ function EnquiryForm({ onSubmit }) {
   );
 }
 
-export default function ContactPage({ onBack, onSubmit }) {
+export default function ContactPage({ onBack, onSubmit = sendEnquiry }) {
   const goHome = (e) => {
     if (onBack) {
       e.preventDefault();

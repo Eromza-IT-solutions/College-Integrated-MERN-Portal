@@ -4,6 +4,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../../../context/AuthContext";
 import SuperAdmin_Topbar from "./SuperAdmin_Topbar";
 
+// The bell shows the signed-in user's real notifications; mock the notifications API.
+vi.mock("../../../services/staffApi", () => ({
+  listNotifications: vi.fn().mockResolvedValue({
+    rows: [
+      { _id: "n1", title: "New admission application received", message: "Fatima Khan submitted a B.Com application.", createdAt: new Date().toISOString(), readAt: null },
+      { _id: "n2", title: "Examination timetable published", message: "Winter timetable is ready.", createdAt: new Date().toISOString(), readAt: null },
+    ],
+    unread: 2,
+  }),
+  markAllNotificationsRead: vi.fn().mockResolvedValue({ updated: 2 }),
+  markNotificationRead: vi.fn().mockResolvedValue({}),
+}));
+
 afterEach(cleanup);
 
 function renderTopbar(path, logout = vi.fn()) {
@@ -45,17 +58,19 @@ describe("SuperAdmin_Topbar title follows the current page", () => {
 });
 
 describe("SuperAdmin_Topbar notification bell", () => {
-  it("opens the notifications panel and marks all as read", () => {
+  it("opens the notifications panel and marks all as read", async () => {
+    const { listNotifications } = await import("../../../services/staffApi");
     renderTopbar("/super-admin/dashboard");
 
     const bell = screen.getByRole("button", { name: "Notifications" });
-    expect(bell).toHaveTextContent("2");
+    await waitFor(() => expect(bell).toHaveTextContent("2"));
     fireEvent.click(bell);
     expect(screen.getByText("2 unread updates")).toBeInTheDocument();
     expect(screen.getByText("New admission application received")).toBeInTheDocument();
 
+    listNotifications.mockResolvedValue({ rows: [], unread: 0 });
     fireEvent.click(screen.getByRole("button", { name: /mark all as read/i }));
-    expect(screen.getByText("0 unread updates")).toBeInTheDocument();
+    expect(await screen.findByText("0 unread updates")).toBeInTheDocument();
     expect(bell).not.toHaveTextContent(/\d/);
   });
 });

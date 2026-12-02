@@ -6,9 +6,11 @@ import Card, { CardBody, CardHeader } from "../../components/ui/Card";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import StatCard from "../../components/ui/StatCard";
-import { applicantNotices } from "../../mocks/applicantData";
+import { ApplicantGate } from "./ApplicantData";
+import { markAllNotificationsRead, markNotificationRead } from "../../services/applicantPortalApi";
 
-export default function Notifications() {
+function NotificationsView({ data, reload }) {
+  const { applicantNotices } = data;
   const [notices, setNotices] = useState(applicantNotices);
   const [filter, setFilter] = useState("all");
 
@@ -24,18 +26,19 @@ export default function Notifications() {
     (notice) => notice.priority === "High",
   ).length;
 
+  // Read state is saved on the server (POST /notifications/:id/read, /notifications/read-all).
   const toggleRead = (noticeId) => {
-    setNotices((current) =>
-      current.map((notice) =>
-        notice.id === noticeId ? { ...notice, read: !notice.read } : notice,
-      ),
-    );
+    const target = notices.find((notice) => notice.id === noticeId);
+    if (!target || target.read) return;
+    markNotificationRead(noticeId).then(() =>
+      setNotices((current) => current.map((notice) => (notice.id === noticeId ? { ...notice, read: true } : notice))),
+    ).catch(() => reload());
   };
 
   const markAllRead = () => {
-    setNotices((current) =>
-      current.map((notice) => ({ ...notice, read: true })),
-    );
+    markAllNotificationsRead().then(() =>
+      setNotices((current) => current.map((notice) => ({ ...notice, read: true }))),
+    ).catch(() => reload());
   };
 
   return (
@@ -141,4 +144,8 @@ export default function Notifications() {
       </Card>
     </div>
   );
+}
+
+export default function Notifications() {
+  return <ApplicantGate>{(data, reload) => <NotificationsView data={data} reload={reload} />}</ApplicantGate>;
 }

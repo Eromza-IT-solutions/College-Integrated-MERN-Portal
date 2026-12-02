@@ -32,17 +32,22 @@ async function duplicateGroups() {
   return Permission.aggregate([{ $group: { _id: { r: '$roleKey', s: '$resource', a: '$action' }, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }]);
 }
 
+// Signed-off number of rules in scripts/data/permission-matrix.json. MATRIX_RULES originally; +56 on 2026-12-01 for the
+// leaves, exam duties, assignments, faculty attendance, department records, notifications, settings, enquiries,
+// revaluations and teaching-results modules (insert-only, no existing rule changed). Change it only on purpose.
+const MATRIX_RULES = 252;
+
 describe('seedPermissions (insert-only)', () => {
-  test('the signed-off matrix still has 196 unique rules', () => {
-    expect(matrix).toHaveLength(196);
-    expect(new Set(matrix.map(keyOf)).size).toBe(196);
+  test(`the signed-off matrix still has ${MATRIX_RULES} unique rules`, () => {
+    expect(matrix).toHaveLength(MATRIX_RULES);
+    expect(new Set(matrix.map(keyOf)).size).toBe(MATRIX_RULES);
   });
 
-  test('initial seeding creates all 196 rules, equal to the matrix, with timestamps', async () => {
+  test(`initial seeding creates all ${MATRIX_RULES} rules, equal to the matrix, with timestamps`, async () => {
     const s = await seedPermissions();
-    expect(s).toMatchObject({ total: 196, added: 196, preserved: 0, customised: 0, removed: 0, extra: 0 });
+    expect(s).toMatchObject({ total: MATRIX_RULES, added: MATRIX_RULES, preserved: 0, customised: 0, removed: 0, extra: 0 });
     const stored = await Permission.find().lean();
-    expect(stored).toHaveLength(196);
+    expect(stored).toHaveLength(MATRIX_RULES);
     expect(new Map(stored.map((p) => [keyOf(p), p.scope]))).toEqual(new Map(matrix.map((r) => [keyOf(r), r.scope])));
     for (const p of stored) {
       expect(p.createdAt).toBeInstanceOf(Date);
@@ -54,9 +59,9 @@ describe('seedPermissions (insert-only)', () => {
     await seedPermissions();
     for (let i = 0; i < 3; i += 1) {
       const s = await seedPermissions();
-      expect(s).toMatchObject({ added: 0, preserved: 196, customised: 0 });
+      expect(s).toMatchObject({ added: 0, preserved: MATRIX_RULES, customised: 0 });
     }
-    expect(await Permission.countDocuments()).toBe(196);
+    expect(await Permission.countDocuments()).toBe(MATRIX_RULES);
     expect(await duplicateGroups()).toEqual([]);
   });
 
@@ -67,7 +72,7 @@ describe('seedPermissions (insert-only)', () => {
     await changeScope(rule.id, 'all');
 
     const s = await seedPermissions();
-    expect(s).toMatchObject({ added: 0, preserved: 196, customised: 1 });
+    expect(s).toMatchObject({ added: 0, preserved: MATRIX_RULES, customised: 1 });
     expect((await find('hod', 'notices', 'update')).scope).toBe('all');
   });
 
@@ -77,7 +82,7 @@ describe('seedPermissions (insert-only)', () => {
     await Permission.collection.updateMany({}, { $set: { createdAt: old, updatedAt: old } }); // raw write: no auto timestamps
     await seedPermissions();
     const stored = await Permission.find().lean();
-    expect(stored).toHaveLength(196);
+    expect(stored).toHaveLength(MATRIX_RULES);
     for (const p of stored) {
       expect(p.updatedAt.getTime()).toBe(old.getTime());
       expect(p.createdAt.getTime()).toBe(old.getTime());
@@ -91,16 +96,16 @@ describe('seedPermissions (insert-only)', () => {
     await Permission.deleteMany({ roleKey: 'hod', resource: 'reports', action: 'export' });
 
     const s = await seedPermissions();
-    expect(s).toMatchObject({ added: 2, preserved: 194, extra: 1, removed: 0 });
+    expect(s).toMatchObject({ added: 2, preserved: MATRIX_RULES - 2, extra: 1, removed: 0 });
     expect((await find('teacher', 'notices', 'create')).scope).toBe('department');
-    expect(await Permission.countDocuments()).toBe(197);
+    expect(await Permission.countDocuments()).toBe(MATRIX_RULES + 1);
   });
 
   test('a partly filled database only gets the missing rules', async () => {
     await Permission.insertMany(matrix.slice(0, 90));
     const s = await seedPermissions();
-    expect(s).toMatchObject({ added: 106, preserved: 90 });
-    expect(await Permission.countDocuments()).toBe(196);
+    expect(s).toMatchObject({ added: MATRIX_RULES - 90, preserved: 90 });
+    expect(await Permission.countDocuments()).toBe(MATRIX_RULES);
   });
 
   test('a deleted rule is restored with the matrix scope, and nothing else changes', async () => {
@@ -130,7 +135,7 @@ describe('seedPermissions (insert-only)', () => {
     expect(pruned).toMatchObject({ removed: 1, extra: 0 });
     expect(await find('teacher', 'oldThing', 'view')).toBeNull();
     expect((await find('hod', 'notices', 'update')).scope).toBe('all');
-    expect(await Permission.countDocuments()).toBe(196);
+    expect(await Permission.countDocuments()).toBe(MATRIX_RULES);
   });
 
   test('invalid matrices throw and write nothing', async () => {
@@ -152,9 +157,9 @@ describe('seedPermissions (insert-only)', () => {
 
   test('seeders running at the same time create no duplicates and no error', async () => {
     const runs = await Promise.all([seedPermissions(), seedPermissions(), seedPermissions(), seedPermissions()]);
-    expect(await Permission.countDocuments()).toBe(196);
+    expect(await Permission.countDocuments()).toBe(MATRIX_RULES);
     expect(await duplicateGroups()).toEqual([]);
-    for (const s of runs) expect(s.total).toBe(196);
+    for (const s of runs) expect(s.total).toBe(MATRIX_RULES);
   });
 
   test('only duplicate-key errors are ignored; any other database error is thrown', async () => {

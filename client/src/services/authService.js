@@ -44,3 +44,15 @@ export async function resetPassword({ token, password }) {
   const { data } = await http.post("/auth/reset-password", { token, password });
   return data.data.message;
 }
+
+// Applicant self-registration: creates a pending applicant account and emails a verification link.
+export async function registerApplicant({ fullName, email, mobile, password }) {
+  const { data } = await http.post("/auth/register", { fullName, email, mobile, password });
+  return data.data;
+}
+
+// Activates the account from the emailed link (/verify-email?token=...).
+export async function verifyEmail(token) {
+  const { data } = await http.post("/auth/verify-email", { token });
+  return data.data;
+}

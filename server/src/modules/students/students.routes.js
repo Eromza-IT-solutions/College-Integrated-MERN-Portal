@@ -27,8 +27,10 @@ import {
   idParam,
   parse,
 } from './students.validation.js';
+import selfRoutes from './students.self.routes.js';
 
 const router = express.Router();
+router.use(selfRoutes); // /me/profile, /me/abc-id, /me/photo (the caller's own record only)
 
 router.get('/me', requirePermission('students', 'view'), asyncHandler(async (req, res) => {
   const record = await Student.findOne({ userId: getActor(req).id })

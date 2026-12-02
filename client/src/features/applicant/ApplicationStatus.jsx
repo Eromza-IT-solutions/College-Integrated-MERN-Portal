@@ -4,7 +4,7 @@ import Badge from "../../components/ui/Badge";
 import Card, { CardBody, CardHeader } from "../../components/ui/Card";
 import PageHeader from "../../components/ui/PageHeader";
 import StatCard from "../../components/ui/StatCard";
-import { applicantProfile, applicantTimeline } from "../../mocks/applicantData";
+import { ApplicantGate } from "./ApplicantData";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
 const TIMELINE_ICONS = {
@@ -19,7 +19,8 @@ const TIMELINE_TONES = {
   pending: "bg-slate-100 text-eromza-subtle",
 };
 
-export default function ApplicationStatus() {
+function ApplicationStatusView({ data }) {
+  const { applicantProfile, applicantTimeline } = data;
   const completed = applicantTimeline.filter(
     (step) => step.status === "completed",
   ).length;
@@ -164,4 +165,8 @@ export default function ApplicationStatus() {
       </div>
     </div>
   );
+}
+
+export default function ApplicationStatus() {
+  return <ApplicantGate>{(data) => <ApplicationStatusView data={data} />}</ApplicantGate>;
 }

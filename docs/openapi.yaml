@@ -30,6 +30,8 @@ tags:
   - name: Students
   - name: Reports
   - name: Website
+  - name: Staff
+  - name: Portal
 security:
   - cookieAuth: []
 paths:
@@ -416,6 +418,34 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/stats:
+    get:
+      tags: [Admissions]
+      summary: Admission dashboard counts (office roles with "all" scope only)
+      description: >-
+        Counts by status, journey stage and document review state, straight from the database. Drafts are counted
+        separately and left out of total. 403 for roles whose applications.view scope is not "all" (for example applicants).
+      parameters:
+        - name: academicYearId
+          in: query
+          schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/fees/summary:
+    get:
+      tags: [Admissions]
+      summary: Admission fee money per program (needs admissionPayments.view with "all" scope)
+      description: >-
+        Fee-sheet starting amount per program (FeeStructure), fees fixed on approved applications, money collected from
+        paid payments, fees still due, and refund totals. Every amount is worked out on the server.
+      parameters:
+        - name: academicYearId
+          in: query
+          schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
   /admissions/applications/overdue:
     get:
       tags: [Admissions]
@@ -435,16 +465,33 @@ paths:
     get:
       tags: [Admissions]
       summary: List applications
+      description: >-
+        Rows include the program name/code, contact fields, review dates and document counts
+        ({ total, pending, verified, rejected }). Limited to the caller's scope.
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Limit' }
         - name: status
           in: query
+          description: One status or several, comma separated (for example submitted,waitlisted).
           schema: { type: string }
         - name: mobile
           in: query
           description: Exact 10-digit student mobile; matched with a keyed blind index, not by decrypting rows.
           schema: { type: string, pattern: '^\d{10}$' }
+        - name: search
+          in: query
+          description: Application number, student name or e-mail (plain text, not a pattern).
+          schema: { type: string, maxLength: 100 }
+        - name: documentStatus
+          in: query
+          schema: { type: string, enum: [pending, verified, rejected] }
+        - name: programId
+          in: query
+          schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        - name: academicYearId
+          in: query
+          schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
@@ -837,9 +884,27 @@ paths:
       responses:
         '201': { $ref: '#/components/responses/Created' }
         default: { $ref: '#/components/responses/DefaultError' }
+  /payments/export:
+    get:
+      tags: [Payments]
+      summary: Export payments of one purpose as CSV (needs admissionPayments.export or examPayments.export)
+      parameters:
+        - { $ref: '#/components/parameters/PurposeQuery' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [created, paid, failed] }
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/DefaultError' }
   /payments:
     get:
       tags: [Payments]
+      description: >-
+        Each row also carries payer, application or exam form, program, refundedPaise and the refunds raised against it.
       summary: List payments
       parameters:
         - { $ref: '#/components/parameters/PurposeQuery' }
@@ -1463,6 +1528,288 @@ paths:
           description: The file. Pictures and PDFs are shown inline; other files are sent as downloads.
         default: { $ref: '#/components/responses/DefaultError' }
 
+  /leaves:
+    get:
+      tags: [Staff]
+      summary: List leave applications (own / department / all by scope)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Staff]
+      summary: Apply for leave
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /leaves/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Staff]
+      summary: Cancel own pending leave
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /leaves/{id}/decision:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Staff]
+      summary: Approve or reject a leave (HOD of the department / Super Admin)
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /exam-duties:
+    get:
+      tags: [Staff]
+      summary: List exam duties
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Staff]
+      summary: Assign an exam duty (exam office)
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /exam-duties/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete:
+      tags: [Staff]
+      summary: Remove an exam duty (exam office)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /exam-duties/{id}/acknowledge:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Staff]
+      summary: Acknowledge own exam duty
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /assignments:
+    get:
+      tags: [Staff]
+      summary: List assignments
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Staff]
+      summary: Create an assignment for a class the teacher teaches
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /assignments/{id}/submissions/{studentId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - name: studentId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [Staff]
+      summary: Grade a submission
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /faculty-attendance:
+    get:
+      tags: [Staff]
+      summary: List monthly faculty attendance (HOD department)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Staff]
+      summary: Record monthly faculty attendance
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /faculty-attendance/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Staff]
+      summary: Update faculty attendance
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    delete:
+      tags: [Staff]
+      summary: Delete faculty attendance
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /department-records:
+    get:
+      tags: [Staff]
+      summary: List department facilities / activity reports
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Staff]
+      summary: Create a department record
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /department-records/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Staff]
+      summary: Update a department record
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    delete:
+      tags: [Staff]
+      summary: Delete a department record
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /attendance-reminders:
+    post:
+      tags: [Attendance]
+      summary: Send low-attendance reminders to students of own classes
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /teaching-results:
+    get:
+      tags: [Results]
+      summary: Published results for the subjects the signed-in teacher teaches
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /revaluations:
+    get:
+      tags: [Results]
+      summary: List revaluation requests (own / all by scope)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Results]
+      summary: Request revaluation of subjects in own published result
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /revaluations/{id}/decision:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Results]
+      summary: Approve or reject a revaluation request (exam office)
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /students/me/profile:
+    get:
+      tags: [Students]
+      summary: Own personal details from the admission record
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /students/me/abc-id:
+    patch:
+      tags: [Students]
+      summary: Save own 12-digit ABC ID
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /students/me/photo:
+    get:
+      tags: [Students]
+      summary: Download own passport photo (private)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Students]
+      summary: Upload own passport photo (JPEG, private storage)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /notifications:
+    get:
+      tags: [Portal]
+      summary: List own notifications (meta.unread = unread count)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /notifications/read-all:
+    post:
+      tags: [Portal]
+      summary: Mark all own notifications as read
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /notifications/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Portal]
+      summary: Mark one own notification as read
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /settings:
+    get:
+      tags: [Portal]
+      summary: Get system settings (Super Admin)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    put:
+      tags: [Portal]
+      summary: Update system settings (Super Admin)
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /enquiries:
+    get:
+      tags: [Portal]
+      summary: List contact enquiries (Website Admin / Super Admin)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Portal]
+      summary: Send a contact enquiry (public, rate limited)
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /enquiries/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Portal]
+      summary: Update enquiry status
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
 components:
   securitySchemes:
     cookieAuth:

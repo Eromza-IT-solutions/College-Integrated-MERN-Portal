@@ -228,8 +228,10 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     }
     try {
       setLoading(true);
+      // Staff accounts are never self-created: the Super Admin creates them (POST /admin/teachers) and the
+      // teacher receives a temporary password. Without an onRegister handler the request is refused here.
       if (onRegister) await onRegister(cleaned());
-      else await delay(900); // demo only
+      else throw new Error("Staff accounts are created by the college administration. Please contact the Super Admin or the college office for your login details.");
       setOtp({ mobile: "", email: "" });
       setOtpErrors({});
       setSecondsLeft(OTP_MINUTES * 60);

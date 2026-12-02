@@ -1,0 +1,182 @@
+[
+  {
+    "label": "Notice board News tab",
+    "url": "http://localhost:5173/notices",
+    "text": "Abeda Inamdar Senior College\nHome\nNotices\nNotice board\n\nLatest announcements from the college.\n\nNotices\nNews\nEvents\n27 Nov 2026\nStudents Win Inter-College Quiz\n\nOur team took first place.\n\n12 Nov 2026\nStudent Wins State-Level Essay Competition\n\nA second-year B.Com student has won first place at the Maharashtra State Youth Essay Competition.\n\n07 Nov 2026\nCollege Receives \"A\" Grade in NAAC Accreditation\n\nWe are proud to announce that the college has received an \"A\" grade in the latest NAAC assessment.",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=notice&limit=10&page=1",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=notice&limit=10&page=1",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=news&limit=10&page=1",
+        "status": 200
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Notice board Events tab",
+    "url": "http://localhost:5173/notices",
+    "text": "Abeda Inamdar Senior College\nHome\nNotices\nNotice board\n\nLatest announcements from the college.\n\nNotices\nNews\nEvents\nPinned\n24 Nov 2026\nFresher's Welcome 2026\n\nA warm welcome ceremony for all new students joining the college in A.Y. 2026-27.\n\n17 Dec 2026\nAnnual Cultural Fest 2027\n\nThree days of music, drama and art.\n\n08 Dec 2026\nAnnual Sports Day 2026\n\nThe annual inter-class sports competition open to all students.",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=notice&limit=10&page=1",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=notice&limit=10&page=1",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=news&limit=10&page=1",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public?type=event&limit=10&page=1",
+        "status": 200
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Published content detail",
+    "url": "http://localhost:5173/notices/notice/admission-process-for-a-y-2026-27",
+    "text": "Abeda Inamdar Senior College\nHome\nNotices\nAll notices\n27 Nov 2026\nAdmission Process for A.Y. 2026-27\nThe online admission process for A.Y. 2026-27 is open. Fill the form, upload the documents and pay the fee after approval. Hard copies are due within 3 days of payment.",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public/notice/admission-process-for-a-y-2026-27",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:5000/api/v1/website/public/notice/admission-process-for-a-y-2026-27",
+        "status": 200
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Contact empty validation",
+    "url": "http://localhost:5173/contact",
+    "text": "Back to Home\nCONTACT US\nOpen in Maps\nAddress and Contact Details\nAbeda Inamdar College,\n\n2390-B, K.B. Hidayatullah Road,\nAzam Campus, Camp,\nPune 411001\nMaharashtra, India.\n\nDr. Shaila Bootwala\n\nPrincipal\n\nprin-aisc@azamcampus.org\n\nMs. Vaisahli Prabhune,\n\nConvenor, Anti Ragging Cell\n\n9850093225\n\nvaishaliprabhune@azamcampus.org\n\nProf. Gauri Devasthale\n\nNodal Officer\n\n+91-9822418705\n\ndgauri1972@yahoo.co.in\n\nIGNOU CENTER\n\nOffice\n\nFOR IGNOU RELATED QUERIES CONTACT ONLY : DR IBRAHIM JAHAGIRDAR : 9209194303\n\n020-26441644\n\nContact between : 12:00 Noon to 03:00 PM\n\nEnquiry form\nNAME *\nPlease enter your name\nEMAIL *\nEnter a valid email address\nMOBILE NUMBER *\nEnter a valid 10-digit mobile number\nSELECT SUBJECT *\nSelect Subject\nAdmission\nExamination\nFees / Payment\nScholarship\nIGNOU\nAnti Ragging\nOther\nPlease select a subject\nMESSAGE *\nPlease write your message\nSubmit",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Teacher registration valid submission",
+    "url": "http://localhost:5173/teacher-register",
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar Senior College\n\nOf Arts, Science and Commerce (Autonomous)\n\nStaff Registration\nImportant Instructions.\nPlease enter your mobile number and email id carefully.\nYou will receive OTP on your mobile number and email id after filling this form to verify your details.\nAfter verifying your details with OTP, your application will be accepted for approval of college administration.\nOTP received on your mobile number and email id will get expired in 30 minutes.\nPlease keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.\nPlease select current department and section.\nStaff accounts are created by the college administration. Please contact the Super Admin or the college office for your login details.\nUser type *\nSelect User Type\nTeacher\nHead of Department (HOD)\nAcademic Staff\nNon-Teaching Staff\nDepartment *\nSelect Department\nEnglish\nPolitical Science\nSociology\nPsychology\nEconomics\nMarathi\nHindi\nUrdu\nArabic\nHistory\nCommerce (B.Com., BBA, BBA (CA), M.Com.)\nBCA (Science)\nComputer Science\nChemistry\nMicrobiology\nStatistics\nElectronics\nPhysics\nZoology\nBiotechnology\nMathematics\nBotany\nEnvironmental Science\nSection *\nSelect Section\nArts\nCommerce\nScience\nName *\nDesignation in Institute *\nEmail *\nMobile Number *\nBirth Date (DD/MM/YYYY) *\nClick to Register\nClick to Clear",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Invalid email verification token",
+    "url": "http://localhost:5173/verify-email?token=audit-invalid-token",
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\nImportant Instructions for Students\n1\n\nPlease enter your mobile number and email id carefully.\n\n2\n\nYou will receive OTP on your mobile number and email id after filling this form to verify your details.\n\n3\n\nAfter verifying your details with OTP, your account will be activated and you will receive SMS confirmation.\n\n4\n\nOTP received on your mobile number and email id will get expired in 30 minutes.\n\n5\n\nIf you have received OTP & didn't use it within 30 minutes, use \"Forget ID\" link in Login Menu page to activate your account.\n\n6\n\nPlease keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.\n\n7\n\nIf you have already tried registering and did not receive any SMS/OTP, you can recover your account using \"Forget ID\" link in login menu.\n\n8\n\nSpecial symbols such as (#, !, $, &, *, .,) are not allowed in password.\n\nStudent Registration\n\nCreate your account to access the college portal.\n\nThis verification link is invalid or has expired. Please request a new one.\nNAME *\nEMAIL *\nMOBILE NUMBER *\nBIRTH DATE (DD/MM/YYYY) *\nPASSWORD *\nSpecial symbols (&, !, #, *, ), ^,) are not allowed\nCAPTCHA *\n9\n4\n6\n3\n1\nRefresh Captcha\nAt least 8 characters\nLetters and numbers\nNo special symbols (# ! $ & * . , ^ ( ))\nClick to Register\nClick to Clear\nIf Already Registered Click to Login\nIf Forgot Password Click to Recover\n\n© 2026 M.C.E. Society’s Abeda Inamdar Senior College",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/verify-email",
+        "status": 204
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/verify-email",
+        "status": 204
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/verify-email",
+        "status": 400
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/verify-email",
+        "status": 400
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Student registration empty validation",
+    "url": "http://localhost:5173/student-register",
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\nImportant Instructions for Students\n1\n\nPlease enter your mobile number and email id carefully.\n\n2\n\nYou will receive OTP on your mobile number and email id after filling this form to verify your details.\n\n3\n\nAfter verifying your details with OTP, your account will be activated and you will receive SMS confirmation.\n\n4\n\nOTP received on your mobile number and email id will get expired in 30 minutes.\n\n5\n\nIf you have received OTP & didn't use it within 30 minutes, use \"Forget ID\" link in Login Menu page to activate your account.\n\n6\n\nPlease keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.\n\n7\n\nIf you have already tried registering and did not receive any SMS/OTP, you can recover your account using \"Forget ID\" link in login menu.\n\n8\n\nSpecial symbols such as (#, !, $, &, *, .,) are not allowed in password.\n\nStudent Registration\n\nCreate your account to access the college portal.\n\nNAME *\nEnter your full name exactly as on your marks sheet.\nEMAIL *\nEnter a valid email address.\nMOBILE NUMBER *\nEnter a valid 10-digit mobile number.\nBIRTH DATE (DD/MM/YYYY) *\nEnter a valid birth date as DD/MM/YYYY.\nPASSWORD *\nUse 8+ characters with letters and numbers, and no special symbols.\nCAPTCHA *\nCaptcha does not match the image.\n0\n1\n3\n8\n8\nRefresh Captcha\nAt least 8 characters\nLetters and numbers\nNo special symbols (# ! $ & * . , ^ ( ))\nClick to Register\nClick to Clear\nIf Already Registered Click to Login\nIf Forgot Password Click to Recover\n\n© 2026 M.C.E. Society’s Abeda Inamdar Senior College",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      }
+    ],
+    "exceptions": []
+  },
+  {
+    "label": "Homepage with website API blocked",
+    "url": "http://localhost:5173/",
+    "text": "M.C.E. SOCIETY’S | PUNE, MAHARASHTRA\n+91-20-26457577\nprin-aisc@azamcampus.org\nAdmissions Open for Academic Year 2026–27\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar Senior College\n\nOf Arts, Science and Commerce (Autonomous)\n\nGrade A Accredited by NAAC\nAffiliated to SPPU\n\nRead to Lead\n\nEDUCATE • EMPOWER • EXCEL\n\nA\n\nNAAC\n\nGrade A\n\nAccredited Institution\n\nHome\nAbout Us\nDepartments\nAdmissions\nExaminations\nIQAC\nGallery\nContact\nLOGIN\nLATEST NEWS\n● Admission Open for 2026–27\n● Exam Fee Waiver Scheme for Eligible Students\n● Welcome to Abeda Inamdar Senior College\n● Admission Open for 2026–27\n● Exam Fee Waiver Scheme for Eligible Students\n● Welcome to Abeda Inamdar Senior College\n● Admission Open for 2026–27\n● Exam Fee Waiver Scheme for Eligible Students\n● Welcome to Abeda Inamdar Senior College\n● Admission Open for 2026–27\n● Exam Fee Waiver Scheme for Eligible Students\n● Welcome to Abeda Inamdar Senior College\nAdmissions Open 2026–27\n\nM.C.E. SOCIETY’S\n\nWelcome to Abeda Inamdar Senior College\n\nBuilding Knowledge. Empowering Futures.\n\nNAAC Grade A\nAffiliated to SPPU\nAutonomous\nExplore College\nAdmissions\n\nCourses Offered\n\n1948\n\nM.C.E. Society established\n\nGrade A\n\nNAAC accredited\n\nSPPU\n\nAffiliated university\n\n7\n\nUndergraduate programmes\n\nGUIDANCE AND INSPIRATION\n\nOur Leadership\nDR. P. A. INAMDAR\n\nPast President, M.C.E. Society (1982–2025)\n\nThe global economic scenario is changing rapidly. Education prepares students for tomorrow.\n\nMRS. ABEDA INAMDAR\n\nPresident, M.C.E. Society | Founder, AISC\n\nShe has keen interest in education, particularly women’s education.\n\nDR. SHAILA BOOTWALA\n\nPrincipal, Abeda Inamdar Senior College\n\nTo educate is to empower. We believe in academic excellence and holistic development.\n\nABOUT OUR INSTITUTION\n\nWelcome to Abeda Inamdar Senior College\n\nAbeda Inamdar Senior College is one of the institutions established and governed by the Maharashtra Cosmopolitan Education Society (M.C.E. Society).\n\nM.C.E. Society was established in 1948 by Late Mr. Abdul Kadir Khan and like-minded educationists, with the objective of providing education to economically, educationally and socially weaker sections of society.\n\nView College Details\n\n1948\n\nM.C.E. Society Established\n\nCHOOSE YOUR FUTURE\n\nAdmissions 2026–27\nUndergraduate\nPostgraduate\nUndergraduate Programmes\n7 programmes\nB.A.\nB.Com.\nB.Sc.\nB.Sc. CA (Formerly BCA)\nB.Sc. CS\nB.Com. (CA)\nB.Com. BM (Formerly BBA)\n\nAdmissions are open for 2026–27. See the full details before you apply.\n\nView Admission Details\n\nCELEBRATING EXCELLENCE\n\nOur University Toppers\nFIRST RANK\nMifrah Abid\n\nEnglish Department\n\nFIRST RANK\nBilqis Mazhar Sayyed\n\nPsychology Department\n\nTHIRD RANK\nWahid Jan Mohammad Amin Jan\n\nPolitical Science Department\n\nDISCOVER MORE\n\nExplore Our College\nAcademics\nAdmissions\nFaculty\nAchievements\nAbeda Inamdar Senior College\n\nM.C.E. Society’s Abeda Inamdar Senior College of Arts, Science and Commerce (Autonomous), Pune.\n\nUseful Links\nAbout Us\nAdmissions\nProspectus\nGallery\nPortal Login\nQuick Contact\n2390-B, K.B. Hidayatullah Road, Azam Campus, Camp, Pune 411001.\n+91-20-26457577\nprin-aisc@azamcampus.org\n© 2026 M.C.E. Society’s Abeda Inamdar Senior College. All Rights Reserved.",
+    "requests": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401
+      }
+    ],
+    "exceptions": []
+  }
+]

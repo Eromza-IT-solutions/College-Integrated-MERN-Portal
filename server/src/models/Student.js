@@ -22,6 +22,9 @@ const studentSchema = new Schema(
     groups: { mainGroup: String, majorGroup: String, minorGroup: String },
     status: { type: String, enum: STUDENT_STATUS_VALUES, default: STUDENT_STATUS.ACTIVE, index: true },
     admittedAt: { type: Date, default: Date.now },
+    // Student self-service (Examinations section): Academic Bank of Credits ID and a private passport photo.
+    abcId: { type: String, trim: true, match: [/^\d{12}$/, 'ABC ID must be 12 digits'], default: undefined },
+    photoKey: { type: String, default: undefined, select: false }, // path inside the private upload folder
   },
   { timestamps: true }
 );

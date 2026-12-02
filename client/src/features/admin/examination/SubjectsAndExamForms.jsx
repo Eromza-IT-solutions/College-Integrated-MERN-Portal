@@ -13,62 +13,6 @@ import { useApiData } from "../../../hooks/useApiData";
 import "../../../assets/styles/aisc-premium.css";
 
 /* -------------------------------------------------------
-   DEMO DATA
-------------------------------------------------------- */
-
-const makeSubject = (n, code, name, semester, type, credits, status) => ({
-  _id: `subject-demo-${String(n).padStart(3, "0")}`,
-  code,
-  name,
-  programName: "B.Com CA",
-  semester,
-  type,
-  credits,
-  maxMarks: 100,
-  status,
-  isDemo: true,
-});
-
-const SEED_SUBJECTS = [
-  makeSubject(1, "BCA-501", "Cost Accounting", "V", "Theory", 4, "Active"),
-  makeSubject(2, "BCA-502", "Java Programming", "V", "Theory", 4, "Active"),
-  makeSubject(3, "BCA-503", "Java Programming Lab", "V", "Practical", 2, "Active"),
-  makeSubject(4, "BCA-504", "Business Taxation", "V", "Theory", 4, "Active"),
-  makeSubject(5, "BCA-601", "Web Technology", "VI", "Theory", 4, "Draft"),
-  makeSubject(6, "BCA-602", "Project Work", "VI", "Project", 6, "Draft"),
-  makeSubject(7, "BCA-301", "Corporate Accounting", "III", "Theory", 4, "Active"),
-  makeSubject(8, "BCA-302", "Database Management System", "III", "Theory", 4, "Active"),
-  makeSubject(9, "BCA-101", "Financial Accounting", "I", "Theory", 4, "Active"),
-  makeSubject(10, "BCA-102", "Computer Fundamentals", "I", "Theory", 4, "Inactive"),
-];
-
-const makeForm = (n, name, semester, term, startDate, endDate, fee, status) => ({
-  _id: `form-demo-${String(n).padStart(3, "0")}`,
-  name,
-  programName: "B.Com CA",
-  semester,
-  term,
-  startDate,
-  endDate,
-  fee,
-  status,
-  isDemo: true,
-});
-
-const ODD = "Odd Semester 2026-27";
-const EVEN = "Even Semester 2026-27";
-
-const SEED_FORMS = [
-  makeForm(1, "Semester V Regular Exam Form", "V", ODD, "2026-11-01", "2026-11-30", 1200, "Open"),
-  makeForm(2, "Semester III Regular Exam Form", "III", ODD, "2026-11-05", "2026-11-28", 1100, "Open"),
-  makeForm(3, "Semester I Regular Exam Form", "I", ODD, "2026-10-10", "2026-10-25", 1000, "Closed"),
-  makeForm(4, "Semester V Supplementary Form", "V", ODD, "2026-12-10", "2026-12-20", 600, "Upcoming"),
-  makeForm(5, "Semester VI Regular Exam Form", "VI", EVEN, "2027-03-01", "2027-03-15", 1200, "Upcoming"),
-  makeForm(6, "Semester II Regular Exam Form", "II", EVEN, "2027-03-05", "2027-03-20", 1000, "Draft"),
-  makeForm(7, "Revaluation Application Form", "V", EVEN, "2027-05-15", "2027-05-22", 300, "Draft"),
-];
-
-/* -------------------------------------------------------
    TAB CONFIGURATION
 ------------------------------------------------------- */
 
@@ -81,7 +25,6 @@ const CONFIG = {
     noun: "subjects",
     icon: BookOpen,
     idPrefix: "SUB",
-    demoPrefix: "subject-demo-",
     filterKey: "semester",
     filterAll: "All Semesters",
     filterLabel: "Filter by semester",
@@ -129,46 +72,37 @@ const CONFIG = {
     noun: "exam forms",
     icon: FileText,
     idPrefix: "FRM",
-    demoPrefix: "form-demo-",
     filterKey: "term",
-    filterAll: "All Academic Terms",
-    filterLabel: "Filter by academic term",
+    filterAll: "All Examinations",
+    filterLabel: "Filter by examination",
     filterText: (value) => value,
     defaultSort: { key: "startDate", dir: "desc" },
-    statuses: ["Open", "Upcoming", "Closed", "Draft"],
+    statuses: ["Submitted", "Approved", "Rejected", "Draft"],
     stats: [
       ["All", "Total Forms", FileText, "Show all"],
-      ["Open", "Open Forms", CalendarCheck, "Filter open"],
-      ["Upcoming", "Upcoming Forms", Clock, "Filter upcoming"],
-      ["Closed", "Closed Forms", CheckCircle, "Filter closed"],
+      ["Submitted", "Awaiting Decision", Clock, "Filter submitted"],
+      ["Approved", "Approved Forms", CheckCircle, "Filter approved"],
+      ["Rejected", "Rejected Forms", Ban, "Filter rejected"],
     ],
     columns: [
       ["_id", "Form ID"],
-      ["name", "Exam Form"],
-      ["term", "Academic Term"],
-      ["startDate", "Opening Date"],
-      ["endDate", "Last Date"],
+      ["name", "Student"],
+      ["term", "Examination"],
+      ["startDate", "Submitted On"],
+      ["endDate", "Decided On"],
       ["status", "Status"],
     ],
+    // Exam Admin records a decision on a submitted form (POST /exam-forms/:id/decision).
     fields: [
-      { key: "name", label: "Exam Form Title", required: true, full: true, placeholder: "e.g. Semester V Regular Exam Form" },
-      { key: "programName", label: "Programme", required: true },
-      { key: "semester", label: "Semester", options: SEMESTERS },
-      { key: "term", label: "Academic Term", required: true, full: true },
-      { key: "startDate", label: "Opening Date", type: "date", required: true },
-      { key: "endDate", label: "Last Date", type: "date", required: true },
-      { key: "fee", label: "Exam Fee (₹)", type: "number", required: true, min: 0 },
-      { key: "status", label: "Form Status", options: ["Open", "Upcoming", "Closed", "Draft"] },
+      { key: "status", label: "Decision", options: ["Approved", "Rejected"], full: true },
+      { key: "decisionNote", label: "Decision Note", full: true, placeholder: "Required when rejecting a form" },
     ],
-    blank: {
-      name: "", programName: "B.Com CA", semester: "V", term: ODD,
-      startDate: "", endDate: "", fee: "", status: "Draft",
-    },
+    blank: { status: "Approved", decisionNote: "" },
     details: [
-      ["Academic Term", "term"], ["Programme", "programName"],
-      ["Semester", "semester"], ["Opening Date", "startDate"],
-      ["Last Date", "endDate"], ["Exam Fee (₹)", "fee"],
-      ["Status", "status"],
+      ["Enrollment Number", "enrollmentNumber"], ["Examination", "term"],
+      ["Semester", "semester"], ["Submitted On", "startDate"],
+      ["Decided On", "endDate"], ["Exam Fee (₹)", "fee"],
+      ["Status", "status"], ["Decision Note", "decisionNote"],
     ],
   },
 };
@@ -180,6 +114,9 @@ const STATUS_STYLE = {
   Inactive: "bg-slate-100 text-slate-600",
   Closed: "bg-slate-100 text-slate-600",
   Draft: "bg-amber-50 text-amber-700",
+  Submitted: "bg-blue-50 text-blue-700",
+  Approved: "bg-emerald-50 text-emerald-700",
+  Rejected: "bg-rose-50 text-rose-700",
 };
 
 const STATUS_DOT = {
@@ -189,6 +126,9 @@ const STATUS_DOT = {
   Inactive: "bg-slate-400",
   Closed: "bg-slate-400",
   Draft: "bg-amber-500",
+  Submitted: "bg-blue-500",
+  Approved: "bg-emerald-500",
+  Rejected: "bg-rose-500",
 };
 
 /* -------------------------------------------------------
@@ -235,53 +175,54 @@ const displayValue = (key, value) => {
   return value === "" || value === null || value === undefined ? "—" : value;
 };
 
-const shortId = (config, id) =>
-  String(id).startsWith(config.demoPrefix)
-    ? `${config.idPrefix}-${String(id).slice(-3)}`
-    : String(id).slice(-8);
+const shortId = (config, id) => `${config.idPrefix}-${String(id).slice(-6).toUpperCase()}`;
 
-const normalizeStatus = (type, value = "") => {
-  const status = String(value).toLowerCase();
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const romanOf = (value) => (Number.isInteger(Number(value)) && ROMAN[Number(value)]) || (value ?? "—");
 
-  if (type === "subjects") {
-    if (status === "active") return "Active";
-    if (status === "inactive") return "Inactive";
-    return "Draft";
-  }
+const FORM_STATUS = { submitted: "Submitted", approved: "Approved", rejected: "Rejected" };
 
-  if (status === "open" || status === "active") return "Open";
-  if (status === "upcoming" || status === "scheduled") return "Upcoming";
-  if (status === "closed" || status === "completed") return "Closed";
-  return "Draft";
-};
+const toDay = (value) => (value ? String(value).slice(0, 10) : "");
 
-const normalizeBackendRecord = (type) => (record, index) => ({
-  ...record,
-  _id: record._id || record.id || `backend-${type}-${index}`,
-  name:
-    record.name || record.subjectName || record.title ||
-    record.formName || "Untitled",
-  code: record.code || record.subjectCode || "—",
-  programName: record.programName || record.program || "—",
-  semester: record.semester ?? "—",
-  type: record.type || record.subjectType || "—",
-  credits: record.credits ?? "—",
-  maxMarks: record.maxMarks ?? "—",
-  term: record.term || record.academicTerm || "—",
-  startDate: record.startDate || record.start_date || "",
-  endDate: record.endDate || record.end_date || record.lastDate || "",
-  fee: record.fee ?? "—",
-  status: normalizeStatus(type, record.status),
-  isDemo: false,
-});
+/* Real subjects (read-only for the Exam Admin) from GET /exams/reference. */
+async function loadSubjects() {
+  const { programs = [], subjects = [] } = (await adminApi.fetchExamReference()) || {};
+  const programName = new Map(programs.map((p) => [String(p._id), p.name]));
+  return subjects.map((subject) => ({
+    ...subject,
+    programName: programName.get(String(subject.programId)) || "—",
+    semester: romanOf(subject.semester),
+    type: subject.category || "—",
+    credits: subject.credits ?? "—",
+    maxMarks:
+      subject.maxInternal != null || subject.maxExternal != null
+        ? Number(subject.maxInternal || 0) + Number(subject.maxExternal || 0)
+        : "—",
+    status: subject.isActive === false ? "Inactive" : "Active",
+  }));
+}
 
-/* Uses the API function only if it exists in adminApi */
-const optionalFetch = (functionName) => {
-  const api = { ...adminApi };
-  return typeof api[functionName] === "function"
-    ? api[functionName]()
-    : Promise.resolve([]);
-};
+/* Real student exam forms from GET /exam-forms, labelled with their exam. */
+async function loadForms() {
+  const [forms, exams] = await Promise.all([adminApi.fetchExamForms(), adminApi.fetchExams()]);
+  const examById = new Map((exams || []).map((exam) => [String(exam._id), exam]));
+  return (forms || []).map((form) => {
+    const exam = examById.get(String(form.examId?._id || form.examId));
+    return {
+      ...form,
+      name: form.details?.fullName || "Unknown student",
+      enrollmentNumber: form.details?.enrollmentNumber || "—",
+      programName: exam?.programName || exam?.programId?.name || "—",
+      semester: romanOf(form.details?.semester ?? exam?.semester),
+      term: exam?.name || "—",
+      startDate: toDay(form.submittedAt),
+      endDate: toDay(form.decidedAt),
+      fee: form.feeAmountPaise != null ? form.feeAmountPaise / 100 : "—",
+      decisionNote: form.decisionNote || "",
+      status: FORM_STATUS[form.status] || "Draft",
+    };
+  });
+}
 
 /* -------------------------------------------------------
    REUSABLE COMPONENTS
@@ -513,8 +454,8 @@ function RecordForm({ config, initial, onSave, onClose }) {
         )}
 
         <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-          Demo {config.noun} are stored only in this page's local state. They
-          are not saved to the college database.
+          Your decision is saved to the college database and recorded in the
+          audit log.
         </p>
 
         <div className="flex justify-end gap-3 pt-1">
@@ -544,21 +485,16 @@ function RecordForm({ config, initial, onSave, onClose }) {
 
 export default function SubjectsAndExamForms() {
   const subjectsResource = useApiData(
-    () => optionalFetch("fetchSubjects"),
+    () => loadSubjects(),
     "examination-subjects"
   );
 
   const formsResource = useApiData(
-    () => optionalFetch("fetchExamForms"),
+    () => loadForms(),
     "examination-forms"
   );
 
   const [tab, setTab] = useState("subjects");
-
-  const [demo, setDemo] = useState(() => ({
-    subjects: SEED_SUBJECTS.map((item) => ({ ...item })),
-    forms: SEED_FORMS.map((item) => ({ ...item })),
-  }));
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -571,26 +507,17 @@ export default function SubjectsAndExamForms() {
 
   const config = CONFIG[tab];
   const TabIcon = config.icon;
-  const demoRecords = demo[tab];
 
   const resource = tab === "subjects" ? subjectsResource : formsResource;
   const apiData = resource.data;
   const loading = resource.loading;
+  const loadError = resource.error;
 
-  const setDemoRecords = (key, updater) => {
-    setDemo((current) => ({ ...current, [key]: updater(current[key]) }));
-  };
-
-  /* Normalize API records and combine demo records */
+  /* Only real database records are shown */
 
   const allRecords = useMemo(
-    () => [
-      ...(Array.isArray(apiData) ? apiData : []).map(
-        normalizeBackendRecord(tab)
-      ),
-      ...demoRecords,
-    ],
-    [apiData, demoRecords, tab]
+    () => (Array.isArray(apiData) ? apiData : []),
+    [apiData]
   );
 
   /* Statistics */
@@ -729,86 +656,54 @@ export default function SubjectsAndExamForms() {
 
   /* Add / Edit */
 
-  const saveRecord = (data) => {
+  const SUBJECTS_INFO =
+    "Subjects are maintained by the Super Admin in Academic Data. The Exam Admin has read-only access to them.";
+  const FORMS_ADD_INFO =
+    "Exam forms are filled and submitted by students from the Student portal. Open a submitted form here to approve or reject it.";
+
+  const openAdd = () =>
+    setModal({ type: "info", message: tab === "subjects" ? SUBJECTS_INFO : FORMS_ADD_INFO });
+
+  const openEdit = (record) => {
+    if (tab === "subjects") {
+      setModal({ type: "info", message: SUBJECTS_INFO });
+    } else if (record.status !== "Submitted") {
+      setModal({ type: "info", message: `This exam form is ${record.status.toLowerCase()}. Only submitted forms can be approved or rejected.` });
+    } else {
+      setModal({ type: "edit", record: { ...record, status: "Approved", decisionNote: "" } });
+    }
+  };
+
+  const saveRecord = async (data) => {
     const target = modal?.record;
+    if (tab !== "forms" || !target) return;
 
-    if (!target) {
-      const nextNumber =
-        demoRecords.reduce((max, item) => {
-          const number = Number(
-            String(item._id).match(/\d+$/)?.[0] || 0
-          );
-          return Math.max(max, number);
-        }, 0) + 1;
+    const approve = data.status === "Approved";
+    if (!approve && !data.decisionNote) {
+      toast("Please give a reason when rejecting an exam form.");
+      return;
+    }
 
-      const newRecord = {
-        ...data,
-        _id: `${config.demoPrefix}${String(nextNumber).padStart(3, "0")}`,
-        isDemo: true,
-      };
-
-      setDemoRecords(tab, (current) => [...current, newRecord]);
-      toast(`${newRecord.name} was added successfully.`);
+    try {
+      await adminApi.decideExamForm(target._id, { approve, note: data.decisionNote });
+      await formsResource.reload();
+      toast(`${target.name}'s exam form was ${approve ? "approved" : "rejected"}.`);
       setModal(null);
-      return;
+    } catch (error) {
+      toast(error?.message || "Could not save the decision.");
     }
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === target._id ? { ...item, ...data } : item
-      )
-    );
-
-    toast(`${data.name} was updated successfully.`);
-    setModal(null);
   };
 
-  /* Delete */
+  /* Delete: database records are never removed from this page */
 
-  const confirmDelete = () => {
-    const target = modal?.record;
+  const deleteInfo = () =>
+    tab === "subjects"
+      ? SUBJECTS_INFO
+      : "Submitted exam forms are kept for the examination record and cannot be deleted. Reject the form instead.";
 
-    if (!target?.isDemo) return;
+  /* Status badge: opens the decision form for submitted exam forms */
 
-    const key = tab;
-    const index = demoRecords.findIndex((item) => item._id === target._id);
-
-    setDemoRecords(key, (current) =>
-      current.filter((item) => item._id !== target._id)
-    );
-
-    toast(`${target.name} was deleted.`, () => {
-      setDemoRecords(key, (current) => {
-        const next = [...current];
-        next.splice(Math.min(index, next.length), 0, target);
-        return next;
-      });
-    });
-
-    setModal(null);
-  };
-
-  /* Status update for demo records */
-
-  const changeStatus = (record) => {
-    if (!record.isDemo) {
-      toast("Database status changes require the backend update API.");
-      return;
-    }
-
-    const nextStatus =
-      config.statuses[
-        (config.statuses.indexOf(record.status) + 1) % config.statuses.length
-      ];
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === record._id ? { ...item, status: nextStatus } : item
-      )
-    );
-
-    toast(`${record.name}: status changed to ${nextStatus}.`);
-  };
+  const changeStatus = (record) => openEdit(record);
 
   /* CSV Export */
 
@@ -823,15 +718,12 @@ export default function SubjectsAndExamForms() {
     ];
 
     const csv = [
-      [...columns.map(([label]) => label), "Record Type"]
+      columns.map(([label]) => label)
         .map(escapeCsv)
         .join(","),
 
       ...filtered.map((item) =>
-        [
-          ...columns.map(([, key]) => item[key]),
-          item.isDemo ? "Demo" : "Database",
-        ]
+        columns.map(([, key]) => item[key])
           .map(escapeCsv)
           .join(",")
       ),
@@ -895,20 +787,14 @@ export default function SubjectsAndExamForms() {
             type="button"
             onClick={() => changeStatus(record)}
             title={
-              record.isDemo
-                ? "Click to change demo status"
+              tab === "forms" && record.status === "Submitted"
+                ? "Click to approve or reject"
                 : "Database status"
             }
             className="rounded-full transition hover:scale-105"
           >
             <StatusBadge status={record.status} />
           </button>
-
-          {record.isDemo && (
-            <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-              DEMO
-            </span>
-          )}
         </div>
       );
     }
@@ -1179,7 +1065,7 @@ export default function SubjectsAndExamForms() {
 
               <button
                 type="button"
-                onClick={() => setModal({ type: "add" })}
+                onClick={openAdd}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110"
               >
                 <Plus size={16} />
@@ -1268,7 +1154,7 @@ export default function SubjectsAndExamForms() {
 
                           <button
                             type="button"
-                            onClick={() => setModal({ type: "edit", record })}
+                            onClick={() => openEdit(record)}
                             aria-label={`Edit ${record.name}`}
                             title="Edit"
                             className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]"
@@ -1278,7 +1164,7 @@ export default function SubjectsAndExamForms() {
 
                           <button
                             type="button"
-                            onClick={() => setModal({ type: "delete", record })}
+                            onClick={() => setModal({ type: "delete", record, message: deleteInfo() })}
                             aria-label={`Delete ${record.name}`}
                             title="Delete"
                             className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
@@ -1301,13 +1187,17 @@ export default function SubjectsAndExamForms() {
                 </span>
 
                 <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">
-                  No {config.noun} found
+                  {loadError ? `Could not load ${config.noun}` : `No ${config.noun} found`}
                 </p>
 
                 <p className="mt-1 max-w-sm text-sm text-slate-500">
-                  {filtersActive
+                  {loadError
+                    ? loadError.message
+                    : filtersActive
                     ? "Try a different search or clear the filters."
-                    : `Use the Add ${config.singular} button to get started.`}
+                    : tab === "subjects"
+                    ? "No subjects have been created for your programmes yet."
+                    : "No students have submitted exam forms yet."}
                 </p>
 
                 {filtersActive && (
@@ -1402,15 +1292,14 @@ export default function SubjectsAndExamForms() {
         </section>
 
         <p className="mt-3 text-center text-[10px] text-slate-400">
-          Demo {config.noun} are sample records for preview only. Database
-          records appear when the matching API function is available.
+          Showing {config.noun} stored in the college database.
         </p>
       </main>
 
       {/* Add / Edit */}
 
-      {(modal?.type === "add" || modal?.type === "edit") &&
-        (modal.type === "edit" && !modal.record.isDemo ? (
+      {(modal?.type === "info" || modal?.type === "edit") &&
+        (modal.type === "info" ? (
           <Modal title="Database Record" onClose={() => setModal(null)}>
             <div className="px-6 pb-6 pt-4">
               <div className="flex gap-3">
@@ -1419,9 +1308,7 @@ export default function SubjectsAndExamForms() {
                 </span>
 
                 <p className="text-sm leading-relaxed text-slate-600">
-                  This record comes from the database. An update API has not
-                  been confirmed in the available frontend service functions,
-                  so it cannot safely be edited from this page yet.
+                  {modal.message}
                 </p>
               </div>
 
@@ -1439,7 +1326,7 @@ export default function SubjectsAndExamForms() {
         ) : (
           <RecordForm
             config={config}
-            initial={modal.type === "edit" ? modal.record : null}
+            initial={modal.record}
             onSave={saveRecord}
             onClose={() => setModal(null)}
           />
@@ -1471,12 +1358,6 @@ export default function SubjectsAndExamForms() {
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge status={modal.record.status} />
-
-                  {modal.record.isDemo && (
-                    <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-                      DEMO RECORD
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -1497,13 +1378,6 @@ export default function SubjectsAndExamForms() {
               )}
             </div>
 
-            {modal.record.isDemo && (
-              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-                This is a sample demo record. It is not stored in the college
-                database.
-              </p>
-            )}
-
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
@@ -1516,7 +1390,7 @@ export default function SubjectsAndExamForms() {
               <button
                 type="button"
                 onClick={() =>
-                  setModal({ type: "edit", record: modal.record })
+                  openEdit(modal.record)
                 }
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
               >
@@ -1542,21 +1416,7 @@ export default function SubjectsAndExamForms() {
               </span>
 
               <p className="text-sm leading-relaxed text-slate-600">
-                {modal.record.isDemo ? (
-                  <>
-                    You are about to delete the demo record{" "}
-                    <strong className="text-[#14234b]">
-                      {modal.record.name}
-                    </strong>
-                    . You can undo this action immediately.
-                  </>
-                ) : (
-                  <>
-                    This record is stored in the college database. A delete
-                    API has not been confirmed, so it cannot be deleted from
-                    the database through this page.
-                  </>
-                )}
+                {modal.message}
               </p>
             </div>
 
@@ -1568,16 +1428,6 @@ export default function SubjectsAndExamForms() {
               >
                 Cancel
               </button>
-
-              {modal.record.isDemo && (
-                <button
-                  type="button"
-                  onClick={confirmDelete}
-                  className="rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 hover:bg-rose-700"
-                >
-                  Delete {config.singular}
-                </button>
-              )}
             </div>
           </div>
         </Modal>
