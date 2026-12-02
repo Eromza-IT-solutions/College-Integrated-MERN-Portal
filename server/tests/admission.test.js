@@ -162,7 +162,7 @@ describe('AdmissionDocument', () => {
   test('missingRequired lists the required documents not uploaded yet (open category)', async () => {
     Application.findById = () => ({ select: () => ({ session: async () => ({ feesCategory: 'PAYING', student: { casteCategory: 'OPEN' }, lastExam: { hasGap: false } }) }) });
     AdmissionDocument.find = () => ({ session: () => ({ distinct: async () => ['originalLc', 'photo', 'aadhaar'] }) });
-    expect(await AdmissionDocument.missingRequired(id())).toEqual(['marksheet10', 'marksheet12', 'eligibilityForm', 'antiRagingForm', 'undertakingForm']);
+    expect(await AdmissionDocument.missingRequired(id())).toEqual(['marksheet10', 'marksheet12']);
   });
 });
 

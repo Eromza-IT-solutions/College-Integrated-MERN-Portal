@@ -70,8 +70,9 @@ export function AdmissionProvider({
   onPayFee,
   onSubmitApplication, // async (application) => void — send to your backend here
   initialApplication = null,
+  initialDraft = null, // values of an application saved but not submitted yet
 }) {
-  const [draft, setDraft] = useState(INITIAL_VALUES);
+  const [draft, setDraft] = useState(() => ({ ...INITIAL_VALUES, ...(initialDraft || {}) }));
   const [application, setApplication] = useState(() =>
     initialApplication ? { ...initialApplication, values: { ...INITIAL_VALUES, ...(initialApplication.values || {}) } } : null,
   );
@@ -79,22 +80,19 @@ export function AdmissionProvider({
 
   const go = (id) => (onNavigate ? onNavigate(id) : (window.location.href = ROUTES[id]));
 
+  // onSubmitApplication saves to the server and answers with the saved application (real number, status and dates).
   const submitApplication = async (values) => {
-    const app = {
-      ref: `AISC-ADM-${Date.now().toString().slice(-7)}`,
-      submittedOn: new Date().toISOString(),
-      updatedOn: null,
-      statusIndex: 1, // 0 submitted, 1 under review … set from your backend
-      values,
-    };
-    await onSubmitApplication?.(app);
-    setApplication(app);
-    return app;
+    const app = { ref: "", submittedOn: new Date().toISOString(), updatedOn: null, statusIndex: 1, values };
+    const saved = await onSubmitApplication?.(app);
+    const final = saved ? { ...app, ...saved, values: { ...values, ...(saved.values || {}) } } : app;
+    setApplication(final);
+    return final;
   };
   const updateApplication = async (values) => {
     const next = { ...application, values, updatedOn: new Date().toISOString() };
-    await onSubmitApplication?.(next);
-    setApplication(next);
+    const saved = await onSubmitApplication?.(next);
+    const final = saved ? { ...next, ...saved, values: { ...values, ...(saved.values || {}) } } : next;
+    setApplication(final);
   };
 
   return (

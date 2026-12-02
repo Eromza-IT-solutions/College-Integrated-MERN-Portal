@@ -248,3 +248,34 @@ After the fixes: client 125/125 tests pass and lint shows 0 errors. No server co
 - **Exam form PDF** has no download button.
 - Real email delivery, SMS (no service exists), live Razorpay.
 - Hall-ticket **block / re-issue** and result **unpublish** in the browser. Both are covered by the automated server tests.
+
+## 10. Applicant dashboard removed — applicants use the Student portal (2026-12-02)
+
+**Change.** The separate Applicant dashboard and its 7 screens were deleted (`client/src/features/applicant/*`, `services/applicantPortalApi.js`, `mocks/applicantData.js`). After registering and verifying their email (link printed in the API terminal in development), an applicant logs in and lands on the **Student dashboard**. They fill the admission form from **Admission → Fill Form**, follow it in **My Admission Info**, and pay from **Payments & Brochures → Pay Admission Fee**. The flow after approval is unchanged: fee paid → hard copy received → the Admission Admin creates the student record, which turns the role into `student` and assigns the enrollment number (ENR-…). Old `/applicant/...` links redirect to `/student/dashboard`.
+
+**What changed (no layout or styling changes):**
+- Student-only data calls answer "nothing yet" for an applicant, so every student page renders instead of showing an error.
+- The admission form now saves to the server: create, then upload the documents, then submit. The class list comes from the database programmes. Dropdown values were changed to the server's official values. Photo and signature sizes are checked in the form.
+- The Results page shows the shared empty state when there are no results. Before, it crashed for any student without a published result.
+- Backend: the eligibility, anti-ragging and undertaking forms are no longer required online (they are collected with the hard copy). Notification links point to the student portal.
+
+**Browser run, isolated local DB only (127.0.0.1:27018): 24/24 PASS.**
+- **Before approval:**
+  - register → verify email → login lands on `/student/dashboard`;
+  - the old link redirects;
+  - all 8 student pages render for an applicant;
+  - the class list is real (60 programmes);
+  - a 120×150 photo is refused;
+  - Submit creates APP-2026-27-000027 with 5 documents;
+  - My Admission Info shows it.
+- **From approval:**
+  - the admin verifies all documents and approves (₹15,780);
+  - the applicant pays from Pay Admission Fee (RCT-2026-27-000033);
+  - hard copy, then student record (ENR-2026-27-000017), and the role becomes `student`;
+  - re-login shows the enrollment number;
+  - no page errors.
+
+**Known limits:**
+- Reserved-category (caste/EWS/other state/foreign) applicants still need extra documents (caste certificate, income certificate, etc.) that the form has no upload box for, so their approval stays blocked by the document rule.
+- Rejected or cancelled applications show as "Under review" on the tracker. The reason arrives as a notification.
+- When updating a form, the Aadhaar number must be typed again (the server never sends it back).

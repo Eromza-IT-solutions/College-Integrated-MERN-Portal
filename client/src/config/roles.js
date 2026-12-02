@@ -44,8 +44,9 @@ export const ROLES = Object.freeze({
   applicant: {
     label: "Applicant",
     shortLabel: "Applicant",
-    home: "/applicant/dashboard",
-    description: "Application, documents, status, payments, and notifications.",
+    // Applicants use the student portal (admission form, fee payment) until their student record is created.
+    home: "/student/dashboard",
+    description: "Admission form, documents, status and fee payment in the student portal.",
   },
 });
 

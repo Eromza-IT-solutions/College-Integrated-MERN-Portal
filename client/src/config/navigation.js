@@ -12,7 +12,6 @@ import {
   CreditCard,
   FileCheck,
   FileText,
-  FolderOpen,
   GraduationCap,
   Image,
   LayoutDashboard,
@@ -99,13 +98,5 @@ export const navigationByRole = Object.freeze({
     { label: "Fees", to: "/student/fees", icon: CreditCard },
     { label: "Notices", to: "/student/notices", icon: Megaphone },
   ],
-  applicant: [
-    { label: "Dashboard", to: "/applicant/dashboard", icon: LayoutDashboard },
-    { label: "My Application", to: "/applicant/application", icon: FileText },
-    { label: "Documents", to: "/applicant/documents", icon: FolderOpen },
-    { label: "Application Status", to: "/applicant/status", icon: BadgeCheck },
-    { label: "Payments", to: "/applicant/payments", icon: CreditCard },
-    { label: "Notifications", to: "/applicant/notifications", icon: Bell },
-    { label: "Profile", to: "/applicant/profile", icon: UserRound },
-  ],
+  // Applicants use the student portal (see EXTRA_ROLES in routes/AppRoutes.jsx).
 });

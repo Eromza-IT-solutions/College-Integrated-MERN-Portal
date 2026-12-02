@@ -24,7 +24,7 @@ import { prepareDatabase, buildWorld } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
 
-const REQUIRED = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'eligibilityForm', 'antiRagingForm', 'undertakingForm', 'aadhaar'];
+const REQUIRED = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar'];
 const FEE_PAISE = 1500000;
 
 let mongod;
@@ -184,7 +184,7 @@ describe('applications list and dashboard numbers come from the database', () =>
       applicationNumber: target.applicationNumber,
       program: { code: 'FYCS' },
       student: { fullName: 'Zoya Unique', email: 'zoya@mail.test' },
-      documents: { total: 8, pending: 8, verified: 0, rejected: 0 },
+      documents: { total: REQUIRED.length, pending: REQUIRED.length, verified: 0, rejected: 0 },
     });
 
     // Text is matched literally, so a regex in the search box cannot match everything.
