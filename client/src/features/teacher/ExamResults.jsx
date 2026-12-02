@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { Search, Download, Trophy } from "lucide-react";
-import { Card, Pill, Stat, Bar, Avatar, Notice, ClassPicker, Empty, PageShell, CLASSES, buildResults, downloadCsv } from "./TeacherShared";
+import { Card, Pill, Stat, Bar, Avatar, Notice, ClassPicker, Empty, PageShell, downloadCsv, useTeacher, EMPTY_CLASS } from "./TeacherShared";
 
 const GRADES = ["O", "A+", "A", "B+", "B", "C", "F"];
 
 export default function ExamResults() {
-  const [classId, setClassId] = useState(CLASSES[0].id);
+  const { classes: CLASSES, buildResults } = useTeacher();
+  const [classId, setClassId] = useState((CLASSES[0]?.id ?? ""));
   const [q, setQ] = useState("");
   const [show, setShow] = useState("all");
   const [sort, setSort] = useState("roll");
-  const c = CLASSES.find((x) => x.id === classId);
-  const res = useMemo(() => buildResults(classId), [classId]);
+  const c = (CLASSES.find((x) => x.id === classId) || EMPTY_CLASS);
+  const res = useMemo(() => buildResults(classId), [classId, buildResults]);
 
   const rows = useMemo(() => {
     const by = { roll: (a, b) => a.student.roll.localeCompare(b.student.roll), high: (a, b) => b.marks - a.marks, low: (a, b) => a.marks - b.marks };

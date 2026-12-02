@@ -241,3 +241,25 @@ export const ACADEMIC_YEAR_STATUS_VALUES = Object.values(ACADEMIC_YEAR_STATUS);
 export const AUTH_TOKEN_PURPOSE_VALUES = Object.values(AUTH_TOKEN_PURPOSE);
 export const AUDIT_OUTCOME_VALUES = Object.values(AUDIT_OUTCOME);
 export const TEACHER_STATUS_VALUES = Object.values(TEACHER_STATUS);
+
+// ---- Staff, department, notification and portal modules ----
+export const LEAVE_TYPES_LIST = Object.freeze([
+  { id: 'casual', label: 'Casual Leave', total: 12 }, { id: 'medical', label: 'Medical Leave', total: 10 },
+  { id: 'earned', label: 'Earned Leave', total: 30 }, { id: 'duty', label: 'Duty / Academic Leave', total: 15 },
+]);
+export const LEAVE_TYPE_VALUES = Object.freeze(LEAVE_TYPES_LIST.map((t) => t.id));
+export const LEAVE_STATUS = Object.freeze({ PENDING: 'pending', APPROVED: 'approved', REJECTED: 'rejected', CANCELLED: 'cancelled' });
+export const LEAVE_STATUS_VALUES = Object.values(LEAVE_STATUS);
+export const EXAM_DUTY_ROLE_VALUES = Object.freeze(['Invigilator', 'Squad member', 'Block supervisor', 'Senior supervisor']);
+export const FACULTY_ATTENDANCE_STATUS = Object.freeze({ DRAFT: 'draft', SUBMITTED: 'submitted', VERIFIED: 'verified' });
+export const FACULTY_ATTENDANCE_STATUS_VALUES = Object.values(FACULTY_ATTENDANCE_STATUS);
+export const DEPARTMENT_RECORD_KIND = Object.freeze({ FACILITY: 'facility', ACTIVITY: 'activity' });
+export const DEPARTMENT_RECORD_KIND_VALUES = Object.values(DEPARTMENT_RECORD_KIND);
+export const DEPARTMENT_RECORD_STATUS = Object.freeze({ DRAFT: 'draft', IN_REVIEW: 'inReview', ACTIVE: 'active', PUBLISHED: 'published', ARCHIVED: 'archived' });
+export const DEPARTMENT_RECORD_STATUS_VALUES = Object.values(DEPARTMENT_RECORD_STATUS);
+export const NOTIFICATION_CATEGORY_VALUES = Object.freeze(['general', 'admission', 'document', 'payment', 'exam', 'result', 'leave', 'duty']);
+export const ENQUIRY_STATUS = Object.freeze({ NEW: 'new', IN_PROGRESS: 'inProgress', RESOLVED: 'resolved' });
+export const ENQUIRY_STATUS_VALUES = Object.values(ENQUIRY_STATUS);
+export const REVALUATION_STATUS = Object.freeze({ SUBMITTED: 'submitted', APPROVED: 'approved', REJECTED: 'rejected' });
+export const REVALUATION_STATUS_VALUES = Object.values(REVALUATION_STATUS);
+export const REVALUATION_FEE_PAISE = 50000; // ₹500 per subject (shown on the Revaluation page)

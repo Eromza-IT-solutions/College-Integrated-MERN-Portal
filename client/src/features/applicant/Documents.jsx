@@ -10,11 +10,17 @@ import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import StatCard from "../../components/ui/StatCard";
-import { applicantDocuments } from "../../mocks/applicantData";
+import { useRef } from "react";
+import { ApplicantGate } from "./ApplicantData";
+import { DOCUMENT_TYPE_BY_NAME, uploadApplicantDocument } from "../../services/applicantPortalApi";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
-export default function Documents() {
-  const [documents, setDocuments] = useState(applicantDocuments);
+function DocumentsView({ data, reload }) {
+  const { applicantDocuments } = data;
+  const documents = applicantDocuments;
+  const fileInput = useRef(null);
+  const [file, setFile] = useState(null);
+  const [uploadError, setUploadError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     name: "Class XII marksheet",
@@ -27,33 +33,32 @@ export default function Documents() {
   const pending = documents.filter(
     (document) => document.status === "pending",
   ).length;
-  const progress = Math.round((verified / documents.length) * 100);
+  const progress = documents.length ? Math.round((verified / documents.length) * 100) : 0;
 
   const handleUpload = (event) => {
     event.preventDefault();
-    if (!form.fileName.trim()) return;
-
-    setDocuments((current) => [
-      ...current,
-      {
-        id: `DOC-${Date.now()}`,
-        name: form.name,
-        status: "pending",
-        updated: "Just now",
-      },
-    ]);
-    setForm({ name: "Class XII marksheet", fileName: "" });
-    setModalOpen(false);
+    if (!file) {
+      setUploadError("Choose a JPEG or PNG file to upload.");
+      return;
+    }
+    uploadApplicantDocument(data.applicationId, { type: DOCUMENT_TYPE_BY_NAME[form.name] || "marksheet12", file })
+      .then(() => {
+        setForm({ name: "Class XII marksheet", fileName: "" });
+        setFile(null);
+        setUploadError("");
+        setModalOpen(false);
+        reload();
+      })
+      .catch((error) => setUploadError(error.message));
   };
 
+  // Re-upload opens the same upload form with the document type already chosen.
   const handleReupload = (documentId) => {
-    setDocuments((current) =>
-      current.map((document) =>
-        document.id === documentId
-          ? { ...document, status: "pending", updated: "Re-uploaded just now" }
-          : document,
-      ),
-    );
+    const target = documents.find((document) => document.id === documentId);
+    setForm({ name: target?.name && DOCUMENT_TYPE_BY_NAME[target.name] ? target.name : "Class XII marksheet", fileName: "" });
+    setFile(null);
+    setUploadError("");
+    setModalOpen(true);
   };
 
   const columns = [
@@ -219,12 +224,31 @@ export default function Documents() {
                 fileName: event.target.value,
               }))
             }
-            placeholder="e.g. class-xii-marksheet.pdf"
-            hint="Demo upload only. The file is not transmitted."
+            placeholder="e.g. class-xii-marksheet.jpg"
+            hint="Click to choose a JPEG or PNG file (up to 500 KB; the photograph must be exactly 80 × 100 pixels)."
+            error={uploadError || undefined}
+            readOnly
+            onClick={() => fileInput.current?.click()}
             required
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/jpeg,image/png"
+            hidden
+            onChange={(event) => {
+              const chosen = event.target.files?.[0] || null;
+              setFile(chosen);
+              setUploadError("");
+              setForm((current) => ({ ...current, fileName: chosen?.name || "" }));
+            }}
           />
         </form>
       </Modal>
     </div>
   );
+}
+
+export default function Documents() {
+  return <ApplicantGate>{(data, reload) => <DocumentsView data={data} reload={reload} />}</ApplicantGate>;
 }

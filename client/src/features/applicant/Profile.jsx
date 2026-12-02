@@ -6,7 +6,8 @@ import Card, { CardBody, CardHeader } from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
 import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
-import { applicantPersonalProfile } from "../../mocks/applicantData";
+import { ApplicantGate } from "./ApplicantData";
+import { saveApplicantContact } from "../../services/applicantPortalApi";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
 function Detail({ label, value }) {
@@ -20,7 +21,8 @@ function Detail({ label, value }) {
   );
 }
 
-export default function Profile() {
+function ProfileView({ data, reload }) {
+  const { applicantPersonalProfile } = data;
   const [profile, setProfile] = useState(applicantPersonalProfile);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
@@ -35,15 +37,22 @@ export default function Profile() {
     .join("")
     .slice(0, 2);
 
+  const [saveError, setSaveError] = useState("");
   const handleSave = (event) => {
     event.preventDefault();
-    setProfile((current) => ({
-      ...current,
-      phone: form.phone.trim() || current.phone,
-      address: form.address.trim() || current.address,
-      guardianPhone: form.guardianPhone.trim() || current.guardianPhone,
-    }));
-    setModalOpen(false);
+    const next = {
+      phone: form.phone.trim() || profile.phone,
+      address: form.address.trim() || profile.address,
+      guardianPhone: form.guardianPhone.trim() || profile.guardianPhone,
+    };
+    saveApplicantContact(data.userId, profile, next)
+      .then(() => {
+        setProfile((current) => ({ ...current, ...next }));
+        setSaveError("");
+        setModalOpen(false);
+        reload();
+      })
+      .catch((error) => setSaveError(error.message));
   };
 
   return (
@@ -167,6 +176,7 @@ export default function Profile() {
             onChange={(event) =>
               setForm((current) => ({ ...current, phone: event.target.value }))
             }
+            error={saveError || undefined}
             required
           />
           <Input
@@ -192,4 +202,8 @@ export default function Profile() {
       </Modal>
     </div>
   );
+}
+
+export default function Profile() {
+  return <ApplicantGate>{(data, reload) => <ProfileView data={data} reload={reload} />}</ApplicantGate>;
 }

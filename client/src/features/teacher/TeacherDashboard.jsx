@@ -1,10 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { CalendarClock, Users, ClipboardCheck, ListChecks, FileEdit, CalendarDays, Megaphone, ArrowRight, GraduationCap, UserCheck } from "lucide-react";
 import {
-  Card, Pill, Stat, Bar, Empty, PageShell, useTeacher, CLASSES, TIMETABLE, ROUTES, studentsOf, studentStats, mins, t12, fmt, daysLeft, iso,
+  Card, Pill, Stat, Bar, Empty, PageShell, useTeacher, ROUTES, studentStats, mins, t12, fmt, daysLeft, iso, EMPTY_CLASS,
 } from "./TeacherShared";
 const MIN_ATT = 75;
 export default function TeacherDashboard() {
+  const { classes: CLASSES, timetable: TIMETABLE, studentsOf } = useTeacher();
   const go = useNavigate();
   const { teacher, attendance, marksLocked, duties, leaves, notices, readNotices, now } = useTeacher();
   const nowMin = now.getHours() * 60 + now.getMinutes();

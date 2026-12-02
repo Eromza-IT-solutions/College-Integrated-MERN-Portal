@@ -3,7 +3,7 @@ import { CheckCircle2, ArrowRight } from "lucide-react";
 import { Card, Pill, Notice, PageShell, useExam, inr, REVAL_FEE } from "./ExamShared";
 
 function RevalSection() {
-  const { exams, status, setStatus } = useExam();
+  const { resultExams: exams, status, actions } = useExam();
   const [picked, setPicked] = useState(new Set());
   const [reason, setReason] = useState("");
   const [err, setErr] = useState("");
@@ -20,11 +20,9 @@ function RevalSection() {
     e.preventDefault();
     if (!picked.size) return setErr("Select at least one subject.");
     if (reason.trim().length < 10) return setErr("Please give a short reason (at least 10 characters).");
-    const ref = `REV-${Date.now().toString().slice(-6)}`;
-    setStatus((s) => ({ ...s, reval: [...s.reval, ...[...picked].map((c) => ({ code: c, ref }))] }));
-    setPicked(new Set());
-    setReason("");
-    setDone(true);
+    Promise.resolve(actions.requestReval?.({ codes: [...picked], reason: reason.trim() }))
+      .then(() => { setPicked(new Set()); setReason(""); setDone(true); })
+      .catch((error) => setErr(error?.message || "Could not submit the request."));
   };
 
   return (

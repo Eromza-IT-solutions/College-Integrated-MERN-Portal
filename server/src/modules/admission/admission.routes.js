@@ -25,6 +25,10 @@ function uploadOne(req, res, next) {
 router.get('/options', requirePermission('applications', 'view'), controller.options);
 router.get('/subjects', requirePermission('applications', 'view'), controller.offeredSubjects);
 
+// Dashboard counts and fee money for the admission office (all-scope roles only; checked in the service).
+router.get('/stats', requirePermission('applications', 'view'), controller.stats);
+router.get('/fees/summary', requirePermission('admissionPayments', 'view'), controller.feeSummary);
+
 router.get('/applications/overdue', requirePermission('applications', 'view'), controller.overdue);
 router.get('/applications/export', requirePermission('applications', 'export'), controller.exportApplications);
 router.get('/applications', requirePermission('applications', 'view'), controller.list);

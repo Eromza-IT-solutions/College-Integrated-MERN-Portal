@@ -3,7 +3,8 @@ import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Card, { CardBody, CardHeader } from "../../components/ui/Card";
 import PageHeader from "../../components/ui/PageHeader";
-import { applicantApplication } from "../../mocks/applicantData";
+import { ApplicantGate } from "./ApplicantData";
+import { downloadApplicationPdf } from "../../services/applicantPortalApi";
 import { downloadCsv } from "../../utils/csv";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
@@ -18,8 +19,17 @@ function Detail({ label, value }) {
   );
 }
 
-export default function MyApplication() {
+function MyApplicationView({ data }) {
+  const { applicantApplication } = data;
+  // "Download application" gives the application PDF from the server (the applicant's own record).
+  // Before an application exists there is no PDF, so the details shown on the page are exported instead.
   const handleExport = () => {
+    if (data.applicationId) {
+      downloadApplicationPdf(data.applicationId, applicantApplication.applicationId).catch((err) =>
+        window.alert(err?.message || "Could not download the application."),
+      );
+      return;
+    }
     downloadCsv("eromza-applicant-application.csv", [
       ["Field", "Value"],
       ["Application ID", applicantApplication.applicationId],
@@ -165,4 +175,8 @@ export default function MyApplication() {
       </Card>
     </div>
   );
+}
+
+export default function MyApplication() {
+  return <ApplicantGate>{(data) => <MyApplicationView data={data} />}</ApplicantGate>;
 }

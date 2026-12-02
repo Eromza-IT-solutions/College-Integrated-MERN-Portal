@@ -7,6 +7,7 @@ import {
   createBody,
   formBody,
   listQuery,
+  statsQuery,
   subjectsQuery,
   subjectPicks,
   uploadBody,
@@ -36,6 +37,16 @@ const list = asyncHandler(async (req, res) => {
   const query = parse(listQuery, req.query);
   const result = await service.listApplications(req, query);
   ok(req, res, result.items, 200, result.meta);
+});
+
+const stats = asyncHandler(async (req, res) => {
+  const query = parse(statsQuery, req.query);
+  ok(req, res, await service.stats(req, query));
+});
+
+const feeSummary = asyncHandler(async (req, res) => {
+  const query = parse(statsQuery, req.query);
+  ok(req, res, await service.feeSummary(req, query));
 });
 
 const get = asyncHandler(async (req, res) => {
@@ -167,6 +178,8 @@ export {
   offeredSubjects,
   create,
   list,
+  stats,
+  feeSummary,
   get,
   getPdf,
   update,

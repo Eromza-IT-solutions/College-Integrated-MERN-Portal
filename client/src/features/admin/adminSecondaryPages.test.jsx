@@ -1,6 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../services/admissionAdminApi", async () => {
+  const { createAdmissionApiMock } = await import("../../test/admissionApiFixture");
+  return createAdmissionApiMock();
+});
 
 vi.mock("../../services/adminApi", async () => {
   const { createAdminApiMock } = await import("../../test/adminApiFixture");
@@ -83,7 +88,7 @@ describe("secondary admin pages", () => {
     expect(await screen.findByText("No Images Available")).toBeInTheDocument();
   });
 
-  it("renders admission document verification", () => {
+  it("renders admission document verification", async () => {
     renderPage(<VerifyDocuments />);
     expect(
       screen.getByRole("heading", { name: "Verify Student Documents" }),
@@ -91,16 +96,16 @@ describe("secondary admin pages", () => {
     expect(
       screen.getByText("Document Verification Overview"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
+    expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
   });
 
-  it("renders admission status board", () => {
+  it("renders admission status board", async () => {
     renderPage(<AdmissionStatus />);
     expect(
       screen.getByRole("heading", { name: "Admission Status Tracking" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Admission Overview")).toBeInTheDocument();
-    expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
+    expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
   });
 
   it("renders examination subjects and exam forms", async () => {
@@ -110,10 +115,9 @@ describe("secondary admin pages", () => {
       screen.getByText(/Create, organize and monitor examination subjects/),
     ).toBeInTheDocument();
 
-    await waitFor(
-      () => expect(screen.getByText(/Cost Accounting/)).toBeInTheDocument(),
-      { timeout: 2000 },
-    );
+    // Real subjects from GET /exams/reference (fixture), never the old demo subjects.
+    expect(await screen.findByText("Data Structures")).toBeInTheDocument();
+    expect(screen.queryByText(/Cost Accounting/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Exam Forms/i }));
     fireEvent.click(screen.getAllByTitle("View")[0]);

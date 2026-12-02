@@ -24,29 +24,9 @@ import {
   FlaskConical,
 } from "lucide-react";
 
-import * as adminApi from "../../services/adminApi";
+import * as hodApi from "../../services/hodApi";
 import { useApiData } from "../../hooks/useApiData";
 import "../../assets/styles/aisc-premium.css";
-
-/* -------------------------------------------------------
-   DEMO DATA
-------------------------------------------------------- */
-
-const SEED_INTERNAL = [
-  {"_id": "internal-demo-001", "name": "Cost Accounting", "teacher": "Demo Faculty 01", "className": "TY B.Com CA", "examName": "Internal Assessment I", "studentCount": 60, "submittedOn": "2026-11-20", "status": "Pending", "isDemo": true},
-  {"_id": "internal-demo-002", "name": "Java Programming", "teacher": "Demo Faculty 02", "className": "TY B.Com CA", "examName": "Internal Assessment I", "studentCount": 58, "submittedOn": "2026-11-21", "status": "Pending", "isDemo": true},
-  {"_id": "internal-demo-003", "name": "Business Taxation", "teacher": "Demo Faculty 03", "className": "TY B.Com CA", "examName": "Internal Assessment I", "studentCount": 59, "submittedOn": "2026-11-18", "status": "Approved", "isDemo": true},
-  {"_id": "internal-demo-004", "name": "Corporate Accounting", "teacher": "Demo Faculty 01", "className": "SY B.Com CA", "examName": "Mid-Term Assessment", "studentCount": 64, "submittedOn": "2026-10-15", "status": "Approved", "isDemo": true},
-  {"_id": "internal-demo-005", "name": "Database Management System", "teacher": "Demo Faculty 02", "className": "SY B.Com CA", "examName": "Mid-Term Assessment", "studentCount": 62, "submittedOn": "2026-10-16", "status": "Rejected", "isDemo": true},
-  {"_id": "internal-demo-006", "name": "Financial Accounting", "teacher": "Demo Faculty 04", "className": "FY B.Com CA", "examName": "Internal Assessment I", "studentCount": 70, "submittedOn": "2026-11-23", "status": "Pending", "isDemo": true},
-];
-
-const SEED_PRACTICAL = [
-  {"_id": "practical-demo-001", "name": "Java Programming Lab", "teacher": "Demo Faculty 02", "className": "TY B.Com CA", "examName": "Practical Examination", "studentCount": 58, "submittedOn": "2026-11-09", "status": "Pending", "isDemo": true},
-  {"_id": "practical-demo-002", "name": "Database Lab", "teacher": "Demo Faculty 02", "className": "SY B.Com CA", "examName": "Practical Examination", "studentCount": 62, "submittedOn": "2026-11-10", "status": "Approved", "isDemo": true},
-  {"_id": "practical-demo-003", "name": "Computer Fundamentals Lab", "teacher": "Demo Faculty 04", "className": "FY B.Com CA", "examName": "Practical Examination", "studentCount": 70, "submittedOn": "2026-11-11", "status": "Rejected", "isDemo": true},
-  {"_id": "practical-demo-004", "name": "Web Technology Lab", "teacher": "Demo Faculty 01", "className": "TY B.Com CA", "examName": "Practical Examination", "studentCount": 57, "submittedOn": "2026-11-12", "status": "Pending", "isDemo": true},
-];
 
 /* -------------------------------------------------------
    TAB CONFIGURATION
@@ -61,7 +41,6 @@ const CONFIG = {
     noun: "marks submissions",
     icon: ClipboardCheck,
     idPrefix: "APR",
-    demoPrefix: "internal-demo-",
     derive: (record) => record,
     validate: () => "",
     subtitle: (record) =>
@@ -87,16 +66,12 @@ const CONFIG = {
       ["submittedOn", "Submitted On"],
       ["status", "Status"],
     ],
+    // The HOD records a decision on submitted marks (POST /marks/decision).
     fields: [
-      {"key": "name", "label": "Subject", "required": true, "full": true},
-      {"key": "teacher", "label": "Teacher Name", "required": true},
-      {"key": "className", "label": "Class", "required": true},
-      {"key": "examName", "label": "Examination", "required": true},
-      {"key": "studentCount", "label": "Number of Students", "required": true, "type": "number", "min": 1},
-      {"key": "submittedOn", "label": "Submitted On", "required": true, "type": "date"},
-      {"key": "status", "label": "Status", "options": ["Pending", "Approved", "Rejected"], "full": true},
+      {"key": "status", "label": "Decision", "options": ["Approved", "Rejected"], "full": true},
+      {"key": "reviewNote", "label": "Note to the teacher", "full": true, "placeholder": "Required when returning marks"},
     ],
-    blank: {"name": "", "teacher": "", "className": "", "examName": "", "studentCount": "", "submittedOn": "", "status": "Pending"},
+    blank: {"status": "Approved", "reviewNote": ""},
     details: [["Teacher Name", "teacher"], ["Class", "className"], ["Examination", "examName"], ["Number of Students", "studentCount"], ["Submitted On", "submittedOn"], ["Status", "status"]],
   },
   practical: {
@@ -105,7 +80,6 @@ const CONFIG = {
     noun: "practical submissions",
     icon: FlaskConical,
     idPrefix: "PRA",
-    demoPrefix: "practical-demo-",
     derive: (record) => record,
     validate: () => "",
     subtitle: (record) =>
@@ -131,16 +105,12 @@ const CONFIG = {
       ["submittedOn", "Submitted On"],
       ["status", "Status"],
     ],
+    // The HOD records a decision on submitted marks (POST /marks/decision).
     fields: [
-      {"key": "name", "label": "Subject", "required": true, "full": true},
-      {"key": "teacher", "label": "Teacher Name", "required": true},
-      {"key": "className", "label": "Class", "required": true},
-      {"key": "examName", "label": "Examination", "required": true},
-      {"key": "studentCount", "label": "Number of Students", "required": true, "type": "number", "min": 1},
-      {"key": "submittedOn", "label": "Submitted On", "required": true, "type": "date"},
-      {"key": "status", "label": "Status", "options": ["Pending", "Approved", "Rejected"], "full": true},
+      {"key": "status", "label": "Decision", "options": ["Approved", "Rejected"], "full": true},
+      {"key": "reviewNote", "label": "Note to the teacher", "full": true, "placeholder": "Required when returning marks"},
     ],
-    blank: {"name": "", "teacher": "", "className": "", "examName": "", "studentCount": "", "submittedOn": "", "status": "Pending"},
+    blank: {"status": "Approved", "reviewNote": ""},
     details: [["Teacher Name", "teacher"], ["Class", "className"], ["Examination", "examName"], ["Number of Students", "studentCount"], ["Submitted On", "submittedOn"], ["Status", "status"]],
   },
 };
@@ -204,34 +174,8 @@ const displayValue = (key, value) => {
   return value;
 };
 
-const shortId = (config, id) =>
-  String(id).startsWith(config.demoPrefix)
-    ? `${config.idPrefix}-${String(id).slice(-3)}`
-    : String(id).slice(-8);
+const shortId = (config, id) => `${config.idPrefix}-${String(id).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase()}`;
 
-const normalizeStatus = (type, value = "") => {
-  const status = String(value).toLowerCase();
-  const match = CONFIG[type].statuses.find(
-    (item) => item.toLowerCase() === status
-  );
-  return match || "Draft";
-};
-
-const normalizeBackendRecord = (type) => (record, index) => ({
-  ...record,
-  _id: record._id || record.id || `backend-${type}-${index}`,
-  name: record.name || record.title || record.studentName || "Untitled",
-  status: normalizeStatus(type, record.status),
-  isDemo: false,
-});
-
-/* Uses the API function only if it exists in adminApi */
-const optionalFetch = (functionName) => {
-  const api = { ...adminApi };
-  return typeof api[functionName] === "function"
-    ? api[functionName]()
-    : Promise.resolve([]);
-};
 
 /* -------------------------------------------------------
    REUSABLE COMPONENTS
@@ -469,8 +413,7 @@ function RecordForm({ config, initial, onSave, onClose }) {
         )}
 
         <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-          Demo {config.noun} are stored only in this page's local state. They
-          are not saved to the college database.
+          Changes are saved to the college database.
         </p>
 
         <div className="flex justify-end gap-3 pt-1">
@@ -500,21 +443,17 @@ function RecordForm({ config, initial, onSave, onClose }) {
 
 export default function MarksApproval() {
   const firstResource = useApiData(
-    () => optionalFetch("fetchHodMarksApprovals"),
+    () => hodApi.fetchHodMarksApprovals(),
     "hod-MarksApproval-internal"
   );
 
   const secondResource = useApiData(
-    () => optionalFetch("fetchHodPracticalApprovals"),
+    () => hodApi.fetchHodPracticalApprovals(),
     "hod-MarksApproval-practical"
   );
 
   const [tab, setTab] = useState("internal");
 
-  const [demo, setDemo] = useState(() => ({
-    internal: SEED_INTERNAL.map((item) => ({ ...item })),
-    practical: SEED_PRACTICAL.map((item) => ({ ...item })),
-  }));
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -527,26 +466,18 @@ export default function MarksApproval() {
 
   const config = CONFIG[tab];
   const TabIcon = config.icon;
-  const demoRecords = demo[tab];
+  const actions = hodApi.HOD_ACTIONS.MarksApproval[tab] || {};
 
   const resource = tab === "internal" ? firstResource : secondResource;
   const apiData = resource.data;
   const loading = resource.loading;
+  const loadError = resource.error;
 
-  const setDemoRecords = (key, updater) => {
-    setDemo((current) => ({ ...current, [key]: updater(current[key]) }));
-  };
-
-  /* Normalize API records and combine demo records */
+  /* Only real database records are shown */
 
   const allRecords = useMemo(
-    () => [
-      ...(Array.isArray(apiData) ? apiData : []).map(
-        normalizeBackendRecord(tab)
-      ),
-      ...demoRecords,
-    ].map(config.derive),
-    [apiData, demoRecords, tab, config]
+    () => (Array.isArray(apiData) ? apiData : []).map(config.derive),
+    [apiData, config]
   );
 
   /* Statistics */
@@ -673,87 +604,72 @@ export default function MarksApproval() {
     );
   };
 
-  /* Add / Edit */
+  /* Add / Edit / Delete / Status: real API calls (see services/hodApi.js) */
+
+  const info = (message) => setModal({ type: "info", message });
+
+  const run = async (work, message) => {
+    try {
+      await work();
+      await resource.reload();
+      toast(message);
+      setModal(null);
+    } catch (error) {
+      toast(error?.message || "The change could not be saved.");
+    }
+  };
+
+  const openAdd = () => {
+    if (actions.decide) return info("Marks are entered and submitted by teachers. Open a pending request to approve or return it.");
+    if (!actions.create) return info(actions.info);
+    return setModal({ type: "add" });
+  };
+
+  const openEdit = (record) => {
+    if (actions.decide) {
+      if (record.status !== "Pending") return info(`This request is ${record.status.toLowerCase()}. Only pending requests can be approved or returned.`);
+      return setModal({ type: "edit", record: { ...record, status: "Approved", reviewNote: "" } });
+    }
+    if (!actions.update) return info(actions.info);
+    return setModal({ type: "edit", record });
+  };
+
+  const openDelete = (record) =>
+    setModal({
+      type: "delete",
+      record,
+      message: actions.remove
+        ? null
+        : actions.decide
+        ? "Submitted marks are never deleted. Return the request to the teacher instead."
+        : actions.info,
+    });
 
   const saveRecord = (data) => {
     const target = modal?.record;
-
-    if (!target) {
-      const nextNumber =
-        demoRecords.reduce((max, item) => {
-          const number = Number(
-            String(item._id).match(/\d+$/)?.[0] || 0
-          );
-          return Math.max(max, number);
-        }, 0) + 1;
-
-      const newRecord = {
-        ...data,
-        _id: `${config.demoPrefix}${String(nextNumber).padStart(3, "0")}`,
-        isDemo: true,
-      };
-
-      setDemoRecords(tab, (current) => [...current, newRecord]);
-      toast(`${newRecord.name} was added successfully.`);
-      setModal(null);
+    if (actions.decide) {
+      const approve = data.status === "Approved";
+      if (!approve && !data.reviewNote) {
+        toast("Please tell the teacher what needs to change.");
+        return;
+      }
+      run(() => hodApi.decideMarkRequest(target, { approve, note: data.reviewNote }), `${target.name}: marks ${approve ? "approved" : "returned to the teacher"}.`);
       return;
     }
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === target._id ? { ...item, ...data } : item
-      )
-    );
-
-    toast(`${data.name} was updated successfully.`);
-    setModal(null);
+    if (target) run(() => actions.update(target, data), `${data.name || target.name} was updated.`);
+    else run(() => actions.create(data), `${data.name} was added.`);
   };
-
-  /* Delete */
 
   const confirmDelete = () => {
     const target = modal?.record;
-
-    if (!target?.isDemo) return;
-
-    const key = tab;
-    const index = demoRecords.findIndex((item) => item._id === target._id);
-
-    setDemoRecords(key, (current) =>
-      current.filter((item) => item._id !== target._id)
-    );
-
-    toast(`${target.name} was deleted.`, () => {
-      setDemoRecords(key, (current) => {
-        const next = [...current];
-        next.splice(Math.min(index, next.length), 0, target);
-        return next;
-      });
-    });
-
-    setModal(null);
+    if (!target || !actions.remove) return;
+    run(() => actions.remove(target), `${target.name} was deleted.`);
   };
 
-  /* Status update for demo records */
-
   const changeStatus = (record) => {
-    if (!record.isDemo) {
-      toast("Database status changes require the backend update API.");
-      return;
-    }
-
-    const nextStatus =
-      config.statuses[
-        (config.statuses.indexOf(record.status) + 1) % config.statuses.length
-      ];
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === record._id ? { ...item, status: nextStatus } : item
-      )
-    );
-
-    toast(`${record.name}: status changed to ${nextStatus}.`);
+    if (actions.decide) return openEdit(record);
+    if (!actions.status) return info(actions.info);
+    return run(() => actions.status(record), `${record.name}: status updated.`);
   };
 
   /* CSV Export */
@@ -769,15 +685,12 @@ export default function MarksApproval() {
     ];
 
     const csv = [
-      [...columns.map(([label]) => label), "Record Type"]
+      columns.map(([label]) => label)
         .map(escapeCsv)
         .join(","),
 
       ...filtered.map((item) =>
-        [
-          ...columns.map(([, key]) => item[key]),
-          item.isDemo ? "Demo" : "Database",
-        ]
+        columns.map(([, key]) => item[key])
           .map(escapeCsv)
           .join(",")
       ),
@@ -838,20 +751,14 @@ export default function MarksApproval() {
             type="button"
             onClick={() => changeStatus(record)}
             title={
-              record.isDemo
-                ? "Click to change demo status"
+              actions.status || actions.decide
+                ? "Click to change status"
                 : "Database status"
             }
             className="rounded-full transition hover:scale-105"
           >
             <StatusBadge status={record.status} />
           </button>
-
-          {record.isDemo && (
-            <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-              DEMO
-            </span>
-          )}
         </div>
       );
     }
@@ -1121,7 +1028,7 @@ export default function MarksApproval() {
 
               <button
                 type="button"
-                onClick={() => setModal({ type: "add" })}
+                onClick={openAdd}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110"
               >
                 <Plus size={16} />
@@ -1210,7 +1117,7 @@ export default function MarksApproval() {
 
                           <button
                             type="button"
-                            onClick={() => setModal({ type: "edit", record })}
+                            onClick={() => openEdit(record)}
                             aria-label={`Edit ${record.name}`}
                             title="Edit"
                             className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]"
@@ -1220,7 +1127,7 @@ export default function MarksApproval() {
 
                           <button
                             type="button"
-                            onClick={() => setModal({ type: "delete", record })}
+                            onClick={() => openDelete(record)}
                             aria-label={`Delete ${record.name}`}
                             title="Delete"
                             className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
@@ -1243,13 +1150,17 @@ export default function MarksApproval() {
                 </span>
 
                 <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">
-                  No {config.noun} found
+                  {loadError ? `Could not load ${config.noun}` : `No ${config.noun} found`}
                 </p>
 
                 <p className="mt-1 max-w-sm text-sm text-slate-500">
-                  {filtersActive
+                  {loadError
+                    ? loadError.message
+                    : filtersActive
                     ? "Try a different search or clear the filters."
-                    : `Use the Add ${config.singular} button to get started.`}
+                    : actions.create
+                    ? `Use the Add ${config.singular} button to get started.`
+                    : `There are no ${config.noun} for your department yet.`}
                 </p>
 
                 {filtersActive && (
@@ -1344,15 +1255,14 @@ export default function MarksApproval() {
         </section>
 
         <p className="mt-3 text-center text-[10px] text-slate-400">
-          Demo {config.noun} are sample records for preview only. Database
-          records appear when the matching API function is available.
+          Showing {config.noun} stored in the college database.
         </p>
       </main>
 
       {/* Add / Edit */}
 
-      {(modal?.type === "add" || modal?.type === "edit") &&
-        (modal.type === "edit" && !modal.record.isDemo ? (
+      {(modal?.type === "info" || modal?.type === "add" || modal?.type === "edit") &&
+        (modal.type === "info" ? (
           <Modal title="Database Record" onClose={() => setModal(null)}>
             <div className="px-6 pb-6 pt-4">
               <div className="flex gap-3">
@@ -1361,9 +1271,7 @@ export default function MarksApproval() {
                 </span>
 
                 <p className="text-sm leading-relaxed text-slate-600">
-                  This record comes from the database. An update API has not
-                  been confirmed in the available frontend service functions,
-                  so it cannot safely be edited from this page yet.
+                  {modal.message}
                 </p>
               </div>
 
@@ -1412,12 +1320,6 @@ export default function MarksApproval() {
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge status={modal.record.status} />
-
-                  {modal.record.isDemo && (
-                    <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-                      DEMO RECORD
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -1438,13 +1340,6 @@ export default function MarksApproval() {
               )}
             </div>
 
-            {modal.record.isDemo && (
-              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-                This is a sample demo record. It is not stored in the college
-                database.
-              </p>
-            )}
-
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
@@ -1457,7 +1352,7 @@ export default function MarksApproval() {
               <button
                 type="button"
                 onClick={() =>
-                  setModal({ type: "edit", record: modal.record })
+                  openEdit(modal.record)
                 }
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
               >
@@ -1483,20 +1378,16 @@ export default function MarksApproval() {
               </span>
 
               <p className="text-sm leading-relaxed text-slate-600">
-                {modal.record.isDemo ? (
+                {!modal.message ? (
                   <>
-                    You are about to delete the demo record{" "}
+                    You are about to delete{" "}
                     <strong className="text-[#14234b]">
                       {modal.record.name}
                     </strong>
-                    . You can undo this action immediately.
+                    . This permanently removes it from the college database.
                   </>
                 ) : (
-                  <>
-                    This record is stored in the college database. A delete
-                    API has not been confirmed, so it cannot be deleted from
-                    the database through this page.
-                  </>
+                  modal.message
                 )}
               </p>
             </div>
@@ -1510,7 +1401,7 @@ export default function MarksApproval() {
                 Cancel
               </button>
 
-              {modal.record.isDemo && (
+              {!modal.message && (
                 <button
                   type="button"
                   onClick={confirmDelete}

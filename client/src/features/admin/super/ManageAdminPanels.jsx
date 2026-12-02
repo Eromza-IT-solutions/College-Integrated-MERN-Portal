@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { listRoles, listUsers, updateUser } from "../../../services/userAdminApi";
 import {
   Landmark, GraduationCap, BarChart3, ShieldCheck, CheckCircle2, Users,
   Plus, Search, ArrowRight, Clock, X,
@@ -9,14 +11,29 @@ import {
 const ICONS = { Landmark, GraduationCap, BarChart3, BookOpen, Library, FlaskConical };
 const TONES = ["navy", "emerald", "maroon", "gold"];
 
-const INITIAL_PANELS = [
-  { id: 1, name: "College Admin", desc: "Manage college content and info", icon: "Landmark", tone: "navy",
-    admins: ["AK", "OF"], updated: "2 hours ago", active: true },
-  { id: 2, name: "Admission Admin", desc: "Handle admissions and applications", icon: "GraduationCap", tone: "emerald",
-    admins: ["SP"], updated: "1 day ago", active: true },
-  { id: 3, name: "Criterion Admin", desc: "Manage AQAR criteria & metrics", icon: "BarChart3", tone: "maroon",
-    admins: ["IQ", "RK", "ZA"], updated: "5 hours ago", active: true },
+// Each panel is one of the portal's administrative roles (GET /roles); its admins are the users with that role.
+const PANEL_ROLES = [
+  { key: "superAdmin", icon: "Landmark", desc: "Full control of users, roles, academic data and settings" },
+  { key: "websiteAdmin", icon: "BookOpen", desc: "Manage the public website, notices and gallery" },
+  { key: "admissionAdmin", icon: "GraduationCap", desc: "Handle admissions, documents and admission fees" },
+  { key: "examAdmin", icon: "BarChart3", desc: "Run examinations, hall tickets and results" },
+  { key: "hod", icon: "Library", desc: "Lead a department: teachers, students, attendance and marks" },
 ];
+const initials2 = (name = "") => name.split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
+async function loadPanels() {
+  const [roles, users] = await Promise.all([listRoles(), listUsers()]);
+  return PANEL_ROLES.map((p, i) => {
+    const role = roles.find((r) => r.key === p.key) || { label: p.key, description: "" };
+    const members = users.filter((u) => u.role === p.key);
+    const active = members.filter((u) => u.status === "active");
+    return {
+      id: p.key, name: `${role.label} Panel`, desc: role.description || p.desc, icon: p.icon, tone: TONES[i % TONES.length],
+      admins: active.map((u) => initials2(u.fullName)), members, updated: `${role.permissionCount ?? 0} permissions`,
+      active: active.length > 0, protected: role.protected,
+    };
+  });
+}
 
 /* ---------- hooks ---------- */
 function useCountUp(target, duration = 700) {
@@ -75,7 +92,7 @@ function PanelCard({ panel, onToggle, onManage, index }) {
         <div className="meta">
           <div className="avatars">
             {n === 0 && <span className="none">No admins yet</span>}
-            {panel.admins.map((a) => <span key={a} className="avatar">{a}</span>)}
+            {panel.admins.map((a, i) => <span key={`${a}-${i}`} className="avatar">{a}</span>)}
             <button className="add-admin" title="Assign admin" aria-label="Assign admin"><Plus size={13} /></button>
           </div>
           <span className="foot-time"><Clock size={12} /> {panel.updated}</span>
@@ -151,8 +168,19 @@ function AddPanelModal({ onClose, onCreate }) {
 }
 
 /* ---------- page ---------- */
-export default function ManageAdminPanels({ onManage = (p) => console.log("Manage", p.name) }) {
-  const [panels, setPanels] = useState(INITIAL_PANELS);
+export default function ManageAdminPanels({ onManage: onManageProp }) {
+  const navigate = useNavigate();
+  const onManage = onManageProp || (() => navigate("/super-admin/users"));
+  const [panels, setPanels] = useState([]);
+  const [loadError, setLoadError] = useState(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    loadPanels()
+      .then((rows) => { if (active) { setPanels(rows); setLoadError(null); } })
+      .catch((error) => { if (active) setLoadError(error); });
+    return () => { active = false; };
+  }, [version]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -170,14 +198,25 @@ export default function ManageAdminPanels({ onManage = (p) => console.log("Manag
     return matchQ && matchF;
   });
 
-  const toggle = (id) =>
-    setPanels((ps) => ps.map((p) => (p.id === id ? { ...p, active: !p.active, updated: "just now" } : p)));
+  // Disabling a panel deactivates every account of that role (re-enabling activates them again).
+  // The Super Admin panel is protected so the portal can never be locked out.
+  const toggle = async (id) => {
+    const panel = panels.find((p) => p.id === id);
+    if (!panel) return;
+    if (panel.protected) { window.alert("The Super Admin panel cannot be disabled."); return; }
+    const targets = panel.members.filter((u) => (panel.active ? u.status === "active" : u.status === "deactivated"));
+    if (!targets.length) { window.alert(panel.active ? "This panel has no active accounts." : "Add an account for this role in Manage Users first."); return; }
+    const verb = panel.active ? "deactivate" : "activate";
+    if (!window.confirm(`This will ${verb} ${targets.length} account(s) of the ${panel.name}. Continue?`)) return;
+    const results = await Promise.allSettled(targets.map((u) => updateUser(u._id, { status: panel.active ? "deactivated" : "active" })));
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length) window.alert(`${failed.length} account(s) could not be changed: ${failed[0].reason?.message || ""}`);
+    setVersion((v) => v + 1);
+  };
 
-  const create = ({ name, desc, icon }) => {
-    setPanels((ps) => [...ps, {
-      id: Date.now(), name, desc, icon, tone: TONES[ps.length % TONES.length],
-      admins: [], updated: "just now", active: true,
-    }]);
+  // Panels are the portal's fixed roles; a new role needs a code change, so this only explains it.
+  const create = () => {
+    window.alert("Admin panels are tied to the portal's built-in roles. A new panel needs a new role to be added to the system by the development team.");
     setShowModal(false);
   };
 
@@ -224,8 +263,8 @@ export default function ManageAdminPanels({ onManage = (p) => console.log("Manag
 
         {visible.length === 0 && (
           <div className="empty">
-            <b>No panels found</b>
-            <span>Try a different search or switch the filter back to All.</span>
+            <b>{loadError ? "Could not load admin panels" : "No panels found"}</b>
+            <span>{loadError ? loadError.message : "Try a different search or switch the filter back to All."}</span>
           </div>
         )}
       </section>

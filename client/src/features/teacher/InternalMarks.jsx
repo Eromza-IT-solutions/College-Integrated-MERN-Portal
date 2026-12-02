@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 import { Save, Lock, Download, Send } from "lucide-react";
-import { Card, Pill, Stat, Bar, Avatar, Notice, ClassPicker, PageShell, useTeacher, CLASSES, studentsOf, downloadCsv } from "./TeacherShared";
+import { Card, Pill, Stat, Bar, Avatar, Notice, ClassPicker, PageShell, useTeacher, downloadCsv, EMPTY_CLASS } from "./TeacherShared";
 
 const COLS = [["test", "Test", 20], ["assign", "Assignment", 10], ["seminar", "Seminar / Project", 10]];
 const MAX = COLS.reduce((a, c) => a + c[2], 0);
 const valid = (v, max) => v === "" || (/^\d+(\.5)?$/.test(v) && +v >= 0 && +v <= max);
 
 export default function InternalMarks() {
+  const { classes: CLASSES, studentsOf } = useTeacher();
   const { marks, setMarks, marksLocked, lockMarks, save } = useTeacher();
-  const [classId, setClassId] = useState(CLASSES[0].id);
+  const [classId, setClassId] = useState((CLASSES[0]?.id ?? ""));
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState("");
-  const c = CLASSES.find((x) => x.id === classId);
+  const c = (CLASSES.find((x) => x.id === classId) || EMPTY_CLASS);
   const students = studentsOf(classId);
   const locked = !!marksLocked[classId];
   const data = marks[classId] || {};
@@ -33,7 +34,7 @@ export default function InternalMarks() {
   }, [students, data]);
 
   const ready = info.filled === students.length && !info.invalid;
-  const submit = () => { lockMarks(classId); setMsg("Internal marks submitted to the examination department."); };
+  const submit = () => { lockMarks(classId).then(() => setMsg("Internal marks submitted for HOD approval.")).catch(() => {}); };
 
   return (
     <PageShell title="Internal Marks" section="Examinations" chip={`Maximum ${MAX} marks`}>
@@ -83,7 +84,7 @@ export default function InternalMarks() {
               I confirm that these marks are correct. Marks cannot be changed after submission.
             </label>
             <div className="btns">
-              <button type="button" className="btn ghost" onClick={() => { save("marksDraft", { classId, marks: data }); setMsg("Draft saved."); }}><Save size={15} /> Save draft</button>
+              <button type="button" className="btn ghost" onClick={() => { save("marksDraft", { classId, marks: data }).then(() => setMsg("Draft saved.")).catch(() => {}); }}><Save size={15} /> Save draft</button>
               <button type="button" className="btn" disabled={!ready || !agree} onClick={submit}><Send size={15} /> Submit marks</button>
               {!ready && <small className="muted">Fill every box for all {students.length} students to submit.</small>}
             </div>

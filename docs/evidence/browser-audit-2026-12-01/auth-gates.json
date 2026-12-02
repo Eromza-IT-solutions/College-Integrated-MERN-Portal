@@ -1,0 +1,386 @@
+[
+  {
+    "path": "/super-admin/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/users",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/admin-panels",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/reports",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/audit-logs",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/academic-data",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/refunds",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/timetable",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/super-admin/settings",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/website-admin/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/website-admin/content",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/website-admin/departments",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/website-admin/faculty",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/website-admin/gallery",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/website-admin/notices",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/admission-admin/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/admission-admin/applications",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/admission-admin/documents",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/admission-admin/status",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/admission-admin/fees",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/admission-admin/refunds",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/sessions",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/subjects",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/timetables",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/marks",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/hall-tickets",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/exam-admin/refunds",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/department",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/teachers",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/students",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/attendance",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/reports",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/marks",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/hod/timetable",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/classes",
+    "url": "http://localhost:5173/teacher/classes",
+    "login": false,
+    "text": ""
+  },
+  {
+    "path": "/teacher/attendance/report",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/attendance/defaulters",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/timetable",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/examinations/internal-marks",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/examinations/duty",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/examinations/results",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/material/assignments",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/leave/apply",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/leave/status",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/teacher/notices",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/profile",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/attendance",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/examinations",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/timetable",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/hall-tickets",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/results",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/fees",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/student/notices",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/dashboard",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/application",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/documents",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/status",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/payments",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/notifications",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  },
+  {
+    "path": "/applicant/profile",
+    "url": "http://localhost:5173/login",
+    "login": true,
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the col"
+  }
+]

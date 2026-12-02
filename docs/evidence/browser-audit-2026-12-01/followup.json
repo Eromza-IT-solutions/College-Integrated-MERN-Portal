@@ -1,0 +1,43 @@
+[
+  {
+    "path": "/teacher/classes",
+    "url": "http://localhost:5173/login",
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the college portal. Sign in to access your dashboard.\n\nNAAC Grade A\n\nAccredited institution\n\nAffiliated to SPPU\n\nArts, Science & Commerce (Autonomous)\n\nSince 1948\n\nM.C.E. Society, Pune\n\n“Read to Lead”\n\nWelcome Back\n\nSign in to access your dashboard.\n\nUSERNAME OR EMAIL\nPASSWORD\nForgot Password?\nRemember me\nSign In\n\nDon’t have an account? Contact Admin\n\n© 2026 M.C.E. Society’s Abeda Inamdar Senior College"
+  },
+  {
+    "path": "/student/examinations/abc-id",
+    "url": "http://localhost:5173/student/examinations/abc-id",
+    "text": "404\n\nPage not found\n\nThe page you are looking for does not exist or may have moved.\n\nBack to home"
+  },
+  {
+    "path": "/student/admission/fill-form",
+    "url": "http://localhost:5173/student/admission/fill-form",
+    "text": "404\n\nPage not found\n\nThe page you are looking for does not exist or may have moved.\n\nBack to home"
+  },
+  {
+    "path": "/student/payments/pay-pending-fee",
+    "url": "http://localhost:5173/student/payments/pay-pending-fee",
+    "text": "404\n\nPage not found\n\nThe page you are looking for does not exist or may have moved.\n\nBack to home"
+  },
+  {
+    "path": "/notices",
+    "url": "http://localhost:5173/notices",
+    "text": "Abeda Inamdar Senior College\nHome\nNotices\nNotice board\n\nLatest announcements from the college.\n\nNotices\nNews\nEvents\nPinned\n27 Nov 2026\nAdmission Process for A.Y. 2026-27\n\nOnline admission forms are open.\n\nPinned\n14 Nov 2026\nAdmissions Open for A.Y. 2026-27\n\nOnline applications are now open for all undergraduate and postgraduate programmes.\n\n27 Nov 2026\nCommerce Department Seminar\n27 Nov 2026\nHoliday on Account of Eid-e-Milad\n27 Nov 2026\nSemester I Examination Form Dates\n\nExam forms open for 30 days.\n\n14 Nov 2026\nLast Date for Admission Fee Payment\n\nStudents whose admission forms have been approved must pay the fee within three days.",
+    "brokenImages": [],
+    "emptyLinks": []
+  },
+  {
+    "path": "/examination",
+    "url": "http://localhost:5173/examination",
+    "text": "Back to Home\nExamination\nExamination Handbook\nExamination Committee\nExamination Notices/Circulars\nExamination Timetable\nInternal Marks\nResults\nCredit and Grade point Calculation Sheet\nContact Us\nExamination Handbook\nSr.No\tName of Programme\tExamination Handbook\n1\tBA\tNot available\n2\tMA\tNot available\n3\tBCOM\tNot available\n4\tBBA(CA)\tNot available\n5\tBBA\tNot available\n6\tB.VOC. Retail Management\tNot available\n7\tMCOM\tNot available\n8\tB.SC.Regular\tNot available\n9\tB.Sc. Computer Science\tNot available\n10\tBCA Science\tNot available\n11\tB.Voc. Data Science\tNot available\n12\tM.Sc.\tNot available",
+    "brokenImages": [],
+    "emptyLinks": []
+  },
+  {
+    "path": "/departments/commerce",
+    "url": "http://localhost:5173/departments/commerce",
+    "text": "Back to Home\nDepartments List\n\nFACULTY OF COMMERCE\n\nB.COM.\nBBA\nBBA (CA)\nM.COM.\nOur University Toppers\nNAME : Fernandes Valerie Jerome\nCOURSE & SUBJECT : M.A. English II\nRANK : 1st Rank in order of the Merit(Gold Medalists)\nMARKS OBTAIN : 81.81%\nYEAR OF PASSING : 2018\nAWARD OF IF ANY : Alegaonkar Bandu Suvarna Smruti",
+    "brokenImages": [],
+    "emptyLinks": []
+  }
+]

@@ -18,14 +18,7 @@ import Card, { CardBody, CardHeader } from "../../components/ui/Card";
 import DataTable from "../../components/ui/Table";
 import PageHeader from "../../components/ui/PageHeader";
 import StatCard from "../../components/ui/StatCard";
-import {
-  applicantDocuments,
-  applicantKpis,
-  applicantNotices,
-  applicantPayment,
-  applicantProfile,
-  applicantTimeline,
-} from "../../mocks/applicantData";
+import { ApplicantGate } from "./ApplicantData";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
 const KPI_ICONS = {
@@ -78,7 +71,8 @@ const documentColumns = [
   },
 ];
 
-export default function ApplicantDashboard() {
+function ApplicantDashboardView({ data }) {
+  const { applicantDocuments, applicantKpis, applicantNotices, applicantPayment, applicantProfile, applicantTimeline } = data;
   const verifiedDocuments = applicantDocuments.filter(
     (document) => document.status === "verified",
   ).length;
@@ -363,4 +357,8 @@ export default function ApplicantDashboard() {
       </Card>
     </div>
   );
+}
+
+export default function ApplicantDashboard() {
+  return <ApplicantGate>{(data) => <ApplicantDashboardView data={data} />}</ApplicantGate>;
 }

@@ -3,7 +3,7 @@ import { CheckCircle2, ArrowRight } from "lucide-react";
 import { Card, Pill, Notice, PageShell, useExam, fmt } from "./ExamShared";
 
 function FormSection() {
-  const { exams, status, setStatus, deadlines, go } = useExam();
+  const { exams, status, deadlines, go, actions } = useExam();
   const [picked, setPicked] = useState(() => new Set(exams.map((e) => e.code)));
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState("");
@@ -34,7 +34,8 @@ function FormSection() {
     e.preventDefault();
     if (!picked.size) return setErr("Select at least one subject.");
     if (!agree) return setErr("Please accept the declaration.");
-    setStatus((s) => ({ ...s, form: { ref: `EXF-${Date.now().toString().slice(-6)}`, codes: [...picked] } }));
+    // Saved through the exam form API (start -> subjects -> continue); the page reloads with the server status.
+    Promise.resolve(actions.submitForm?.([...picked])).catch((error) => setErr(error?.message || "Could not submit the form."));
   };
 
   return (

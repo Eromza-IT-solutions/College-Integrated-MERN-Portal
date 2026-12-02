@@ -20,6 +20,12 @@ import teachingRoutes from '../modules/academics/teaching.routes.js';
 import studentsRoutes from '../modules/students/students.routes.js';
 import reportsRoutes from '../modules/reports/reports.routes.js';
 import buildWebsiteRouter from '../modules/website/website.routes.js';
+import teachingResultsRoutes from '../modules/academics/teachingResults.routes.js';
+import { leavesRouter, examDutiesRouter, assignmentsRouter, facultyAttendanceRouter, departmentRecordsRouter, attendanceRemindersRouter } from '../modules/staff/staff.routes.js';
+import revaluationsRoutes from '../modules/examinations/revaluations.routes.js';
+import notificationsRoutes from '../modules/notifications/notifications.routes.js';
+import settingsRoutes from '../modules/settings/settings.routes.js';
+import enquiriesRoutes from '../modules/enquiries/enquiries.routes.js';
 import { ensureAuthenticated } from '../middleware/authenticate.js';
 import { requirePasswordChange } from '../middleware/requirePasswordChange.js';
 
@@ -55,6 +61,17 @@ router.use('/results', ensureAuthenticated, requirePasswordChange, resultsRoutes
 router.use('/teaching-plans', ensureAuthenticated, requirePasswordChange, teachingRoutes);
 router.use('/students', ensureAuthenticated, requirePasswordChange, studentsRoutes);
 router.use('/reports', ensureAuthenticated, requirePasswordChange, reportsRoutes);
+router.use('/teaching-results', ensureAuthenticated, requirePasswordChange, teachingResultsRoutes);
+router.use('/leaves', ensureAuthenticated, requirePasswordChange, leavesRouter);
+router.use('/exam-duties', ensureAuthenticated, requirePasswordChange, examDutiesRouter);
+router.use('/assignments', ensureAuthenticated, requirePasswordChange, assignmentsRouter);
+router.use('/faculty-attendance', ensureAuthenticated, requirePasswordChange, facultyAttendanceRouter);
+router.use('/department-records', ensureAuthenticated, requirePasswordChange, departmentRecordsRouter);
+router.use('/attendance-reminders', ensureAuthenticated, requirePasswordChange, attendanceRemindersRouter);
+router.use('/revaluations', ensureAuthenticated, requirePasswordChange, revaluationsRoutes);
+router.use('/notifications', ensureAuthenticated, requirePasswordChange, notificationsRoutes);
+router.use('/settings', ensureAuthenticated, requirePasswordChange, settingsRoutes);
+router.use('/enquiries', enquiriesRoutes); // POST is public (rate limited); reading needs a login (see the routes file)
 router.use('/website', buildWebsiteRouter());
 
 export default router;

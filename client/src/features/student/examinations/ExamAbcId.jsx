@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, Notice, PageShell, useExam } from "./ExamShared";
 
 function AbcSection() {
-  const { status, setStatus } = useExam();
+  const { status, setStatus, actions } = useExam();
   const [val, setVal] = useState("");
   const [err, setErr] = useState("");
   const clean = val.replace(/\s/g, "");
@@ -19,7 +19,9 @@ function AbcSection() {
   const submit = (e) => {
     e.preventDefault();
     if (!/^\d{12}$/.test(clean)) return setErr("ABC ID must be exactly 12 digits.");
-    setStatus((s) => ({ ...s, abc: clean }));
+    Promise.resolve(actions.saveAbc?.(clean))
+      .then(() => setStatus((s) => ({ ...s, abc: clean })))
+      .catch((error) => setErr(error?.message || "Could not save the ABC ID."));
   };
 
   return (

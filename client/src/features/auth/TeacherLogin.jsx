@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
+import { getRoleHome } from "../../config/roles";
 import { ArrowLeft, ChevronDown, Eye, EyeOff, RefreshCw, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
 
 /*
@@ -75,6 +78,13 @@ function drawCaptcha(canvas, text) {
 
 /* ───────────── page ───────────── */
 export default function TeacherLogin({ onSubmit })  {
+  // Signs in through the normal login API (POST /auth/login); the role always comes from the server.
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const submitLogin = onSubmit || (async ({ userId, password }) => {
+    const user = await login({ identifier: userId, password });
+    navigate(getRoleHome(user.role), { replace: true });
+  });
   const [form, setForm] = useState({ userType: "", userId: "", password: "", captcha: "" });
   const [errors, setErrors] = useState({});
   const [showPw, setShowPw] = useState(false);
@@ -126,12 +136,7 @@ export default function TeacherLogin({ onSubmit })  {
 
     try {
       setLoading(true);
-      if (onSubmit) {
-        await onSubmit({ userType: form.userType, userId: form.userId.trim(), password: form.password, captcha: form.captcha.trim() });
-      } else {
-        await new Promise((r) => setTimeout(r, 900)); // demo only
-        setMessage({ type: "info", text: "The form is valid. Connect the onSubmit prop to your login API to sign in." });
-      }
+      await submitLogin({ userType: form.userType, userId: form.userId.trim(), password: form.password, captcha: form.captcha.trim() });
     } catch (err) {
       setMessage({ type: "error", text: err?.message || "Login failed. Please check your details and try again." });
       refreshCaptcha();

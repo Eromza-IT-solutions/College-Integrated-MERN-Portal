@@ -1,3 +1,7 @@
+import { useApiData } from "../../hooks/useApiData";
+import { loadStudentProfile, updateMyMobile, uploadMyPhoto } from "../../services/studentPortalApi";
+import UiErrorState from "../../components/ui/ErrorState";
+import UiLoader from "../../components/ui/Loader";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -23,56 +27,13 @@ import {
   (same shape) and handle saving with `onSave(updatedContact)` / `onPhotoChange(file)`.
 */
 
-/* ----------------------------- SAMPLE DATA ----------------------------- */
+/* ------------------------------ EMPTY VALUES ------------------------------ */
+// Real values come from the container at the bottom of this file (GET /students/me and /students/me/profile).
 const sampleStudent = {
-  photo: "", // image URL; leave empty to show initials
-  name: "Ayesha Khan",
-  course: "B.Sc. Computer Science",
-  semester: "Semester 5",
-  rollNo: "CS2023-045",
-  status: "Active",
-
-  personal: {
-    "Full name": "Ayesha Imran Khan",
-    "Date of birth": "14 March 2004",
-    Gender: "Female",
-    "Blood group": "B+",
-    Category: "Open",
-    Nationality: "Indian",
-  },
-
-  academic: {
-    Course: "B.Sc. Computer Science",
-    Semester: "Semester 5",
-    "Roll number": "CS2023-045",
-    "Enrollment number": "ENR2023004521",
-    "Academic year": "2026 - 2027",
-    "Admission year": "2023",
-    Division: "A",
-  },
-
-  guardian: {
-    "Father's name": "Imran Khan",
-    "Mother's name": "Shabana Khan",
-    "Guardian contact": "+91 98765 43210",
-  },
-
-  contact: {
-    mobile: "9876543210",
-    email: "ayesha.khan@example.com",
-    address: "Flat 302, Green Park Residency, Kondhwa Road",
-    city: "Pune",
-    state: "Maharashtra",
-    pincode: "411048",
-  },
-
-  documents: [
-    { name: "10th marksheet", status: "Verified" },
-    { name: "12th marksheet", status: "Verified" },
-    { name: "School leaving certificate", status: "Verified" },
-    { name: "Aadhaar card", status: "Pending" },
-    { name: "Passport size photo", status: "Verified" },
-  ],
+  photo: "", name: "", course: "", semester: "", rollNo: "", status: "",
+  personal: {}, academic: {}, guardian: {},
+  contact: { mobile: "", email: "", address: "", city: "", state: "", pincode: "" },
+  documents: [],
 };
 
 /* ------------------------------ HELPERS -------------------------------- */
@@ -95,7 +56,7 @@ function validate(c) {
 }
 
 /* ------------------------------ COMPONENT ------------------------------- */
-export default function StudentProfile({
+function StudentProfileView({
   student = sampleStudent,
   onSave = () => {}, // receives the updated contact object
   onPhotoChange = () => {}, // receives the chosen File
@@ -139,10 +100,14 @@ export default function StudentProfile({
     setErrors(e);
     if (Object.keys(e).length) return;
     const clean = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()]));
-    setContact(clean);
-    setEditing(false);
-    setSaved(true);
-    onSave(clean);
+    // Show "saved" only after the server accepted the change.
+    Promise.resolve(onSave(clean))
+      .then(() => {
+        setContact(clean);
+        setEditing(false);
+        setSaved(true);
+      })
+      .catch((err) => setErrors({ mobile: err?.message || "Could not save your details." }));
   };
 
   const handlePhoto = (e) => {
@@ -152,8 +117,9 @@ export default function StudentProfile({
       alert("Please choose an image smaller than 2 MB.");
       return;
     }
-    setPhoto(URL.createObjectURL(file));
-    onPhotoChange(file);
+    Promise.resolve(onPhotoChange(file))
+      .then(() => setPhoto(URL.createObjectURL(file)))
+      .catch((err) => alert(err?.message || "Could not upload the photo."));
   };
 
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
@@ -427,4 +393,33 @@ function Input({ label, error, ...props }) {
       {error && <span className="mt-1 block text-xs text-[#8b0f1f]">{error}</span>}
     </label>
   );
+}
+
+/* --------------------------- CONNECTED CONTAINER --------------------------- */
+// The page shows the signed-in student's real data. Passing a `student` prop renders the view directly.
+export default function StudentProfile(props) {
+  const resource = useApiData(() => (props.student ? Promise.resolve(null) : loadStudentProfile()), "student-profile");
+  if (props.student) return <StudentProfileView {...props} />;
+  if (resource.error) {
+    return (
+      <div className="p-6">
+        <UiErrorState title="Could not load your information" description={resource.error.message} onRetry={resource.reload} />
+      </div>
+    );
+  }
+  if (resource.loading || !resource.data) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6">
+        <UiLoader label="Loading your information..." />
+      </div>
+    );
+  }
+  const { student, studentId } = resource.data;
+  const save = async (contact) => {
+    const before = student.contact;
+    const changedOther = ["email", "address", "city", "state", "pincode"].some((k) => (contact[k] || "") !== (before[k] || ""));
+    if (changedOther) throw new Error("Only the mobile number can be changed online. Please contact the admission office to change your email or address.");
+    if (contact.mobile !== before.mobile) await updateMyMobile(studentId, contact.mobile);
+  };
+  return <StudentProfileView student={student} onSave={save} onPhotoChange={(file) => uploadMyPhoto(file)} />;
 }

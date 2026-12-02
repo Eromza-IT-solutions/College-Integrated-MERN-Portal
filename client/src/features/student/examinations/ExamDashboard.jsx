@@ -1,8 +1,8 @@
 import { GraduationCap, FileText, CreditCard, Ticket, CalendarDays, CheckCircle2, Circle, Lock, ArrowRight, Download } from "lucide-react";
-import { Card, Pill, PageShell, useExam, inr, fmt, dateOf, daysLeft, FEE_ITEMS, SECTIONS } from "./ExamShared";
+import { Card, Pill, PageShell, useExam, inr, fmt, dateOf, daysLeft, SECTIONS } from "./ExamShared";
 
 function DashboardSection() {
-  const { exams, status, steps, progress, deadlines, go, now } = useExam();
+  const { exams, status, steps, progress, deadlines, go, now, feeItems: FEE_ITEMS } = useExam();
   const upcoming = exams.filter((e) => daysLeft(e.date, now) >= 0).sort((a, b) => dateOf(a.date) - dateOf(b.date));
   const next = upcoming[0];
   const nextDays = next ? daysLeft(next.date, now) : null;
