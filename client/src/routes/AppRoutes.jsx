@@ -29,6 +29,9 @@ const ROLE_LAYOUTS = {
 };
 
 const HomePage = lazy(() => import("../features/public-website/HomePage"));
+const GalleryPage = lazy(
+  () => import("../features/public-website/pages/Gallery")
+);
 const AboutPage = lazy(
   () => import("../features/public-website/pages/About")
 );
@@ -139,6 +142,9 @@ const MarksAndResults = lazy(
 const HallTickets = lazy(
   () => import("../features/admin/examination/HallTickets"),
 );
+const Revaluation = lazy(
+  () => import("../features/admin/examination/Revaluation"),
+);
 const HODDashboard = lazy(() => import("../features/hod/HODDashboard"));
 const DepartmentInfo = lazy(
   () => import("../features/hod/DepartmentInfo"),
@@ -157,6 +163,9 @@ const DepartmentReports = lazy(
 );
 const HodMarksApproval = lazy(
   () => import("../features/hod/MarksApproval"));
+const HodLeaveApproval = lazy(
+  () => import("../features/hod/LeaveApproval"),
+);
 const TeacherDashboard = lazy(
   () => import("../features/teacher/TeacherDashboard"),
 );
@@ -258,6 +267,7 @@ const ROLE_PAGES = {
     marks: MarksAndResults,
     "hall-tickets": HallTickets,
     refunds: ExamRefunds,
+    revaluation: Revaluation,
   },
   hod: {
     department: DepartmentInfo,
@@ -267,6 +277,7 @@ const ROLE_PAGES = {
     reports: DepartmentReports,
     marks: HodMarksApproval,
     timetable: HodTimetable,
+    leave: HodLeaveApproval,
   },
  teacher: {
   classes: TeacherClasses,
@@ -345,6 +356,7 @@ export default function AppRoutes() {
     >
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/examination" element={<ExaminationPage />} />
         <Route path="/prospectus" element={<ProspectusPage />} />
