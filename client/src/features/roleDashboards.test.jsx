@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ApplicantDashboard from "./applicant/ApplicantDashboard";
 import HODDashboard from "./hod/HODDashboard";
 import StudentDashboard from "./student/StudentDashboard";
 import TeacherDashboard from "./teacher/TeacherDashboard";
@@ -28,6 +27,8 @@ vi.mock("../services/studentApi", () => ({
   downloadHallTicketPdf: vi.fn(),
   downloadExamFormPdf: vi.fn(),
   downloadPaymentReceiptPdf: vi.fn(),
+  isApplicantMode: vi.fn(() => false),
+  setApplicantMode: vi.fn(),
 }));
 
 vi.mock("../services/hodApi", () => ({
@@ -55,19 +56,6 @@ vi.mock("../services/teacherApi", () => {
     }),
   };
 });
-
-vi.mock("../services/applicantPortalApi", () => ({
-  loadApplicantWorkspace: vi.fn().mockResolvedValue({
-    applicationId: "app-1",
-    userId: "user-1",
-    applicantKpis: [{ id: "status", label: "Application Status", value: "Under Review", change: "Stage 2 of 5", tone: "warning", icon: "status" }],
-    applicantProfile: { applicationId: "ADM2026777", name: "Real Applicant", program: "B.Com", submitted: "01 Dec 2026", stage: "Documents uploaded", status: "under review", nextStep: "Wait for verification.", counselor: "Admission office" },
-    applicantTimeline: [{ id: "submitted", label: "Application submitted", description: "Received", status: "completed" }],
-    applicantDocuments: [{ id: "d1", name: "Class XII marksheet", status: "verified", updated: "01 Dec 2026" }],
-    applicantPayment: { amount: 0, status: "not due", dueDate: "—", reference: "ADM2026777" },
-    applicantNotices: [],
-  }),
-}));
 
 afterEach(cleanup);
 
@@ -186,15 +174,5 @@ describe("role dashboards", () => {
     expect(await screen.findByRole("heading", { name: "Rida Khan" })).toBeInTheDocument();
     expect(screen.getAllByText("Data Structures").length).toBeGreaterThan(0);
     expect(screen.queryByText("Ayesha Khan")).not.toBeInTheDocument();
-  });
-
-  it("renders the applicant dashboard from the API", async () => {
-    renderDashboard(<ApplicantDashboard />);
-    expect(
-      await screen.findByRole("heading", { name: "Applicant Dashboard" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Application summary")).toBeInTheDocument();
-    expect(screen.getAllByText("ADM2026777").length).toBeGreaterThan(0);
-    expect(screen.queryByText("APP-2026-0486")).not.toBeInTheDocument();
   });
 });

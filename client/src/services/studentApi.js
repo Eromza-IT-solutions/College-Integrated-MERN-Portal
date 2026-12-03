@@ -4,7 +4,29 @@ function dataOf(response) {
   return response.data.data;
 }
 
+// An applicant (registered and verified, not admitted yet) uses the student portal too, but has no student
+// record: no attendance, timetable, exams, results or hall tickets. In that case the calls below answer
+// "nothing yet" without asking the server (which would refuse them). StudentLayout switches this on.
+let applicantMode = false;
+export function setApplicantMode(on) {
+  applicantMode = Boolean(on);
+}
+export function isApplicantMode() {
+  return applicantMode;
+}
+
+// For an applicant: the signed-in user plus the programme of their latest application (if any).
+async function applicantOverview() {
+  const [me, apps] = await Promise.all([
+    http.get("/auth/me").then(dataOf),
+    http.get("/admissions/applications", { params: { limit: 1 } }).then(dataOf).catch(() => []),
+  ]);
+  const latest = (apps || [])[0];
+  return { user: me?.user || me || {}, student: null, program: latest?.program || null, admissionYear: null };
+}
+
 export async function fetchStudentOverview() {
+  if (applicantMode) return applicantOverview();
   const response = await http.get("/students/me");
   return dataOf(response);
 }
@@ -15,17 +37,20 @@ export async function updateStudentMobile(studentId, mobile) {
 }
 
 export async function fetchAttendanceSummary() {
+  if (applicantMode) return { subjects: [] };
   const response = await http.get("/attendance/summary");
   return dataOf(response);
 }
 
 // Lecture-by-lecture attendance of the signed-in student (for the attendance calendar).
 export async function fetchAttendanceRecords(params = {}) {
+  if (applicantMode) return [];
   const response = await http.get("/attendance/my-records", { params });
   return dataOf(response);
 }
 
 export async function fetchTimetable({ programId, semester, division } = {}) {
+  if (applicantMode) return [];
   const params = { limit: 100 };
   if (programId) params.programId = programId;
   if (semester) params.semester = semester;
@@ -36,16 +61,19 @@ export async function fetchTimetable({ programId, semester, division } = {}) {
 }
 
 export async function fetchResults() {
+  if (applicantMode) return [];
   const response = await http.get("/results", { params: { limit: 100 } });
   return dataOf(response);
 }
 
 export async function fetchExamForms() {
+  if (applicantMode) return [];
   const response = await http.get("/exam-forms", { params: { limit: 100 } });
   return dataOf(response);
 }
 
 export async function fetchAvailableExams() {
+  if (applicantMode) return [];
   const response = await http.get("/exams/available");
   return dataOf(response);
 }
@@ -73,11 +101,13 @@ export async function continueExamForm(formId) {
 
 // Every published exam of the student's class, each with eligible: true/false and the reasons.
 export async function fetchExamEligibility() {
+  if (applicantMode) return [];
   const response = await http.get("/exams/eligibility");
   return dataOf(response);
 }
 
 export async function fetchHallTickets() {
+  if (applicantMode) return [];
   const response = await http.get("/exam-forms/hall-tickets/me");
   return dataOf(response);
 }

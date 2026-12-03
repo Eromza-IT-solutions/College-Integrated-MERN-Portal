@@ -1,6 +1,10 @@
+import mongoose from 'mongoose';
 import AppError from '../../utils/AppError.js';
 import { withTransaction } from '../../config/transactions.js';
 import Application from '../../models/Application.js';
+import Payment from '../../models/Payment.js';
+import Refund from '../../models/Refund.js';
+import FeeStructure from '../../models/FeeStructure.js';
 import AdmissionDocument from '../../models/AdmissionDocument.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import Program from '../../models/Program.js';
@@ -14,13 +18,15 @@ import { hashMobile } from '../../utils/blindIndex.js';
 import {
   ACADEMIC_YEAR_STATUS,
   APPLICATION_STATUS,
+  APPLICATION_STATUS_VALUES as S_VALUES,
   DOCUMENT_RULES,
   DOCUMENT_STATUS,
+  PAYMENT_PURPOSE,
+  PAYMENT_STATUS,
+  REFUND_STATUS,
 } from '../../utils/constants.js';
-import User from '../../models/User.js';
-import Notification from '../../models/Notification.js';
-import { sendEmail } from '../../services/emailService.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
+import { notify } from '../../services/notificationService.js';
 
 const FORM_ROOTS = [
   'admissionType',
@@ -41,52 +47,7 @@ const DOCUMENT_CHANGE_STATUSES = [
   APPLICATION_STATUS.SUBMITTED,
   APPLICATION_STATUS.WAITLISTED,
 ];
-// Send an in-app notification and email to the applicant.
-async function notifyAdmissionDecision({
-  application,
-  type,
-  title,
-  message,
-  emailSubject,
-  emailMessage,
-}) {
-  try {
-    const user = await User.findById(application.applicantUserId)
-      .select('fullName email');
 
-    if (!user) {
-      console.warn('[admission] Notification recipient not found.');
-      return;
-    }
-
-    // Save the in-app notification.
-    await Notification.create({
-      recipientUserId: user._id,
-      title,
-      message,
-      type,
-      relatedApplicationId: application._id,
-    });
-
-    // Send the email if the applicant has an email address.
-    if (user.email) {
-      const result = await sendEmail({
-        to: user.email,
-        subject: emailSubject,
-        text: `Hello ${user.fullName},\n\n${emailMessage}\n\nRegards,\nEROMZA College`,
-      });
-
-      if (!result.sent) {
-        console.warn(
-          `[admission] Email was not sent. Mode: ${result.mode}`
-        );
-      }
-    }
-  } catch (error) {
-    // Notification failures must not interrupt the admission process.
-    console.error('[admission] Notification failed:', error.message);
-  }
-}
 const FORM_PATHS = (() => {
   const paths = new Set();
   function walk(schema, prefix = '') {
@@ -226,16 +187,70 @@ async function updateApplication(req, id, body) {
   return detail(application);
 }
 
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Applications that have at least one rejected document (used by the "rejected" document filter and the stats).
+async function applicationIdsWithRejectedDocuments() {
+  return AdmissionDocument.distinct('applicationId', { status: DOCUMENT_STATUS.REJECTED });
+}
+
+async function documentFilter(documentStatus) {
+  if (!documentStatus) return null;
+  if (documentStatus === 'verified') return { documentsApprovedAt: { $ne: null } };
+  const rejected = await applicationIdsWithRejectedDocuments();
+  if (documentStatus === 'rejected') return { documentsApprovedAt: null, _id: { $in: rejected } };
+  return { documentsApprovedAt: null, _id: { $nin: rejected } };
+}
+
+// Program names and document counts for the rows of one page, in two small queries.
+async function listExtras(rows) {
+  if (!rows.length) return () => ({});
+  const programIds = [...new Set(rows.map((row) => String(row.programId)))];
+  const [programs, counts] = await Promise.all([
+    Program.find({ _id: { $in: programIds } }).select('name code').lean(),
+    AdmissionDocument.aggregate([
+      { $match: { applicationId: { $in: rows.map((row) => row._id) } } },
+      { $group: { _id: { a: '$applicationId', s: '$status' }, n: { $sum: 1 } } },
+    ]),
+  ]);
+  const programOf = new Map((programs || []).map((p) => [String(p._id), { name: p.name, code: p.code }]));
+  const docsOf = new Map();
+  for (const c of counts || []) {
+    const key = String(c._id.a);
+    if (!docsOf.has(key)) docsOf.set(key, { total: 0, pending: 0, verified: 0, rejected: 0 });
+    const entry = docsOf.get(key);
+    entry[c._id.s] = (entry[c._id.s] || 0) + c.n;
+    entry.total += c.n;
+  }
+  return (row) => ({
+    program: programOf.get(String(row.programId)) || null,
+    documents: docsOf.get(String(row._id)) || { total: 0, pending: 0, verified: 0, rejected: 0 },
+  });
+}
+
 async function listApplications(req, query) {
-  const filter = both(
-    clean({
-      status: query.status,
-      academicYearId: query.academicYearId,
-      programId: query.programId,
-      'student.mobileHash': query.mobile ? hashMobile(query.mobile) : undefined,
-    }),
-    scopeFilter(req, { ownerField: 'applicantUserId' })
-  );
+  const client = clean({
+    status: query.status ? (query.status.length === 1 ? query.status[0] : { $in: query.status }) : undefined,
+    academicYearId: query.academicYearId,
+    programId: query.programId,
+    'student.mobileHash': query.mobile ? hashMobile(query.mobile) : undefined,
+  });
+  const parts = [client, scopeFilter(req, { ownerField: 'applicantUserId' })];
+  if (query.search) {
+    const pattern = new RegExp(escapeRegex(query.search), 'i');
+    parts.push({
+      $or: [
+        { applicationNumber: pattern },
+        { 'student.fullName': pattern },
+        { 'student.firstName': pattern },
+        { 'student.surname': pattern },
+        { 'student.email': pattern },
+      ],
+    });
+  }
+  const documents = await documentFilter(query.documentStatus);
+  if (documents) parts.push(documents);
+  const filter = parts.length === 2 ? both(parts[0], parts[1]) : { $and: parts };
   const [rows, total] = await Promise.all([
     Application.find(filter)
       .sort({ createdAt: -1 })
@@ -244,7 +259,204 @@ async function listApplications(req, query) {
       .lean(),
     Application.countDocuments(filter),
   ]);
-  return { items: rows.map(summary), meta: paged({ total, ...query }) };
+  const extrasOf = await listExtras(rows);
+  return { items: rows.map((row) => summary(row, extrasOf(row))), meta: paged({ total, ...query }) };
+}
+
+/**
+ * Counts for the admission dashboards, straight from the database. Drafts (not yet submitted) are counted on their own
+ * and left out of "total". Limited to the caller's scope like every other admission read.
+ */
+// Office-wide totals: only for roles whose rule reaches every record (the admission office, Super Admin).
+function assertOfficeScope(req) {
+  if (!req.permission || req.permission.scope !== 'all') {
+    throw new AppError('You do not have permission to do this', 403, undefined, 'FORBIDDEN');
+  }
+}
+
+async function stats(req, query = {}) {
+  assertOfficeScope(req);
+  const S = APPLICATION_STATUS;
+  const scope = scopeFilter(req, { ownerField: 'applicantUserId' });
+  const match = { ...scope, ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}) };
+  const reviewable = [S.SUBMITTED, S.WAITLISTED];
+
+  const [byStatusRows, rejectedIds, currentYear] = await Promise.all([
+    Application.aggregate([
+      { $match: castMatch(match) },
+      {
+        $group: {
+          _id: '$status',
+          n: { $sum: 1 },
+          subjectsApproved: { $sum: { $cond: [{ $ifNull: ['$subjectsApprovedAt', false] }, 1, 0] } },
+          documentsApproved: { $sum: { $cond: [{ $ifNull: ['$documentsApprovedAt', false] }, 1, 0] } },
+        },
+      },
+    ]),
+    applicationIdsWithRejectedDocuments(),
+    AcademicYear.findOne({ status: ACADEMIC_YEAR_STATUS.CURRENT }).select('label').lean(),
+  ]);
+
+  const byStatus = Object.fromEntries(S_VALUES.map((s) => [s, 0]));
+  let reviewDocsApproved = 0;
+  let reviewSubjectsOnly = 0;
+  for (const row of byStatusRows) {
+    byStatus[row._id] = row.n;
+    if (reviewable.includes(row._id)) {
+      reviewDocsApproved += row.documentsApproved;
+      reviewSubjectsOnly += Math.max(0, row.subjectsApproved - row.documentsApproved);
+    }
+  }
+  const sum = (list) => list.reduce((n, s) => n + (byStatus[s] || 0), 0);
+  const total = sum(S_VALUES.filter((s) => s !== S.DRAFT));
+  const inReview = sum(reviewable);
+
+  const [documentsVerified, documentsRejected, awaitingVerification, documentCounts] = await Promise.all([
+    Application.countDocuments({ ...match, status: { $ne: S.DRAFT }, documentsApprovedAt: { $ne: null } }),
+    Application.countDocuments({ ...match, status: { $ne: S.DRAFT }, documentsApprovedAt: null, _id: { $in: rejectedIds } }),
+    Application.countDocuments({ ...match, status: { $in: reviewable }, documentsApprovedAt: null }),
+    AdmissionDocument.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
+  ]);
+  const docCount = (status) => ((documentCounts || []).find((d) => d._id === status) || {}).n || 0;
+
+  return {
+    academicYear: currentYear ? currentYear.label : null,
+    total,
+    drafts: byStatus[S.DRAFT],
+    byStatus,
+    pending: inReview,
+    approved: sum([S.APPROVED, S.FEE_PAID, S.ADMITTED]),
+    rejected: byStatus[S.REJECTED],
+    returned: byStatus[S.RETURNED],
+    cancelled: byStatus[S.CANCELLED],
+    admitted: byStatus[S.ADMITTED],
+    // Where the applications are in the college process (submitted -> reviewed -> documents -> fee -> admitted).
+    stages: {
+      submitted: Math.max(0, inReview - reviewDocsApproved - reviewSubjectsOnly),
+      underReview: reviewSubjectsOnly,
+      documentsVerified: reviewDocsApproved,
+      feePending: byStatus[S.APPROVED],
+      feePaid: byStatus[S.FEE_PAID],
+      admitted: byStatus[S.ADMITTED],
+    },
+    documents: {
+      awaitingVerification,
+      verifiedApplications: documentsVerified,
+      rejectedApplications: documentsRejected,
+      pendingApplications: Math.max(0, total - documentsVerified - documentsRejected),
+      pendingFiles: docCount(DOCUMENT_STATUS.PENDING),
+      verifiedFiles: docCount(DOCUMENT_STATUS.VERIFIED),
+      rejectedFiles: docCount(DOCUMENT_STATUS.REJECTED),
+    },
+  };
+}
+
+// Aggregation does not cast ids the way find() does.
+function castMatch(match) {
+  const out = { ...match };
+  for (const key of ['applicantUserId', 'academicYearId']) {
+    if (typeof out[key] === 'string' && mongoose.isValidObjectId(out[key])) out[key] = new mongoose.Types.ObjectId(out[key]);
+  }
+  return out;
+}
+
+/**
+ * Admission fee money per program, worked out on the server: the fee sheet (FeeStructure) gives the fee a class starts
+ * from, the approved applications give the fees that were fixed, and the paid payments give what was really collected.
+ * Nothing here comes from the browser.
+ */
+async function feeSummary(req, query = {}) {
+  assertOfficeScope(req);
+  const S = APPLICATION_STATUS;
+  const yearFilter = query.academicYearId ? { academicYearId: new mongoose.Types.ObjectId(query.academicYearId) } : {};
+  const feeFixed = [S.APPROVED, S.FEE_PAID, S.ADMITTED];
+
+  const years = query.academicYearId
+    ? [query.academicYearId]
+    : await AcademicYear.distinct('_id', { status: { $in: [ACADEMIC_YEAR_STATUS.CURRENT, ACADEMIC_YEAR_STATUS.UPCOMING] } });
+
+  const [expected, collected, refunded, sheet, payments] = await Promise.all([
+    Application.aggregate([
+      { $match: { ...yearFilter, status: { $in: feeFixed }, feeAmountPaise: { $gt: 0 } } },
+      {
+        $group: {
+          _id: '$programId',
+          expectedPaise: { $sum: '$feeAmountPaise' },
+          duePaise: { $sum: { $cond: [{ $eq: ['$status', S.APPROVED] }, '$feeAmountPaise', 0] } },
+          dueCount: { $sum: { $cond: [{ $eq: ['$status', S.APPROVED] }, 1, 0] } },
+        },
+      },
+    ]),
+    Payment.aggregate([
+      { $match: { ...yearFilter, purpose: PAYMENT_PURPOSE.ADMISSION, status: PAYMENT_STATUS.PAID } },
+      { $lookup: { from: Application.collection.name, localField: 'applicationId', foreignField: '_id', as: 'a' } },
+      { $unwind: { path: '$a', preserveNullAndEmptyArrays: true } },
+      { $group: { _id: '$a.programId', collectedPaise: { $sum: '$amountPaise' }, paidCount: { $sum: 1 } } },
+    ]),
+    Refund.aggregate([
+      { $match: { purpose: PAYMENT_PURPOSE.ADMISSION } },
+      { $group: { _id: '$status', n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } },
+    ]),
+    FeeStructure.aggregate([
+      {
+        $match: {
+          purpose: PAYMENT_PURPOSE.ADMISSION,
+          isActive: true,
+          academicYearId: { $in: years.map((y) => new mongoose.Types.ObjectId(String(y))) },
+        },
+      },
+      { $group: { _id: '$programId', minPaise: { $min: '$amountPaise' }, maxPaise: { $max: '$amountPaise' }, rows: { $sum: 1 } } },
+    ]),
+    Payment.aggregate([
+      { $match: { ...yearFilter, purpose: PAYMENT_PURPOSE.ADMISSION } },
+      { $group: { _id: '$status', n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } },
+    ]),
+  ]);
+
+  const programIds = [...new Set([...expected, ...collected, ...sheet].map((r) => String(r._id)).filter((v) => v && v !== 'null'))];
+  const programs = await Program.find({ _id: { $in: programIds } }).select('name code').sort({ name: 1 }).lean();
+  const byId = (list) => new Map(list.map((r) => [String(r._id), r]));
+  const expectedOf = byId(expected);
+  const collectedOf = byId(collected);
+  const sheetOf = byId(sheet);
+
+  const rows = programs.map((p) => {
+    const key = String(p._id);
+    const e = expectedOf.get(key) || {};
+    const c = collectedOf.get(key) || {};
+    const f = sheetOf.get(key) || {};
+    return {
+      programId: p._id,
+      name: p.name,
+      code: p.code,
+      feeFromPaise: f.minPaise ?? null,
+      feeToPaise: f.maxPaise ?? null,
+      expectedPaise: e.expectedPaise || 0,
+      collectedPaise: c.collectedPaise || 0,
+      duePaise: e.duePaise || 0,
+      paidCount: c.paidCount || 0,
+      dueCount: e.dueCount || 0,
+    };
+  });
+
+  const status = (list, s) => (list.find((r) => r._id === s) || { n: 0, paise: 0 });
+  const totalExpected = rows.reduce((n, r) => n + r.expectedPaise, 0);
+  const totalCollected = status(payments, PAYMENT_STATUS.PAID).paise;
+  return {
+    totals: {
+      expectedPaise: Math.max(totalExpected, totalCollected),
+      collectedPaise: totalCollected,
+      duePaise: rows.reduce((n, r) => n + r.duePaise, 0),
+      dueCount: rows.reduce((n, r) => n + r.dueCount, 0),
+      paidCount: status(payments, PAYMENT_STATUS.PAID).n,
+      createdCount: status(payments, PAYMENT_STATUS.CREATED).n,
+      failedCount: status(payments, PAYMENT_STATUS.FAILED).n,
+      refundsRequested: status(refunded, REFUND_STATUS.REQUESTED).n,
+      refundsApproved: status(refunded, REFUND_STATUS.APPROVED).n,
+      refundedPaise: status(refunded, REFUND_STATUS.APPROVED).paise,
+    },
+    programs: rows,
+  };
 }
 
 async function getApplication(req, id) {
@@ -434,6 +646,11 @@ async function verifyDocument(req, id, body) {
     entityId: document._id,
     details: { applicationId: String(application._id), type: document.type, note: body.note },
   });
+  await notify(application.applicantUserId, {
+    title: body.approve ? 'Document verified' : 'Document needs to be uploaded again',
+    message: body.approve ? `Your ${document.type} document was verified.` : `Your ${document.type} document was rejected${body.note ? `: ${body.note}` : '.'} Please upload it again.`,
+    category: 'document', link: '/student/dashboard',
+  });
   return documentView(document);
 }
 
@@ -457,34 +674,23 @@ async function approveApplication(req, id) {
     entityId: updated._id,
     details: { feeAmountPaise: updated.feeAmountPaise, feeDueAt: updated.feeDueAt },
   });
-    await notifyAdmissionDecision({
-    application: updated,
-    type: 'admission_approved',
-    title: 'Admission form approved',
-    message: `Your admission application ${updated.applicationNumber} has been approved.`,
-    emailSubject: 'Your admission application has been approved',
-    emailMessage: `Your admission application ${updated.applicationNumber} has been approved. Please log in to your college portal to check the next steps.`,
-  });
-return detail(updated);
+  await notify(updated.applicantUserId, { title: 'Application approved', message: `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`, category: 'admission', link: '/student/dashboard' });
+  return detail(updated);
 }
 
 async function waitlistApplication(req, id, body) {
   const application = await loadApplication(req, id);
-
-  const updated = await application.waitlist({
-    byUserId: getActor(req).id,
-    note: body.note,
-  });
-
+  const updated = await application.waitlist({ byUserId: getActor(req).id, note: body.note });
   await auditSafe(req, {
     action: 'applicationWaitlisted',
     entityType: 'application',
     entityId: updated._id,
     details: { note: body.note },
   });
-
+  await notify(updated.applicantUserId, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
+
 async function returnApplication(req, id, body) {
   const application = await loadApplication(req, id);
   const updated = await application.returnForCorrection({ byUserId: getActor(req).id, note: body.note });
@@ -494,14 +700,7 @@ async function returnApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-    await notifyAdmissionDecision({
-    application: updated,
-    type: 'admission_returned',
-    title: 'Admission form requires correction',
-    message: `Your admission application ${updated.applicationNumber} has been returned. Reason: ${updated.reviewNote || body.note}`,
-    emailSubject: 'Correction required in your EROMZA admission application',
-    emailMessage: `Your admission application ${updated.applicationNumber} has been returned for correction.\n\nReason: ${updated.reviewNote || body.note}\n\nPlease log in to your portal, correct the information and resubmit your application.`,
-  });
+  await notify(updated.applicantUserId, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -514,16 +713,7 @@ async function rejectApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  const rejectionReason = updated.reviewNote || body.note;
-
-  await notifyAdmissionDecision({
-    application: updated,
-    type: 'admission_rejected',
-    title: 'Admission form rejected',
-    message: `Your admission application ${updated.applicationNumber} was rejected. Reason: ${rejectionReason}`,
-    emailSubject: 'Update on your EROMZA admission application',
-    emailMessage: `Your admission application ${updated.applicationNumber} has been rejected.\n\nReason: ${rejectionReason}\n\nPlease review the reason carefully and contact the college for clarification or guidance on correcting the issue.`,
-  });
+  await notify(updated.applicantUserId, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -536,6 +726,7 @@ async function cancelApplication(req, id, body) {
     entityId: updated._id,
     details: { reason: body.reason },
   });
+  await notify(updated.applicantUserId, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -642,6 +833,8 @@ export {
   createApplication,
   updateApplication,
   listApplications,
+  stats,
+  feeSummary,
   getApplication,
   submitApplication,
   getSubjects,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import UiCard from "../../components/ui/Card";
 import UiErrorState from "../../components/ui/ErrorState";
+import UiEmptyState from "../../components/ui/EmptyState";
 import UiLoader from "../../components/ui/Loader";
 import { useApiData } from "../../hooks/useApiData";
 import { downloadResultPdf } from "../../services/marksService";
@@ -844,6 +845,16 @@ export default function StudentResults() {
       <div className="p-6">
         <UiCard>
           {loading ? <UiLoader label="Loading results..." /> : <UiErrorState title="Could not load this page" description={error.message} onRetry={reload} />}
+        </UiCard>
+      </div>
+    );
+  }
+  // No published result yet (a new student, or an applicant): the results view needs at least one semester.
+  if (!data?.length) {
+    return (
+      <div className="p-6">
+        <UiCard>
+          <UiEmptyState title="No results yet" description="Your semester results will appear here once they are published." />
         </UiCard>
       </div>
     );
