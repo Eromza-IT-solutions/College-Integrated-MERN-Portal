@@ -139,7 +139,7 @@ groups: [
   },
 ],
   },
-  { label: "Gallery", href: `${SITE}/gallery` },
+  { label: "Gallery", href: "/gallery" },
   { label: "Contact", href: `${SITE}/contact`, pos: "right", contact: true },
 ];
 const hasDropdown = (n) => Boolean(n.items || n.groups || n.contact);
@@ -162,9 +162,9 @@ const HERO_SECONDS = 5;
 const LOGIN_MENU = [{ label: "Login", icon: LogIn, href: "/login" },
   { label: "Student Register", icon: UserPlus, href: "/student-register" },
   { label: "Teacher Login (LMS)", icon: BookOpen, href: "/teacher-login" },
-  { label: "Teacher Registration (LMS)", icon: UserPlus, href: "/teacher-register", sep: true },
+  { label: "Staff Registration (LMS)", icon: UserPlus, href: "/teacher-register", sep: true },
   { label: "Staff Login (College Login)", icon: Briefcase, href: "/login", sep: true },
-  { label: "Management Login", icon: ShieldCheck, href: "/login" },
+
   { label: "Forget ID (Student)", icon: KeyRound, href: "#", sep: true },
   { label: "Forgot Password (Student)", icon: Lock, href: "#" },
 ];
@@ -437,7 +437,7 @@ export default function CollegeHome() {
     <div className="min-h-screen bg-[#f6f9fb] font-['Poppins',sans-serif] text-slate-700">
       <style>{`
         @keyframes ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
-        .ticker-track { animation: ticker 28s linear infinite; }
+        .ticker-track { animation: ticker 55s linear infinite; }
         .ticker:hover .ticker-track { animation-play-state: paused; }
         @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
         @keyframes heroIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
@@ -1006,7 +1006,12 @@ export default function CollegeHome() {
             <ul className="mt-3 space-y-2">
               {["About Us", "Admissions", "Prospectus", "Gallery", "Portal Login"].map((l) => (
                 <li key={l}>
-                  <a href="#" className="transition hover:text-white hover:underline">{l}</a>
+                  <a
+  href={l === "Gallery" ? "/gallery" : "#"}
+  className="transition hover:text-white hover:underline"
+>
+  {l}
+</a>
                 </li>
               ))}
             </ul>

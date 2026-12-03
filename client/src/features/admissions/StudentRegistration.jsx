@@ -75,7 +75,14 @@ function Captcha({ code, onRefresh }) {
         ))}
         {art.dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="#a50d22" fillOpacity=".4" />)}
       </svg>
-      <button type="button" className="sr-refresh" onClick={onRefresh}><RefreshCw size={14} /> Refresh Captcha</button>
+     <button
+  type="button"
+  className="sr-refresh"
+  onClick={onRefresh}
+  aria-label="Refresh Captcha"
+>
+  <RefreshCw size={16} />
+</button>
     </div>
   );
 }
@@ -443,10 +450,21 @@ const CSS = `
 
 .sr-col{min-width:0}
 .sr-captcha{display:flex;align-items:center;gap:12px;margin-top:10px}
-.sr-captcha svg{display:block;width:150px;height:auto;border-radius:10px;border:1px solid var(--line);flex-shrink:0}
-.sr-refresh{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:0;border-radius:9px;background:none;color:var(--maroon2);font-size:12px;font-weight:600;transition:background .2s}
-.sr-refresh:hover{background:#fbe6ea}
-.sr-refresh:hover svg{animation:sr-spin .6s}
+.sr-captcha > svg{display:block;width:150px;height:auto;border-radius:10px;border:1px solid var(--line);flex-shrink:0}
+.sr-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--maroon2);
+  cursor: pointer;
+  transition: background .2s;
+}
 
 .sr-rules{grid-column:1;margin-top:-6px}
 .sr-meter{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:9px}

@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+// inside the lucide-react import, add:  RefreshCw,
 import {
   User,
   Lock,
   Eye,
   EyeOff,
+   RefreshCw,
   ArrowLeft,
   ArrowRight,
   AlertCircle,
@@ -33,6 +35,81 @@ const HIGHLIGHTS = [
   { icon: Landmark, title: "Since 1948", text: "M.C.E. Society, Pune" },
 ];
 
+const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+const randomCode = () =>
+  Array.from({ length: 6 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
+
+function Captcha({ onValidChange }) {
+  const canvasRef = useRef(null);
+  const [code, setCode] = useState(randomCode);
+  const [input, setInput] = useState("");
+
+  const refresh = useCallback(() => {
+    setCode(randomCode());
+    setInput("");
+    onValidChange(false);
+  }, [onValidChange]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const { width, height } = canvas;
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(0, 0, width, height);
+
+    for (let i = 0; i < 6; i++) {
+      ctx.strokeStyle = i % 2 ? "#8f001466" : "#14234b66";
+      ctx.beginPath();
+      ctx.moveTo(Math.random() * width, Math.random() * height);
+      ctx.lineTo(Math.random() * width, Math.random() * height);
+      ctx.stroke();
+    }
+
+    ctx.font = "bold 26px monospace";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#14234b";
+    [...code].forEach((char, i) => {
+      ctx.save();
+      ctx.translate(18 + i * 25, height / 2);
+      ctx.rotate((Math.random() - 0.5) * 0.5);
+      ctx.fillText(char, 0, 0);
+      ctx.restore();
+    });
+  }, [code]);
+
+  return (
+    <div>
+      <label htmlFor="captcha" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
+        Captcha
+      </label>
+      <div className="mb-2 flex items-center gap-3">
+        <canvas ref={canvasRef} width={170} height={48} aria-label="Captcha image" className="rounded-lg border border-slate-300" />
+        <button
+          type="button"
+          onClick={refresh}
+          aria-label="New captcha"
+          className="grid h-12 w-12 place-items-center rounded-lg border border-slate-300 text-slate-500 hover:text-[#8f0014]"
+        >
+          <RefreshCw size={18} />
+        </button>
+      </div>
+      <input
+        id="captcha"
+        type="text"
+        autoComplete="off"
+        placeholder="Type the characters shown"
+        value={input}
+        onChange={(e) => {
+          setInput(e.target.value);
+          onValidChange(e.target.value === code);
+        }}
+        className="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm text-slate-800 focus:border-[#8f0014] focus:outline-none focus:ring-4 focus:ring-[#8f0014]/10"
+      />
+    </div>
+  );
+}
+
 export default function LoginPage({ onLogin }) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -40,6 +117,7 @@ export default function LoginPage({ onLogin }) {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [captchaValid, setCaptchaValid] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -210,15 +288,19 @@ export default function LoginPage({ onLogin }) {
               </div>
             </div>
 
-            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-slate-600">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 accent-[#8f0014]"
-              />
-              Remember me
-            </label>
+         <div className="space-y-4">
+  <Captcha onValidChange={setCaptchaValid} />
+
+  <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+    <input
+      type="checkbox"
+      checked={remember}
+      onChange={(e) => setRemember(e.target.checked)}
+      className="h-4 w-4 rounded border-slate-300 accent-[#8f0014]"
+    />
+    Remember me
+  </label>
+</div>
 
             <button
               type="submit"
