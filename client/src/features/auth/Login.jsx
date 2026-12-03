@@ -127,7 +127,10 @@ export default function LoginPage({ onLogin }) {
       setError("Please enter your username/email and password.");
       return;
     }
-
+if (!captchaValid) {
+  setError("Please enter the correct CAPTCHA.");
+  return;
+}
     try {
       setLoading(true);
       if (onLogin) {
