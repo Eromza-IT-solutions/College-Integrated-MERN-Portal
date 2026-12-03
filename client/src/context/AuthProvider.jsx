@@ -38,6 +38,13 @@ export function AuthProvider({ children }) {
     return next.user;
   }, []);
 
+  // Reload the signed-in user from the server (for example after a password change clears mustChangePassword).
+  const refresh = useCallback(async () => {
+    const current = await authService.fetchCurrentSession();
+    setSession(current ?? EMPTY_SESSION);
+    return current?.user ?? null;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await authService.logout();
@@ -54,9 +61,10 @@ export function AuthProvider({ children }) {
       loading,
       login,
       logout,
+      refresh,
       isAuthenticated: Boolean(session.user),
     }),
-    [session, loading, login, logout],
+    [session, loading, login, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

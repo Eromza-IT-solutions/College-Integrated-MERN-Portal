@@ -165,8 +165,8 @@ const LOGIN_MENU = [{ label: "Login", icon: LogIn, href: "/login" },
   { label: "Staff Registration (LMS)", icon: UserPlus, href: "/teacher-register", sep: true },
   { label: "Staff Login (College Login)", icon: Briefcase, href: "/login", sep: true },
 
-  { label: "Forget ID (Student)", icon: KeyRound, href: "#", sep: true },
-  { label: "Forgot Password (Student)", icon: Lock, href: "#" },
+  { label: "Forget ID (Student)", icon: KeyRound, href: "/forgot-password", sep: true },
+  { label: "Forgot Password (Student)", icon: Lock, href: "/forgot-password" },
 ];
 
 const STATS = [
