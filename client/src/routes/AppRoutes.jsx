@@ -139,6 +139,9 @@ const MarksAndResults = lazy(
 const HallTickets = lazy(
   () => import("../features/admin/examination/HallTickets"),
 );
+const Revaluation = lazy(
+  () => import("../features/admin/examination/Revaluation"),
+);
 const HODDashboard = lazy(() => import("../features/hod/HODDashboard"));
 const DepartmentInfo = lazy(
   () => import("../features/hod/DepartmentInfo"),
@@ -157,6 +160,9 @@ const DepartmentReports = lazy(
 );
 const HodMarksApproval = lazy(
   () => import("../features/hod/MarksApproval"));
+const HodLeaveApproval = lazy(
+  () => import("../features/hod/LeaveApproval"),
+);
 const TeacherDashboard = lazy(
   () => import("../features/teacher/TeacherDashboard"),
 );
@@ -258,6 +264,7 @@ const ROLE_PAGES = {
     marks: MarksAndResults,
     "hall-tickets": HallTickets,
     refunds: ExamRefunds,
+    revaluation: Revaluation,
   },
   hod: {
     department: DepartmentInfo,
@@ -267,6 +274,7 @@ const ROLE_PAGES = {
     reports: DepartmentReports,
     marks: HodMarksApproval,
     timetable: HodTimetable,
+    leave: HodLeaveApproval,
   },
  teacher: {
   classes: TeacherClasses,

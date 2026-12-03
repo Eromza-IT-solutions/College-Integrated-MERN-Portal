@@ -9,7 +9,7 @@ import {
   ClipboardCheck,
   ChartNoAxesCombined,
   Building2,
-  CalendarClock,
+  CalendarX,
 } from "lucide-react";
 
 import SuperAdmin_Sidebar from "../admin/super/SuperAdmin_Sidebar";
@@ -51,6 +51,12 @@ const HOD_MENU = [
     path: "/marks",
   },
   {
+    id: "leave",
+    label: "Leave Approval",
+    icon: CalendarX,
+    path: "/leave",
+  },
+  {
     id: "reports",
     label: "Department Reports",
     icon: ChartNoAxesCombined,
@@ -62,12 +68,6 @@ const HOD_MENU = [
     icon: Building2,
     path: "/department",
   },
-  {
-    id: "timetable",
-    label: "Timetable",
-    icon: CalendarClock,
-    path: "/timetable",
-  },
 ];
 
 const PAGE_TITLES = {
@@ -76,9 +76,9 @@ const PAGE_TITLES = {
   teachers: "Manage Teachers",
   attendance: "Attendance",
   marks: "Marks Approval",
+  leave: "Leave Approval",
   reports: "Department Reports",
   department: "Department Info",
-  timetable: "Manage Timetable",
 };
 
 export default function HODLayout() {

@@ -7,10 +7,12 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  CalendarX,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileCheck,
+  FileSearch,
   FileText,
   GraduationCap,
   Image,
@@ -61,6 +63,7 @@ export const navigationByRole = Object.freeze({
     { label: "Exam Timetables", to: "/exam-admin/timetables", icon: CalendarClock },
     { label: "Marks & Results", to: "/exam-admin/marks", icon: ClipboardCheck },
     { label: "Hall Tickets", to: "/exam-admin/hall-tickets", icon: Ticket },
+    { label: "Revaluation", to: "/exam-admin/revaluation", icon: FileSearch },
     { label: "Refunds", to: "/exam-admin/refunds", icon: RotateCcw },
   ],
   hod: [
@@ -71,6 +74,7 @@ export const navigationByRole = Object.freeze({
     { label: "Attendance", to: "/hod/attendance", icon: ClipboardCheck },
     { label: "Department Reports", to: "/hod/reports", icon: BarChart3 },
         { label: "Marks Approval", to: "/hod/marks", icon: ClipboardCheck },
+    { label: "Leave Approval", to: "/hod/leave", icon: CalendarX },
     { label: "Timetable", to: "/hod/timetable", icon: CalendarClock },
   ],
   teacher: [
