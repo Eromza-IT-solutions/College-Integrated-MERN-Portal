@@ -8,7 +8,7 @@ import {
   BookOpen,
   Ticket,
   ChartNoAxesCombined,
-  RotateCcw,
+  FileSearch,
 } from "lucide-react";
 
 import SuperAdmin_Sidebar from "../super/SuperAdmin_Sidebar";
@@ -55,10 +55,10 @@ const EXAM_MENU = [
     path: "/marks",
   },
   {
-    id: "refunds",
-    label: "Refunds",
-    icon: RotateCcw,
-    path: "/refunds",
+    id: "revaluation",
+    label: "Revaluation",
+    icon: FileSearch,
+    path: "/revaluation",
   },
 ];
 
@@ -69,7 +69,7 @@ const PAGE_TITLES = {
   subjects: "Subjects & Exam Forms",
   "hall-tickets": "Hall Tickets",
   marks: "Marks & Results",
-  refunds: "Refunds",
+  revaluation: "Revaluation",
 };
 
 export default function ExamAdminLayout() {
