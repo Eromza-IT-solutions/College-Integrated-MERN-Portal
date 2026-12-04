@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Download, Send, CheckCircle2, UserX } from "lucide-react";
-import { Card, Pill, Stat, Bar, Avatar, Empty, Notice, PageShell, useTeacher, CLASSES, MIN_ATT, studentsOf, studentStats, downloadCsv } from "./TeacherShared";
+import { Card, Pill, Stat, Bar, Avatar, Empty, Notice, PageShell, useTeacher, MIN_ATT, studentStats, downloadCsv, EMPTY_CLASS } from "./TeacherShared";
 
 export default function DefaulterList() {
+  const { classes: CLASSES, studentsOf } = useTeacher();
   const { attendance, reminded, remind } = useTeacher();
   const [threshold, setThreshold] = useState(MIN_ATT);
   const [cls, setCls] = useState("all");
@@ -13,8 +14,8 @@ export default function DefaulterList() {
   ).filter((r) => r.st.total && r.st.pct < threshold).sort((a, b) => a.st.pct - b.st.pct), [attendance, cls, threshold]);
 
   const pending = rows.filter((r) => !reminded[r.key]);
-  const sendAll = () => { pending.forEach((r) => remind(r.key)); setMsg(`Reminder sent to ${pending.length} student${pending.length === 1 ? "" : "s"} and their parents by SMS / email.`); };
-  const sendOne = (r) => { remind(r.key); setMsg(`Reminder sent to ${r.name}.`); };
+  const sendAll = () => { Promise.allSettled(pending.map((r) => remind(r.key))).then((all) => { const n = all.filter((x) => x.status === "fulfilled" && x.value?.sent).length; setMsg(`Reminder notification sent to ${n} student${n === 1 ? "" : "s"}.`); }); };
+  const sendOne = (r) => { remind(r.key).then((x) => setMsg(x?.sent ? `Reminder notification sent to ${r.name}.` : `${r.name} is not in one of your classes.`)).catch(() => {}); };
   const worst = rows[0];
 
   return (

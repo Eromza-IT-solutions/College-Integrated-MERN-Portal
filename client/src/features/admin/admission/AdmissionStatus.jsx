@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Users,
   Clock,
@@ -25,269 +25,53 @@ import {
   ShieldCheck,
   AlertCircle,
 } from "lucide-react";
-
-const initialStudents = [
-  {
-    id: "ADM2026001",
-    name: "Aarav Sharma",
-    email: "aarav.sharma@gmail.com",
-    phone: "+91 98765 43210",
-    course: "BCA",
-    date: "2026-11-12",
-    percentage: "89%",
-    category: "Open",
-    city: "Pune",
-    status: "Under Review",
-    initials: "AS",
-    color: "bg-blue-100 text-blue-700",
-  },
-  {
-    id: "ADM2026002",
-    name: "Sara Khan",
-    email: "sara.khan@gmail.com",
-    phone: "+91 98765 12345",
-    course: "BBA",
-    date: "2026-11-11",
-    percentage: "92%",
-    category: "OBC",
-    city: "Pune",
-    status: "Admitted",
-    initials: "SK",
-    color: "bg-pink-100 text-pink-700",
-  },
-  {
-    id: "ADM2026003",
-    name: "Rahul Patil",
-    email: "rahul.patil@gmail.com",
-    phone: "+91 98765 67890",
-    course: "B.Com",
-    date: "2026-11-10",
-    percentage: "78%",
-    category: "Open",
-    city: "Mumbai",
-    status: "On Hold",
-    initials: "RP",
-    color: "bg-amber-100 text-amber-700",
-  },
-  {
-    id: "ADM2026004",
-    name: "Zoya Shaikh",
-    email: "zoya.shaikh@gmail.com",
-    phone: "+91 98765 11111",
-    course: "BCA",
-    date: "2026-11-09",
-    percentage: "95%",
-    category: "OBC",
-    city: "Pune",
-    status: "Fee Pending",
-    initials: "ZS",
-    color: "bg-purple-100 text-purple-700",
-  },
-  {
-    id: "ADM2026005",
-    name: "Arjun Deshmukh",
-    email: "arjun.d@gmail.com",
-    phone: "+91 98765 22222",
-    course: "BBA",
-    date: "2026-11-08",
-    percentage: "67%",
-    category: "SC",
-    city: "Satara",
-    status: "Rejected",
-    initials: "AD",
-    color: "bg-green-100 text-green-700",
-  },
-  {
-    id: "ADM2026006",
-    name: "Ayesha Shaikh",
-    email: "ayesha.shaikh@gmail.com",
-    phone: "+91 98765 33333",
-    course: "BCA",
-    date: "2026-11-07",
-    percentage: "91%",
-    category: "Open",
-    city: "Pune",
-    status: "Documents Verified",
-    initials: "AS",
-    color: "bg-rose-100 text-rose-700",
-  },
-  {
-    id: "ADM2026007",
-    name: "Faiz Mansuri",
-    email: "faiz.mansuri@gmail.com",
-    phone: "+91 98765 44444",
-    course: "B.Com",
-    date: "2026-11-06",
-    percentage: "82%",
-    category: "OBC",
-    city: "Pune",
-    status: "Application Submitted",
-    initials: "FM",
-    color: "bg-cyan-100 text-cyan-700",
-  },
-  {
-    id: "ADM2026008",
-    name: "Meera Joshi",
-    email: "meera.joshi@gmail.com",
-    phone: "+91 98765 55555",
-    course: "BCA",
-    date: "2026-11-05",
-    percentage: "88%",
-    category: "Open",
-    city: "Pune",
-    status: "Admitted",
-    initials: "MJ",
-    color: "bg-indigo-100 text-indigo-700",
-  },
-  {
-    id: "ADM2026009",
-    name: "Kabir Ahmed",
-    email: "kabir.ahmed@gmail.com",
-    phone: "+91 98765 66666",
-    course: "BBA",
-    date: "2026-11-04",
-    percentage: "85%",
-    category: "OBC",
-    city: "Mumbai",
-    status: "Under Review",
-    initials: "KA",
-    color: "bg-orange-100 text-orange-700",
-  },
-  {
-    id: "ADM2026010",
-    name: "Ananya More",
-    email: "ananya.more@gmail.com",
-    phone: "+91 98765 77777",
-    course: "B.Com",
-    date: "2026-11-03",
-    percentage: "90%",
-    category: "Open",
-    city: "Pune",
-    status: "Admitted",
-    initials: "AM",
-    color: "bg-teal-100 text-teal-700",
-  },
-  {
-    id: "ADM2026011",
-    name: "Ibrahim Khan",
-    email: "ibrahim.khan@gmail.com",
-    phone: "+91 98765 88888",
-    course: "BCA",
-    date: "2026-11-02",
-    percentage: "76%",
-    category: "OBC",
-    city: "Pune",
-    status: "Under Review",
-    initials: "IK",
-    color: "bg-violet-100 text-violet-700",
-  },
-  {
-    id: "ADM2026012",
-    name: "Priya Kulkarni",
-    email: "priya.k@gmail.com",
-    phone: "+91 98765 99999",
-    course: "BBA",
-    date: "2026-11-01",
-    percentage: "94%",
-    category: "Open",
-    city: "Nashik",
-    status: "Admitted",
-    initials: "PK",
-    color: "bg-fuchsia-100 text-fuchsia-700",
-  },
-  {
-    id: "ADM2026013",
-    name: "Sameer Shaikh",
-    email: "sameer.s@gmail.com",
-    phone: "+91 98765 12121",
-    course: "B.Com",
-    date: "2026-10-30",
-    percentage: "72%",
-    category: "OBC",
-    city: "Pune",
-    status: "Rejected",
-    initials: "SS",
-    color: "bg-red-100 text-red-700",
-  },
-  {
-    id: "ADM2026014",
-    name: "Riya Desai",
-    email: "riya.desai@gmail.com",
-    phone: "+91 98765 13131",
-    course: "BCA",
-    date: "2026-10-29",
-    percentage: "87%",
-    category: "Open",
-    city: "Pune",
-    status: "Under Review",
-    initials: "RD",
-    color: "bg-sky-100 text-sky-700",
-  },
-  {
-    id: "ADM2026015",
-    name: "Omar Siddiqui",
-    email: "omar.s@gmail.com",
-    phone: "+91 98765 14141",
-    course: "BBA",
-    date: "2026-10-28",
-    percentage: "81%",
-    category: "OBC",
-    city: "Mumbai",
-    status: "On Hold",
-    initials: "OS",
-    color: "bg-yellow-100 text-yellow-700",
-  },
-  {
-    id: "ADM2026016",
-    name: "Neha Pawar",
-    email: "neha.pawar@gmail.com",
-    phone: "+91 98765 15151",
-    course: "B.Com",
-    date: "2026-10-27",
-    percentage: "86%",
-    category: "Open",
-    city: "Pune",
-    status: "Under Review",
-    initials: "NP",
-    color: "bg-lime-100 text-lime-700",
-  },
-  {
-    id: "ADM2026017",
-    name: "Hassan Patel",
-    email: "hassan.p@gmail.com",
-    phone: "+91 98765 16161",
-    course: "BCA",
-    date: "2026-10-26",
-    percentage: "93%",
-    category: "OBC",
-    city: "Pune",
-    status: "Admitted",
-    initials: "HP",
-    color: "bg-emerald-100 text-emerald-700",
-  },
-  {
-    id: "ADM2026018",
-    name: "Sana Merchant",
-    email: "sana.m@gmail.com",
-    phone: "+91 98765 17171",
-    course: "BBA",
-    date: "2026-10-25",
-    percentage: "84%",
-    category: "Open",
-    city: "Pune",
-    status: "Admitted",
-    initials: "SM",
-    color: "bg-rose-100 text-rose-700",
-  },
-];
+import { useApiData } from "../../../hooks/useApiData";
+import {
+  approveApplication,
+  approveSubjects,
+  cancelApplication,
+  createStudentFromApplication,
+  fetchAdmissionOptions,
+  fetchAdmissionStats,
+  fetchApplications,
+  receiveHardCopy,
+  rejectApplication,
+  returnApplication,
+  waitlistApplication,
+} from "../../../services/admissionAdminApi";
+import {
+  academicYearLabel,
+  askReason,
+  JOURNEY_FILTERS,
+  journeyLabel,
+  OFFICE_STATUSES,
+  toApplicationRow,
+} from "./admissionData";
 
 const workflow = [
   "Application Submitted",
   "Under Review",
   "Documents Verified",
   "Fee Pending",
+  "Fee Paid",
   "Admitted",
 ];
+
+// The next steps the server allows from each status (it checks again on every request).
+function actionsFor(raw) {
+  const list = [];
+  if (["submitted", "waitlisted"].includes(raw.status)) {
+    if (!raw.subjectsApprovedAt) list.push({ key: "subjects", label: "Approve Subjects (move to Under Review)" });
+    list.push({ key: "approve", label: "Approve Application (fee becomes due)" });
+    if (raw.status === "submitted") list.push({ key: "waitlist", label: "Put On Hold (waiting list)" });
+    list.push({ key: "return", label: "Return for Correction" });
+    list.push({ key: "reject", label: "Reject Application" });
+  }
+  if (raw.status === "feePaid") list.push({ key: "hardCopy", label: "Hard Copy Received (confirm admission)" });
+  if (["approved", "feePaid"].includes(raw.status)) list.push({ key: "cancel", label: "Cancel Admission" });
+  if (raw.status === "admitted") list.push({ key: "student", label: "Create Student Record" });
+  return list;
+}
 
 const statusStyles = {
   "Application Submitted": "bg-blue-50 text-blue-700 border-blue-200",
@@ -297,6 +81,9 @@ const statusStyles = {
   Admitted: "bg-emerald-50 text-emerald-700 border-emerald-200",
   Rejected: "bg-rose-50 text-rose-700 border-rose-200",
   "On Hold": "bg-slate-100 text-slate-700 border-slate-200",
+  "Fee Paid": "bg-teal-50 text-teal-700 border-teal-200",
+  "Returned for Correction": "bg-orange-50 text-orange-700 border-orange-200",
+  Cancelled: "bg-slate-100 text-slate-600 border-slate-200",
 };
 
 function formatDate(date) {
@@ -308,73 +95,133 @@ function formatDate(date) {
 }
 
 function AdmissionStatus() {
-  const [students, setStudents] = useState(initialStudents);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
 
   const itemsPerPage = 5;
 
-  const stats = useMemo(() => ({
-    total: students.length,
-    review: students.filter((s) => s.status === "Under Review").length,
-    admitted: students.filter((s) => s.status === "Admitted").length,
-    pending: students.filter((s) =>
-      ["Application Submitted", "Documents Verified", "Fee Pending"].includes(s.status)
-    ).length,
-    rejected: students.filter((s) => s.status === "Rejected").length,
-    hold: students.filter((s) => s.status === "On Hold").length,
-    verified: students.filter((s) =>
-      ["Documents Verified", "Fee Pending", "Admitted"].includes(s.status)
-    ).length,
-    feePending: students.filter((s) => s.status === "Fee Pending").length,
-  }), [students]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const filteredStudents = useMemo(() => {
-    return students.filter((student) => {
-      const query = search.toLowerCase();
+  const notify = (message) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 3500);
+  };
 
-      const matchesSearch =
-        student.name.toLowerCase().includes(query) ||
-        student.id.toLowerCase().includes(query) ||
-        student.email.toLowerCase().includes(query);
-
-      const matchesStatus =
-        statusFilter === "All" || student.status === statusFilter;
-
-      const matchesCourse =
-        courseFilter === "All" || student.course === courseFilter;
-
-      return matchesSearch && matchesStatus && matchesCourse;
-    });
-  }, [students, search, statusFilter, courseFilter]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredStudents.length / itemsPerPage)
+  const { data: options } = useApiData(() => fetchAdmissionOptions());
+  const { data: counts, reload: reloadCounts } = useApiData(() => fetchAdmissionStats());
+  const filter = JOURNEY_FILTERS[statusFilter];
+  const listKey = JSON.stringify([query, statusFilter, courseFilter, currentPage]);
+  const { data: listData, loading, error, reload } = useApiData(
+    () =>
+      fetchApplications({
+        status: filter ? filter.status : OFFICE_STATUSES.join(","),
+        documentStatus: filter?.documentStatus,
+        programId: courseFilter === "All" ? undefined : courseFilter,
+        search: query || undefined,
+        page: currentPage,
+        limit: itemsPerPage,
+      }),
+    listKey,
   );
 
-  const visibleStudents = filteredStudents.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
+  const yearLabel = academicYearLabel(counts, options);
+  const programs = options?.programs || [];
+
+  const stats = {
+    total: counts?.total || 0,
+    review: counts?.pending || 0,
+    admitted: counts?.admitted || 0,
+    rejected: counts?.rejected || 0,
+  };
+
+  const visibleStudents = useMemo(
+    () =>
+      (listData?.items || [])
+        .map((row) => ({ ...toApplicationRow(row), status: journeyLabel(row) }))
+        // "Application Submitted" and "Under Review" share the server status "submitted".
+        .filter((row) => !filter || filter.documentStatus || filter.status !== "submitted" || row.status === statusFilter),
+    [listData, filter, statusFilter],
   );
+  const totalMatching = listData?.meta?.total || 0;
+  const totalPages = Math.max(1, listData?.meta?.totalPages || 1);
 
-  const updateStatus = (studentId, newStatus) => {
-    setStudents((previous) =>
-      previous.map((student) =>
-        student.id === studentId
-          ? { ...student, status: newStatus }
-          : student
-      )
-    );
+  const updateStatus = async (actionKey) => {
+    if (!selectedStudent || busy || !actionKey) return;
+    const raw = selectedStudent.raw;
+    let work;
+    let message;
+    if (actionKey === "subjects") {
+      work = () => approveSubjects(raw.id);
+      message = "Subjects approved.";
+    } else if (actionKey === "approve") {
+      if (!raw.documentsApprovedAt) {
+        notify("Verify and approve the documents first (Verify Documents page).");
+        return;
+      }
+      work = async () => {
+        if (!raw.subjectsApprovedAt) await approveSubjects(raw.id);
+        return approveApplication(raw.id);
+      };
+      message = "Application approved. The admission fee is now due.";
+    } else if (actionKey === "waitlist") {
+      const note = window.prompt("Note for the waiting list (optional):");
+      if (note === null) return;
+      work = () => waitlistApplication(raw.id, note.trim() || undefined);
+      message = "Application put on hold.";
+    } else if (actionKey === "return") {
+      const note = askReason("What should the applicant correct? (required)");
+      if (!note) return;
+      work = () => returnApplication(raw.id, note);
+      message = "Application returned for correction.";
+    } else if (actionKey === "reject") {
+      const note = askReason("Reason for rejecting this application (required):");
+      if (!note) return;
+      work = () => rejectApplication(raw.id, note);
+      message = "Application rejected.";
+    } else if (actionKey === "cancel") {
+      const reason = askReason("Reason for cancelling this admission (required). Any refund is requested separately on Fees & Payments.");
+      if (!reason) return;
+      work = () => cancelApplication(raw.id, reason);
+      message = "Admission cancelled.";
+    } else if (actionKey === "hardCopy") {
+      work = () => receiveHardCopy(raw.id);
+      message = "Hard copy received. Admission confirmed.";
+    } else if (actionKey === "student") {
+      work = async () => {
+        const result = await createStudentFromApplication(raw.id);
+        notify(`Student record created: ${result?.student?.enrollmentNumber || "done"}`);
+        return null;
+      };
+      message = null;
+    }
 
-    setSelectedStudent((previous) =>
-      previous?.id === studentId
-        ? { ...previous, status: newStatus }
-        : previous
-    );
+    setBusy(true);
+    try {
+      const updated = await work();
+      if (message) notify(message);
+      if (updated && updated.status) {
+        setSelectedStudent((prev) => {
+          if (!prev) return prev;
+          const merged = { ...prev.raw, ...updated, id: prev.raw.id, program: prev.raw.program, documents: prev.raw.documents };
+          return { ...prev, raw: merged, status: journeyLabel(merged) };
+        });
+      }
+      reload();
+      reloadCounts();
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const statCards = [
@@ -421,12 +268,12 @@ function AdmissionStatus() {
     {
       label: "Documents Verified",
       icon: FileCheck,
-      count: 12,
+      count: counts?.documents?.verifiedApplications || 0,
     },
     {
       label: "Fee Pending",
       icon: Wallet,
-      count: 8,
+      count: counts?.stages?.feePending || 0,
     },
     {
       label: "Admission Confirmed",
@@ -455,7 +302,7 @@ function AdmissionStatus() {
 
             <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
               <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
-                Academic Year 2026–27
+                Academic Year {yearLabel}
               </span>
               <span className="flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1.5 text-emerald-100">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
@@ -621,7 +468,7 @@ function AdmissionStatus() {
 
             <span className="flex items-center gap-2 text-xs font-medium text-slate-500">
               <CalendarDays size={15} />
-              Academic Year 2026–27
+              Academic Year {yearLabel}
             </span>
           </div>
 
@@ -658,15 +505,7 @@ function AdmissionStatus() {
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-3 text-sm text-slate-600 outline-none focus:border-[#8E0018]"
               >
                 <option value="All">All Status</option>
-                {[
-                  "Application Submitted",
-                  "Under Review",
-                  "Documents Verified",
-                  "Fee Pending",
-                  "Admitted",
-                  "Rejected",
-                  "On Hold",
-                ].map((status) => (
+                {Object.keys(JOURNEY_FILTERS).map((status) => (
                   <option key={status} value={status}>
                     {status}
                   </option>
@@ -688,9 +527,11 @@ function AdmissionStatus() {
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-600 outline-none focus:border-[#8E0018]"
               >
                 <option value="All">All Courses</option>
-                <option value="BCA">BCA</option>
-                <option value="BBA">BBA</option>
-                <option value="B.Com">B.Com</option>
+                {programs.map((program) => (
+                  <option key={program._id} value={program._id}>
+                    {program.code || program.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -713,7 +554,7 @@ function AdmissionStatus() {
             <tbody className="divide-y divide-slate-100">
               {visibleStudents.map((student) => (
                 <tr
-                  key={student.id}
+                  key={student.key}
                   className="transition hover:bg-slate-50/80"
                 >
                   <td className="px-5 py-4">
@@ -774,10 +615,10 @@ function AdmissionStatus() {
                       <Search size={24} />
                     </div>
                     <p className="mt-3 font-semibold text-slate-700">
-                      No student records found
+                      {loading ? "Loading records…" : error ? "Could not load records" : "No student records found"}
                     </p>
                     <p className="mt-1 text-sm text-slate-400">
-                      Try changing your search or filters.
+                      {error ? error.message : loading ? "Please wait." : "Try changing your search or filters."}
                     </p>
                   </td>
                 </tr>
@@ -790,12 +631,12 @@ function AdmissionStatus() {
         <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-500">
             Showing{" "}
-            {filteredStudents.length
+            {totalMatching
               ? (currentPage - 1) * itemsPerPage + 1
               : 0}
             {" "}to{" "}
-            {Math.min(currentPage * itemsPerPage, filteredStudents.length)}
-            {" "}of {filteredStudents.length} students
+            {Math.min(currentPage * itemsPerPage, totalMatching)}
+            {" "}of {totalMatching} students
           </p>
 
           <div className="flex items-center gap-2">
@@ -886,7 +727,7 @@ function AdmissionStatus() {
                   <Info icon={Mail} label="Email Address" value={selectedStudent.email} />
                   <Info icon={Phone} label="Phone Number" value={selectedStudent.phone} />
                   <Info icon={MapPin} label="City" value={selectedStudent.city} />
-                  <Info icon={GraduationCap} label="Applied Course" value={selectedStudent.course} />
+                  <Info icon={GraduationCap} label="Applied Course" value={selectedStudent.courseName} />
                   <Info icon={CalendarDays} label="Applied Date" value={formatDate(selectedStudent.date)} />
                   <Info icon={CheckCircle} label="HSC Percentage" value={selectedStudent.percentage} />
                 </div>
@@ -903,8 +744,7 @@ function AdmissionStatus() {
                   </p>
                 </div>
 
-                {selectedStudent.status === "Rejected" ||
-                selectedStudent.status === "On Hold" ? (
+                {!workflow.includes(selectedStudent.status) ? (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                     <div className="flex items-center gap-2 text-amber-700">
                       <AlertCircle size={19} />
@@ -913,8 +753,8 @@ function AdmissionStatus() {
                       </p>
                     </div>
                     <p className="mt-1 text-xs text-amber-700/80">
-                      This application is currently outside the standard
-                      admission workflow.
+                      {selectedStudent.reviewNote ||
+                        "This application is currently outside the standard admission workflow."}
                     </p>
                   </div>
                 ) : (
@@ -930,6 +770,7 @@ function AdmissionStatus() {
                         ClipboardCheck,
                         Clock,
                         FileCheck,
+                        Wallet,
                         Wallet,
                         ShieldCheck,
                       ][index];
@@ -1000,27 +841,21 @@ function AdmissionStatus() {
                 </div>
 
                 <p className="mt-1 text-xs text-slate-500">
-                  Select the latest status for this student.
+                  Choose the next step for this application. Only steps allowed from the current status are listed.
                 </p>
 
                 <select
-                  value={selectedStudent.status}
-                  onChange={(e) =>
-                    updateStatus(selectedStudent.id, e.target.value)
-                  }
+                  value=""
+                  disabled={busy || actionsFor(selectedStudent.raw).length === 0}
+                  onChange={(e) => updateStatus(e.target.value)}
                   className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 outline-none transition focus:border-[#8E0018] focus:ring-2 focus:ring-[#8E0018]/10"
                 >
-                  {[
-                    "Application Submitted",
-                    "Under Review",
-                    "Documents Verified",
-                    "Fee Pending",
-                    "Admitted",
-                    "Rejected",
-                    "On Hold",
-                  ].map((status) => (
-                    <option key={status} value={status}>
-                      {status}
+                  <option value="">
+                    {actionsFor(selectedStudent.raw).length ? "Choose an action…" : "No further action for this status"}
+                  </option>
+                  {actionsFor(selectedStudent.raw).map((action) => (
+                    <option key={action.key} value={action.key}>
+                      {action.label}
                     </option>
                   ))}
                 </select>
@@ -1036,6 +871,12 @@ function AdmissionStatus() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-[110] rounded-xl bg-[#142B50] px-5 py-3 text-sm font-medium text-white shadow-xl">
+          {toast}
         </div>
       )}
     </div>

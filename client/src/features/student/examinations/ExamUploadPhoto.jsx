@@ -3,7 +3,7 @@ import { UploadCloud, Camera, CheckCircle2 } from "lucide-react";
 import { Card, Pill, PageShell, useExam, fmt } from "./ExamShared";
 
 function PhotoSection() {
-  const { status, setStatus, deadlines } = useExam();
+  const { status, setStatus, deadlines, actions } = useExam();
   const [err, setErr] = useState("");
   const [drag, setDrag] = useState(false);
   const input = useRef();
@@ -15,8 +15,13 @@ function PhotoSection() {
     if (!/^image\/jpe?g$/.test(file.type)) return setErr("Only JPEG / JPG photos are accepted.");
     if (file.size > 500 * 1024) return setErr("Photo must be smaller than 500 KB.");
     setErr("");
-    if (status.photo) URL.revokeObjectURL(status.photo.url);
-    setStatus((s) => ({ ...s, photo: { url: URL.createObjectURL(file), name: file.name, size: Math.round(file.size / 1024) } }));
+    // Saved to private storage on the server (POST /students/me/photo); the preview shows after it is accepted.
+    Promise.resolve(actions.uploadPhoto?.(file))
+      .then(() => {
+        if (status.photo?.url) URL.revokeObjectURL(status.photo.url);
+        setStatus((s) => ({ ...s, photo: { url: URL.createObjectURL(file), name: file.name, size: Math.round(file.size / 1024) } }));
+      })
+      .catch((error) => setErr(error?.message || "Could not upload the photo."));
   };
 
   return (

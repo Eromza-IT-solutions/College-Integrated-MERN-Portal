@@ -10,20 +10,6 @@ import { fetchExams, fetchExamTickets, generateHallTickets, updateHallTicket, do
 import { useApiData } from "../../../hooks/useApiData";
 import "../../../assets/styles/aisc-premium.css";
 
-const SEED_TICKETS = [
-  { _id: "demo-001", fullName: "Ayesha Khan", enrollmentNumber: "AISC2024001", seatNumber: "BCA-001", room: "Room 101", status: "issued", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: "2026-11-20T10:30:00", isDemo: true },
-  { _id: "demo-002", fullName: "Sana Patel", enrollmentNumber: "AISC2024002", seatNumber: "BCA-002", room: "Room 101", status: "issued", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: "2026-11-20T11:00:00", isDemo: true },
-  { _id: "demo-003", fullName: "Zara Ansari", enrollmentNumber: "AISC2024003", seatNumber: "BCA-003", room: "Room 102", status: "pending", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: null, isDemo: true },
-  { _id: "demo-004", fullName: "Riya Mehta", enrollmentNumber: "AISC2024004", seatNumber: "BCA-004", room: "Room 102", status: "blocked", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: null, isDemo: true },
-  { _id: "demo-005", fullName: "Omar Farooq", enrollmentNumber: "AISC2024005", seatNumber: "BCA-005", room: "Room 103", status: "issued", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: "2026-11-21T09:15:00", isDemo: true },
-  { _id: "demo-006", fullName: "Neha Deshmukh", enrollmentNumber: "AISC2024006", seatNumber: "BCA-006", room: "Room 103", status: "pending", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: null, isDemo: true },
-  { _id: "demo-007", fullName: "Imran Qureshi", enrollmentNumber: "AISC2024007", seatNumber: "BCA-007", room: "Room 104", status: "issued", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: "2026-11-21T12:00:00", isDemo: true },
-  { _id: "demo-008", fullName: "Fatima Sheikh", enrollmentNumber: "AISC2024008", seatNumber: "BCA-008", room: "Room 104", status: "blocked", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: null, isDemo: true },
-  { _id: "demo-009", fullName: "Rohan Kulkarni", enrollmentNumber: "AISC2024009", seatNumber: "BCA-009", room: "Room 105", status: "issued", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: "2026-11-22T10:00:00", isDemo: true },
-  { _id: "demo-010", fullName: "Aisha Siddiqui", enrollmentNumber: "AISC2024010", seatNumber: "BCA-010", room: "Room 105", status: "pending", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: null, isDemo: true },
-  { _id: "demo-011", fullName: "Kabir Joshi", enrollmentNumber: "AISC2024011", seatNumber: "BCA-011", room: "Room 106", status: "issued", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: "2026-11-22T11:30:00", isDemo: true },
-  { _id: "demo-012", fullName: "Iqra Shaikh", enrollmentNumber: "AISC2024012", seatNumber: "BCA-012", room: "Room 106", status: "pending", examName: "Semester V Examination", programName: "B.Com CA", semester: "V", issuedAt: null, isDemo: true },
-];
 
 const STATUS_OPTIONS = ["issued", "pending", "blocked"];
 
@@ -133,15 +119,15 @@ function TicketForm({ initial, onSave, onClose }) {
   const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
 
   return (
-    <Modal title={initial ? "Edit Hall Ticket" : "Add Demo Hall Ticket"} onClose={onClose}>
+    <Modal title={initial ? "Edit Hall Ticket" : "Add Hall Ticket"} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 px-6 pb-6 pt-4">
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">Student name</label>
-          <input className={inputClass} value={form.fullName} onChange={(e) => set("fullName", e.target.value)} placeholder="e.g. Ayesha Khan" />
+          <input className={inputClass} value={form.fullName} readOnly={Boolean(initial)} onChange={(e) => set("fullName", e.target.value)} placeholder="e.g. Ayesha Khan" />
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">Enrollment number</label>
-          <input className={inputClass} value={form.enrollmentNumber} onChange={(e) => set("enrollmentNumber", e.target.value)} placeholder="e.g. AISC2024013" />
+          <input className={inputClass} value={form.enrollmentNumber} readOnly={Boolean(initial)} onChange={(e) => set("enrollmentNumber", e.target.value)} placeholder="e.g. AISC2024013" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -161,12 +147,12 @@ function TicketForm({ initial, onSave, onClose }) {
         </div>
         {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
         <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-          Demo records are stored only in this page's local state. They are not saved to the college database.
+          Seat number, room and status are saved to the college database. Student details come from the approved exam form.
         </p>
         <div className="flex justify-end gap-3 pt-1">
           <button type="button" onClick={onClose} className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">Cancel</button>
           <button type="submit" className="rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/20 transition hover:brightness-110">
-            {initial ? "Save Changes" : "Add Demo Ticket"}
+            {initial ? "Save Changes" : "Add Ticket"}
           </button>
         </div>
       </form>
@@ -188,7 +174,6 @@ export default function HallTickets() {
 
   const backendTickets = ticketsResource.data ?? [];
 
-  const [demoTickets, setDemoTickets] = useState(SEED_TICKETS);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sort, setSort] = useState({ key: "fullName", dir: "asc" });
@@ -199,18 +184,8 @@ export default function HallTickets() {
   const [overwrite, setOverwrite] = useState(false);
   const [generating, setGenerating] = useState(false);
 
-  const examDemoTickets = useMemo(() => {
-    if (!activeExam) return demoTickets;
-    return demoTickets.map((ticket) => ({
-      ...ticket,
-      examName: activeExam.name || ticket.examName,
-      programName: activeExam.programName || ticket.programName,
-      semester: activeExam.semester ?? ticket.semester,
-      examId: activeExam._id,
-    }));
-  }, [demoTickets, activeExam]);
-
-  const allTickets = useMemo(() => [...backendTickets, ...examDemoTickets], [backendTickets, examDemoTickets]);
+  // Only real hall tickets from the database are shown; nothing is substituted when the list is empty.
+  const allTickets = backendTickets;
 
   const counts = useMemo(() => ({
     All: allTickets.length,
@@ -268,31 +243,9 @@ export default function HallTickets() {
   const saveTicket = async (data) => {
     const target = modal?.ticket;
 
+    // Hall tickets are issued only from approved exam forms (see "Generate"), never typed in by hand.
     if (!target) {
-      const newTicket = {
-        ...data,
-        _id: `demo-${Date.now()}`,
-        examName: activeExam?.name || "Demo Examination",
-        programName: activeExam?.programName || "B.Com CA",
-        semester: activeExam?.semester || "V",
-        examId: activeExam?._id || "demo-exam",
-        issuedAt: data.status === "issued" ? new Date().toISOString() : null,
-        isDemo: true,
-      };
-      setDemoTickets((current) => [...current, newTicket]);
-      toast(`${newTicket.fullName} demo ticket was added.`);
-      setModal(null);
-      return;
-    }
-
-    if (target.isDemo) {
-      setDemoTickets((current) => current.map((ticket) =>
-        ticket._id === target._id
-          ? { ...ticket, ...data, issuedAt: data.status === "issued" ? (ticket.issuedAt || new Date().toISOString()) : null }
-          : ticket
-      ));
-      toast(`${data.fullName} demo ticket was updated.`);
-      setModal(null);
+      setModal({ type: "generate" });
       return;
     }
 
@@ -310,25 +263,17 @@ export default function HallTickets() {
     }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     const target = modal?.ticket;
     if (!target) return;
-
-    if (!target.isDemo) {
-      setModal({ type: "backend-delete-info", ticket: target });
-      return;
+    try {
+      await updateHallTicket(target._id, { status: "blocked" });
+      await ticketsResource.reload();
+      toast(`${target.fullName || "The student"}'s hall ticket was blocked.`);
+      setModal(null);
+    } catch (error) {
+      toast(error?.message || "Could not block the hall ticket.");
     }
-
-    const index = demoTickets.findIndex((ticket) => ticket._id === target._id);
-    setDemoTickets((current) => current.filter((ticket) => ticket._id !== target._id));
-    toast(`${target.fullName}'s demo ticket was deleted.`, () => {
-      setDemoTickets((current) => {
-        const next = [...current];
-        next.splice(Math.min(index, next.length), 0, target);
-        return next;
-      });
-    });
-    setModal(null);
   };
 
   const generateTickets = async () => {
@@ -348,8 +293,8 @@ export default function HallTickets() {
   };
 
   const downloadTicket = async (ticket) => {
-    if (ticket.isDemo) {
-      toast("PDF download is available for database hall tickets only.");
+    if (ticket.status !== "issued") {
+      toast("Only issued hall tickets can be downloaded.");
       return;
     }
     try {
@@ -370,11 +315,10 @@ export default function HallTickets() {
       ["Examination", "examName"],
       ["Status", "status"],
       ["Issued", "issuedAt"],
-      ["Record Type", "isDemo"],
     ];
     const csv = [
       columns.map(([label]) => escapeCsv(label)).join(","),
-      ...filtered.map((ticket) => columns.map(([, key]) => escapeCsv(key === "isDemo" ? (ticket.isDemo ? "Demo" : "Database") : ticket[key])).join(",")),
+      ...filtered.map((ticket) => columns.map(([, key]) => escapeCsv(ticket[key])).join(",")),
     ].join("\n");
 
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
@@ -394,6 +338,7 @@ export default function HallTickets() {
 
   const filtersActive = Boolean(query) || statusFilter !== "All";
   const loading = examsResource.loading || (Boolean(activeExam) && ticketsResource.loading);
+  const loadError = examsResource.error || ticketsResource.error;
 
   return (
     <div className="hall-tickets-page relative flex min-h-screen w-full flex-col overflow-hidden bg-[#f7f3ef] font-['Poppins',sans-serif] text-slate-700">
@@ -423,7 +368,7 @@ export default function HallTickets() {
         <header className="rise mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mb-2 text-[10px] font-bold tracking-[.22em] text-[#8f0014] uppercase">Examination Cell · Read to Lead</p>
-            <h1 className="font-['Playfair_Display',serif] text-3xl font-bold tracking-tight text-[#14234b] sm:text-4xl">Hall Tickets</h1>
+    
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500">Generate, manage and monitor student hall tickets for college examinations.</p>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-[#f2c200]/50 bg-white/80 px-4 py-2 text-xs font-semibold text-[#14234b] shadow-sm">
@@ -501,8 +446,8 @@ export default function HallTickets() {
               <button type="button" onClick={() => setModal({ type: "generate" })} disabled={!activeExam} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#14234b] to-[#0c1732] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#14234b]/20 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
                 <RefreshCw size={15} /> Generate
               </button>
-              <button type="button" onClick={() => setModal({ type: "add" })} disabled={!activeExam} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-                <Plus size={16} /> Add Demo
+              <button type="button" onClick={() => setModal({ type: "generate" })} disabled={!activeExam} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+                <Plus size={16} /> Add Tickets
               </button>
             </div>
           </div>
@@ -568,7 +513,6 @@ export default function HallTickets() {
                     <td className="px-5 py-3.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={ticket.status} />
-                        {ticket.isDemo && <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">DEMO</span>}
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
@@ -587,8 +531,8 @@ export default function HallTickets() {
             {!loading && rows.length === 0 && (
               <div className="grid place-items-center px-6 py-16 text-center">
                 <span className="grid h-16 w-16 place-items-center rounded-full bg-slate-100 text-slate-400"><SearchX size={28} /></span>
-                <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">No hall tickets found</p>
-                <p className="mt-1 max-w-sm text-sm text-slate-500">{filtersActive ? "Try a different search or clear the filters." : "Generate hall tickets for this examination or add a demo ticket to preview the page."}</p>
+                <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">{loadError ? "Could not load hall tickets" : "No hall tickets found"}</p>
+                <p className="mt-1 max-w-sm text-sm text-slate-500">{loadError ? loadError.message : filtersActive ? "Try a different search or clear the filters." : "Generate hall tickets for this examination from its approved exam forms."}</p>
                 {filtersActive && <button type="button" onClick={clearFilters} className="mt-4 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-4 py-2 text-sm font-semibold text-white hover:brightness-110">Clear filters</button>}
               </div>
             )}
@@ -616,10 +560,10 @@ export default function HallTickets() {
           </div>
         </section>
 
-        <p className="mt-3 text-center text-[10px] text-slate-400">Demo records are sample data for preview only. Database records are managed through the examination APIs.</p>
+        <p className="mt-3 text-center text-[10px] text-slate-400">Hall tickets are issued from approved exam forms and stored in the college database.</p>
       </main>
 
-      {/* Add / Edit demo ticket */}
+      {/* Edit ticket */}
       {(modal?.type === "add" || modal?.type === "edit") && (
         <TicketForm
           initial={modal.type === "edit" ? {
@@ -643,7 +587,7 @@ export default function HallTickets() {
               <div className="min-w-0 flex-1">
                 <h3 className="font-['Playfair_Display',serif] text-2xl font-bold text-[#14234b]">{modal.ticket.fullName}</h3>
                 <p className="mt-1 text-sm text-slate-500">{modal.ticket.enrollmentNumber}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={modal.ticket.status} />{modal.ticket.isDemo && <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">DEMO RECORD</span>}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={modal.ticket.status} /></div>
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -661,7 +605,6 @@ export default function HallTickets() {
                 </div>
               ))}
             </div>
-            {modal.ticket.isDemo && <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">This is a sample demo record. It is not stored in the college database.</p>}
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" onClick={() => setModal(null)} className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>
               <button type="button" onClick={() => setModal({ type: "edit", ticket: modal.ticket })} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"><Pencil size={15} /> Edit</button>
@@ -695,21 +638,19 @@ export default function HallTickets() {
         </Modal>
       )}
 
-      {/* Delete demo ticket */}
+      {/* Block ticket */}
       {modal?.type === "delete" && (
         <Modal title="Delete hall ticket?" onClose={() => setModal(null)}>
           <div className="px-6 pb-6 pt-4">
             <div className="flex gap-4">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600"><Trash2 size={22} /></span>
               <p className="text-sm leading-relaxed text-slate-600">
-                {modal.ticket.isDemo
-                  ? <>You are about to delete the demo ticket for <strong className="text-[#14234b]">{modal.ticket.fullName}</strong>. You can undo this action immediately.</>
-                  : <>A delete API has not been provided for database hall tickets. This record will not be deleted from the database.</>}
+                <>Issued hall tickets are never deleted. Confirming will <strong className="text-[#14234b]">block</strong> the ticket for {modal.ticket.fullName || "this student"} so it can no longer be downloaded. You can re-issue it later with Edit.</>
               </p>
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" onClick={() => setModal(null)} className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-              {modal.ticket.isDemo && <button type="button" onClick={confirmDelete} className="rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 hover:bg-rose-700">Delete Demo</button>}
+              <button type="button" onClick={confirmDelete} className="rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 hover:bg-rose-700">Block Ticket</button>
             </div>
           </div>
         </Modal>

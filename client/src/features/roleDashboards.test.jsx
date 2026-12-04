@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ApplicantDashboard from "./applicant/ApplicantDashboard";
 import HODDashboard from "./hod/HODDashboard";
 import StudentDashboard from "./student/StudentDashboard";
 import TeacherDashboard from "./teacher/TeacherDashboard";
@@ -28,7 +27,35 @@ vi.mock("../services/studentApi", () => ({
   downloadHallTicketPdf: vi.fn(),
   downloadExamFormPdf: vi.fn(),
   downloadPaymentReceiptPdf: vi.fn(),
+  isApplicantMode: vi.fn(() => false),
+  setApplicantMode: vi.fn(),
 }));
+
+vi.mock("../services/hodApi", () => ({
+  fetchHodDashboard: vi.fn().mockResolvedValue({
+    department: { name: "Computer Science (CS)", academicYear: "2026-27" },
+    kpis: [{ id: "students", label: "Department Students", value: "2", change: "Active", icon: "students" }],
+    attendanceSeries: { labels: ["Nov"], values: [90] },
+    programPerformance: [],
+    facultyWorkload: [{ label: "Dr. Real Faculty", value: 6 }],
+    pendingApprovals: [],
+    activities: [],
+  }),
+}));
+
+vi.mock("../services/teacherApi", () => {
+  const classId = "sub-1|prog-1|5|A";
+  const now = new Date();
+  return {
+    loadTeacherWorkspace: vi.fn().mockResolvedValue({
+      teacher: { name: "Prof. Real Teacher", role: "Teacher", designation: "Assistant Professor", department: "Computer Science", empId: "EMP-1", photo: null },
+      classes: [{ id: classId, group: classId, name: "B.Sc. Computer Science", sem: 5, subject: "Operating Systems", code: "CS501", div: "A", room: "Room 1" }],
+      timetable: [{ day: now.getDay(), start: "09:00", end: "10:00", classId, slotId: "slot-1" }],
+      studentsByClass: { [classId]: [{ id: "stu-1", roll: "EN001", name: "Rida Khan", mobile: "", email: "" }] },
+      attendance: {}, marks: {}, markIds: {}, marksLocked: {}, leaves: [], duties: [], assignments: [], notices: [], resultsByClass: {}, errors: {},
+    }),
+  };
+});
 
 afterEach(cleanup);
 
@@ -118,27 +145,24 @@ beforeEach(() => {
 });
 
 describe("role dashboards", () => {
-  it("renders the HOD dashboard", () => {
+  it("renders the HOD dashboard from the API", async () => {
     renderDashboard(<HODDashboard />);
     expect(
       screen.getByRole("heading", { name: "Head of Department Dashboard" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Student Attendance Trend")).toBeInTheDocument();
-    expect(screen.getByText("Prof. Ayesha Khan")).toBeInTheDocument();
+    expect(await screen.findByText("Dr. Real Faculty")).toBeInTheDocument();
+    expect(screen.queryByText("Prof. Ayesha Khan")).not.toBeInTheDocument();
   });
 
-  it("renders the teacher dashboard", () => {
-    // renderDashboard(<TeacherDashboard />);
-    renderDashboard(<TeacherProvider><TeacherDashboard /></TeacherProvider>);
-    // expect(
-    //   screen.getByRole("heading", { name: "Teacher Dashboard" }),
-    // ).toBeInTheDocument();
+  it("renders the teacher dashboard from the API", async () => {
+    renderDashboard(<TeacherProvider teacher={{ id: "teacher-1", fullName: "Prof. Real Teacher" }}><TeacherDashboard /></TeacherProvider>);
     expect(
-      screen.getByRole("heading", { name: /^(Good morning|Good afternoon|Good evening), Sana$/ }),
+      await screen.findByRole("heading", { name: /^(Good morning|Good afternoon|Good evening), Real$/ }),
     ).toBeInTheDocument();
-    // expect(screen.getByText("Today's timetable")).toBeInTheDocument();
     expect(screen.getByText("Today’s schedule")).toBeInTheDocument();
-    expect(screen.getAllByText("Data Structures").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Operating Systems")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Data Structures")).not.toBeInTheDocument();
   });
 
   it("renders the student dashboard", async () => {
@@ -146,20 +170,9 @@ describe("role dashboards", () => {
     // expect(
     //   screen.getByRole("heading", { name: "Student Dashboard" }),
     // ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Ayesha Khan" }),
-    ).toBeInTheDocument();
-    // expect(await screen.findByText("Current SGPA 8.70")).toBeInTheDocument();
-    expect(await screen.findByText("8.4")).toBeInTheDocument();
+    // Real API data (mocked studentApi), never the old sample student.
+    expect(await screen.findByRole("heading", { name: "Rida Khan" })).toBeInTheDocument();
     expect(screen.getAllByText("Data Structures").length).toBeGreaterThan(0);
-  });
-
-  it("renders the applicant dashboard", () => {
-    renderDashboard(<ApplicantDashboard />);
-    expect(
-      screen.getByRole("heading", { name: "Applicant Dashboard" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Application summary")).toBeInTheDocument();
-    expect(screen.getByText("APP-2026-0486")).toBeInTheDocument();
+    expect(screen.queryByText("Ayesha Khan")).not.toBeInTheDocument();
   });
 });

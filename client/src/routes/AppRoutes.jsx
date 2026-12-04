@@ -29,6 +29,9 @@ const ROLE_LAYOUTS = {
 };
 
 const HomePage = lazy(() => import("../features/public-website/HomePage"));
+const GalleryPage = lazy(
+  () => import("../features/public-website/pages/Gallery")
+);
 const AboutPage = lazy(
   () => import("../features/public-website/pages/About")
 );
@@ -81,6 +84,11 @@ const AdminPanels = lazy(
 );
 const Reports = lazy(() => import("../features/admin/super/ReportsAnalytics"));
 const AuditLogs = lazy(() => import("../features/admin/super/AuditLogs"));
+const SuperRefunds = lazy(() => import("../features/admin/super/Refunds"));
+const SuperTimetable = lazy(() => import("../features/admin/super/Timetable"));
+const AdmissionRefunds = lazy(() => import("../features/admin/admission/Refunds"));
+const ExamRefunds = lazy(() => import("../features/admin/examination/Refunds"));
+const HodTimetable = lazy(() => import("../features/hod/ManageTimetable"));
 const AcademicData = lazy(() => import("../features/admin/super/AcademicData"));
 const Settings = lazy(() => import("../features/admin/super/SystemSettings"));
 const WebsiteAdminDashboard = lazy(
@@ -134,6 +142,9 @@ const MarksAndResults = lazy(
 const HallTickets = lazy(
   () => import("../features/admin/examination/HallTickets"),
 );
+const Revaluation = lazy(
+  () => import("../features/admin/examination/Revaluation"),
+);
 const HODDashboard = lazy(() => import("../features/hod/HODDashboard"));
 const DepartmentInfo = lazy(
   () => import("../features/hod/DepartmentInfo"),
@@ -152,6 +163,9 @@ const DepartmentReports = lazy(
 );
 const HodMarksApproval = lazy(
   () => import("../features/hod/MarksApproval"));
+const HodLeaveApproval = lazy(
+  () => import("../features/hod/LeaveApproval"),
+);
 const TeacherDashboard = lazy(
   () => import("../features/teacher/TeacherDashboard"),
 );
@@ -208,27 +222,6 @@ const StudentHallTickets = lazy(
 const StudentResults = lazy(() => import("../features/student/Results"));
 const StudentFees = lazy(() => import("../features/student/Fees"));
 const StudentNotices = lazy(() => import("../features/student/Notices"));
-const ApplicantDashboard = lazy(
-  () => import("../features/applicant/ApplicantDashboard"),
-);
-const ApplicantApplication = lazy(
-  () => import("../features/applicant/MyApplication"),
-);
-const ApplicantDocuments = lazy(
-  () => import("../features/applicant/Documents"),
-);
-const ApplicantStatus = lazy(
-  () => import("../features/applicant/ApplicationStatus"),
-);
-const ApplicantPayments = lazy(
-  () => import("../features/applicant/Payments"),
-);
-const ApplicantNotifications = lazy(
-  () => import("../features/applicant/Notifications"),
-);
-const ApplicantProfile = lazy(
-  () => import("../features/applicant/Profile"),
-);
 
 const NAACPage = lazy(
   () => import("../features/public-website/pages/NAACPage")
@@ -249,6 +242,8 @@ const ROLE_PAGES = {
     reports: Reports,
     "audit-logs": AuditLogs,
     "academic-data": AcademicData,
+    refunds: SuperRefunds,
+    timetable: SuperTimetable,
     settings: Settings,
   },
   websiteAdmin: {
@@ -263,6 +258,7 @@ const ROLE_PAGES = {
     documents: VerifyDocuments,
     status: AdmissionStatus,
     fees: FeesAndPayments,
+    refunds: AdmissionRefunds,
   },
   examAdmin: {
     sessions: ExamSessions,
@@ -270,6 +266,8 @@ const ROLE_PAGES = {
     timetables: ExamTimetables,
     marks: MarksAndResults,
     "hall-tickets": HallTickets,
+    refunds: ExamRefunds,
+    revaluation: Revaluation,
   },
   hod: {
     department: DepartmentInfo,
@@ -278,6 +276,8 @@ const ROLE_PAGES = {
     attendance: DepartmentAttendance,
     reports: DepartmentReports,
     marks: HodMarksApproval,
+    timetable: HodTimetable,
+    leave: HodLeaveApproval,
   },
  teacher: {
   classes: TeacherClasses,
@@ -302,15 +302,11 @@ const ROLE_PAGES = {
     fees: StudentFees,
     notices: StudentNotices,
   },
-  applicant: {
-    application: ApplicantApplication,
-    documents: ApplicantDocuments,
-    status: ApplicantStatus,
-    payments: ApplicantPayments,
-    notifications: ApplicantNotifications,
-    profile: ApplicantProfile,
-  },
 };
+
+// Applicants (registered, not admitted yet) use the student portal: they fill the admission form there.
+// Their role becomes "student" when the admission office creates their student record.
+const EXTRA_ROLES = { student: ["applicant"] };
 
 const ROLE_ROUTES = [
   { role: "superAdmin", path: "/super-admin", dashboard: SuperAdminDashboard },
@@ -332,7 +328,6 @@ const ROLE_ROUTES = [
   { role: "hod", path: "/hod", dashboard: HODDashboard },
   { role: "teacher", path: "/teacher", dashboard: TeacherDashboard },
   { role: "student", path: "/student", dashboard: StudentDashboard },
-  { role: "applicant", path: "/applicant", dashboard: ApplicantDashboard },
 ];
 function TeacherRouteLayout() {
   const { user } = useAuth();
@@ -361,6 +356,7 @@ export default function AppRoutes() {
     >
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/examination" element={<ExaminationPage />} />
         <Route path="/prospectus" element={<ProspectusPage />} />
@@ -375,6 +371,7 @@ export default function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/student-register" element={<StudentRegisterFlow />} />
+        <Route path="/verify-email" element={<StudentRegistration />} />
         <Route path="/teacher-login" element={<TeacherLogin />} />
         <Route path="/teacher-register" element={<TeacherRegistration />} />
         <Route path="/app" element={<RoleRedirect />} />
@@ -385,6 +382,8 @@ export default function AppRoutes() {
 <Route path="/iqac/naac" element={<NAACPage />} />
 <Route path="/iqac/nirf" element={<NIRFPage />} />
 <Route path="/contact" element={<ContactPage />} />
+        {/* The old applicant pages were removed; old links open the student portal. */}
+        <Route path="/applicant/*" element={<Navigate to="/student/dashboard" replace />} />
 
         {ROLE_ROUTES.map(({ role, path, dashboard: Dashboard }) => {
           const navItems = navigationByRole[role] ?? [];
@@ -397,7 +396,7 @@ export default function AppRoutes() {
               key={role}
               path={path}
               element={
-                <ProtectedRoute allowedRoles={[role]}>
+                <ProtectedRoute allowedRoles={[role, ...(EXTRA_ROLES[role] ?? [])]}>
                   <Layout />
                 </ProtectedRoute>
               }

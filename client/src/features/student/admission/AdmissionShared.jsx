@@ -6,26 +6,15 @@ import { INITIAL_VALUES } from "./AdmissionSchema";
 /* SAMPLE DATA — replace with your API data (or pass as props).        */
 /* ------------------------------------------------------------------ */
 
-export const DEFAULT_STUDENT = { name: "Ayesha Khan" };
-export const DEFAULT_YEAR = "2026–27";
+// Real values are passed in by StudentLayout (the student's own admission record).
+export const DEFAULT_STUDENT = { name: "" };
+export const DEFAULT_YEAR = "";
 
 // Form submission schedule. status (Past / Open / Upcoming) is worked out from today's date.
-export const DEFAULT_DATES = [
-  { id: "start", title: "Online form filling starts", date: "2026-11-10", note: "Fill the online admission form on the student portal." },
-  { id: "last", title: "Last date to submit the form", date: "2026-12-05", note: "Submit the form and upload all required documents." },
-  { id: "late", title: "Last date with late fee", date: "2026-12-12", note: "Forms submitted after the last date attract a late fee." },
-  { id: "merit", title: "Merit list display", date: "2026-12-16", note: "Check your status in My Admission Info." },
-  { id: "verify", title: "Document verification", date: "2026-12-18", end: "2026-12-22", note: "Bring original documents to the college office." },
-  { id: "fee", title: "Fee payment for selected students", date: "2026-12-23", end: "2026-12-29", note: "Pay the fee online using the pay fee menu." },
-  { id: "classes", title: "Commencement of classes", date: "2027-01-04", note: "Collect your ID card after document submission." },
-];
+export const DEFAULT_DATES = [];
 
 // Fee structure per section (sample amounts)
-export const DEFAULT_FEES = {
-  Arts: [["Tuition fee", 4500], ["Admission fee", 500], ["Library fee", 300], ["Gymkhana fee", 400], ["Development fund", 1000], ["Student welfare fund", 200], ["University enrolment / eligibility", 450]],
-  Commerce: [["Tuition fee", 5500], ["Admission fee", 500], ["Library fee", 300], ["Gymkhana fee", 400], ["Development fund", 1000], ["Student welfare fund", 200], ["University enrolment / eligibility", 450]],
-  Science: [["Tuition fee", 6500], ["Admission fee", 500], ["Laboratory fee", 1500], ["Library fee", 300], ["Gymkhana fee", 400], ["Development fund", 1000], ["Student welfare fund", 200], ["University enrolment / eligibility", 450]],
-};
+export const DEFAULT_FEES = {};
 
 export const TRACKER = ["Form submitted", "Under review", "Approved", "Fee payment", "Documents verified", "Admission confirmed"];
 
@@ -80,29 +69,30 @@ export function AdmissionProvider({
   onNavigate,
   onPayFee,
   onSubmitApplication, // async (application) => void — send to your backend here
+  initialApplication = null,
+  initialDraft = null, // values of an application saved but not submitted yet
 }) {
-  const [draft, setDraft] = useState(INITIAL_VALUES);
-  const [application, setApplication] = useState(null);
+  const [draft, setDraft] = useState(() => ({ ...INITIAL_VALUES, ...(initialDraft || {}) }));
+  const [application, setApplication] = useState(() =>
+    initialApplication ? { ...initialApplication, values: { ...INITIAL_VALUES, ...(initialApplication.values || {}) } } : null,
+  );
   const now = useNow();
 
   const go = (id) => (onNavigate ? onNavigate(id) : (window.location.href = ROUTES[id]));
 
+  // onSubmitApplication saves to the server and answers with the saved application (real number, status and dates).
   const submitApplication = async (values) => {
-    const app = {
-      ref: `AISC-ADM-${Date.now().toString().slice(-7)}`,
-      submittedOn: new Date().toISOString(),
-      updatedOn: null,
-      statusIndex: 1, // 0 submitted, 1 under review … set from your backend
-      values,
-    };
-    await onSubmitApplication?.(app);
-    setApplication(app);
-    return app;
+    const app = { ref: "", submittedOn: new Date().toISOString(), updatedOn: null, statusIndex: 1, values };
+    const saved = await onSubmitApplication?.(app);
+    const final = saved ? { ...app, ...saved, values: { ...values, ...(saved.values || {}) } } : app;
+    setApplication(final);
+    return final;
   };
   const updateApplication = async (values) => {
     const next = { ...application, values, updatedOn: new Date().toISOString() };
-    await onSubmitApplication?.(next);
-    setApplication(next);
+    const saved = await onSubmitApplication?.(next);
+    const final = saved ? { ...next, ...saved, values: { ...values, ...(saved.values || {}) } } : next;
+    setApplication(final);
   };
 
   return (

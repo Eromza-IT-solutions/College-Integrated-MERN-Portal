@@ -12,41 +12,9 @@ import {
   GraduationCap,
   MoreHorizontal,
 } from "lucide-react";
-
-const stats = [
-  {
-    title: "Total Applications",
-    value: "1,248",
-    change: "+12.5%",
-    description: "Compared to last month",
-    icon: Users,
-    color: "bg-blue-50 text-blue-700",
-  },
-  {
-    title: "Pending Applications",
-    value: "286",
-    change: "Needs attention",
-    description: "Applications awaiting review",
-    icon: Clock,
-    color: "bg-amber-50 text-amber-600",
-  },
-  {
-    title: "Approved Applications",
-    value: "784",
-    change: "+8.2%",
-    description: "Successfully approved",
-    icon: CheckCircle,
-    color: "bg-green-50 text-green-600",
-  },
-  {
-    title: "Rejected Applications",
-    value: "178",
-    change: "14.2% of total",
-    description: "Applications rejected",
-    icon: XCircle,
-    color: "bg-red-50 text-red-600",
-  },
-];
+import { useApiData } from "../../../hooks/useApiData";
+import { fetchAdmissionStats, fetchAdmissionFeeSummary } from "../../../services/admissionAdminApi";
+import { academicYearLabel, rupeesOf } from "./admissionData";
 
 const quickActions = [
   {
@@ -79,37 +47,82 @@ const quickActions = [
   },
 ];
 
-const applicationStatus = [
-  {
-    label: "Approved",
-    value: "784",
-    percent: "62.8%",
-    color: "bg-green-500",
-    textColor: "text-green-600",
-    width: "62.8%",
-    dot: "#16A36A",
-  },
-  {
-    label: "Pending",
-    value: "286",
-    percent: "22.9%",
-    color: "bg-amber-400",
-    textColor: "text-amber-600",
-    width: "22.9%",
-    dot: "#F2B544",
-  },
-  {
-    label: "Rejected",
-    value: "178",
-    percent: "14.3%",
-    color: "bg-[#C9253D]",
-    textColor: "text-[#C9253D]",
-    width: "14.3%",
-    dot: "#C9253D",
-  },
-];
+const CIRCUMFERENCE = 2 * Math.PI * 82;
+
+const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
+const num = (value) => Number(value || 0).toLocaleString("en-IN");
+const money = (paise) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(rupeesOf(paise));
 
 function AdmissionAdminDashboard() {
+  const { data: counts, loading, error } = useApiData(() => fetchAdmissionStats());
+  const { data: fees } = useApiData(() => fetchAdmissionFeeSummary().catch(() => null));
+
+  const total = counts?.total || 0;
+  const approvedCount = counts?.approved || 0;
+  const pendingCount = counts?.pending || 0;
+  const rejectedCount = counts?.rejected || 0;
+  const yearLabel = academicYearLabel(counts);
+  const show = (value) => (loading ? "…" : error ? "—" : num(value));
+
+  const stats = [
+    {
+      title: "Total Applications",
+      value: show(total),
+      change: counts ? `${num(counts.drafts)} drafts` : "",
+      description: "Submitted applications",
+      icon: Users,
+      color: "bg-blue-50 text-blue-700",
+    },
+    {
+      title: "Pending Applications",
+      value: show(pendingCount),
+      change: "Needs attention",
+      description: counts
+        ? `${num(counts.documents?.awaitingVerification)} awaiting document verification`
+        : "Applications awaiting review",
+      icon: Clock,
+      color: "bg-amber-50 text-amber-600",
+    },
+    {
+      title: "Approved Applications",
+      value: show(approvedCount),
+      change: `${pct(approvedCount, total)}%`,
+      description: counts ? `${num(counts.admitted)} admitted` : "Successfully approved",
+      icon: CheckCircle,
+      color: "bg-green-50 text-green-600",
+    },
+    {
+      title: "Rejected Applications",
+      value: show(rejectedCount),
+      change: `${pct(rejectedCount, total)}% of total`,
+      description: "Applications rejected",
+      icon: XCircle,
+      color: "bg-red-50 text-red-600",
+    },
+  ];
+
+  const applicationStatus = [
+    { label: "Approved", count: approvedCount, color: "bg-green-500", textColor: "text-green-600", dot: "#16A36A" },
+    { label: "Pending", count: pendingCount, color: "bg-amber-400", textColor: "text-amber-600", dot: "#F2B544" },
+    { label: "Rejected", count: rejectedCount, color: "bg-[#C9253D]", textColor: "text-[#C9253D]", dot: "#C9253D" },
+  ].map((item) => ({
+    ...item,
+    value: num(item.count),
+    percent: `${pct(item.count, total)}%`,
+    width: `${pct(item.count, total)}%`,
+  }));
+
+  // Donut arcs: each status takes its share of the circle, one after another.
+  let offset = 0;
+  const arcs = applicationStatus.map((item) => {
+    const length = total > 0 ? (item.count / total) * CIRCUMFERENCE : 0;
+    const arc = { dash: `${length.toFixed(1)} ${CIRCUMFERENCE.toFixed(1)}`, offset: -offset, stroke: item.dot };
+    offset += length;
+    return arc;
+  });
+  const approvedPercent = `${pct(approvedCount, total)}%`;
+
   return (
     <div className="w-full space-y-6 pb-8">
 
@@ -133,7 +146,7 @@ function AdmissionAdminDashboard() {
             <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-white/80">
               <span className="flex items-center gap-2">
                 <CalendarDays size={15} />
-                Academic Year 2026–27
+                Academic Year {yearLabel}
               </span>
 
               <span className="rounded-full bg-white/15 px-3 py-1">
@@ -165,7 +178,7 @@ function AdmissionAdminDashboard() {
 
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 shadow-sm">
           <CalendarDays size={16} className="text-[#C9253D]" />
-          Academic Year 2026–27
+          Academic Year {yearLabel}
         </div>
       </div>
 
@@ -229,7 +242,7 @@ function AdmissionAdminDashboard() {
             </div>
 
             <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-              Academic Year 2026–27
+              Academic Year {yearLabel}
             </span>
           </div>
 
@@ -253,47 +266,21 @@ function AdmissionAdminDashboard() {
                     strokeWidth="25"
                   />
 
-                  {/* Approved */}
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="82"
-                    fill="none"
-                    stroke="#16A36A"
-                    strokeWidth="25"
-                    strokeDasharray="323.8 515.2"
-                    strokeDashoffset="0"
-                    strokeLinecap="round"
-                    className="transition-all duration-1000 ease-out hover:opacity-80"
-                  />
-
-                  {/* Pending */}
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="82"
-                    fill="none"
-                    stroke="#F2B544"
-                    strokeWidth="25"
-                    strokeDasharray="118.1 515.2"
-                    strokeDashoffset="-332"
-                    strokeLinecap="round"
-                    className="transition-all duration-1000 ease-out hover:opacity-80"
-                  />
-
-                  {/* Rejected */}
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="82"
-                    fill="none"
-                    stroke="#C9253D"
-                    strokeWidth="25"
-                    strokeDasharray="73.7 515.2"
-                    strokeDashoffset="-457"
-                    strokeLinecap="round"
-                    className="transition-all duration-1000 ease-out hover:opacity-80"
-                  />
+                  {arcs.map((arc) => (
+                    <circle
+                      key={arc.stroke}
+                      cx="110"
+                      cy="110"
+                      r="82"
+                      fill="none"
+                      stroke={arc.stroke}
+                      strokeWidth="25"
+                      strokeDasharray={arc.dash}
+                      strokeDashoffset={arc.offset}
+                      strokeLinecap={arc.dash.startsWith("0.0") ? "butt" : "round"}
+                      className="transition-all duration-1000 ease-out hover:opacity-80"
+                    />
+                  ))}
                 </svg>
 
                 {/* Center Content */}
@@ -303,7 +290,7 @@ function AdmissionAdminDashboard() {
                   </div>
 
                   <h2 className="text-4xl font-extrabold tracking-tight text-[#172B45]">
-                    1,248
+                    {show(total)}
                   </h2>
 
                   <p className="mt-1 text-xs font-medium text-gray-500">
@@ -313,7 +300,7 @@ function AdmissionAdminDashboard() {
                   <div className="mt-3 flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1">
                     <CheckCircle size={12} className="text-green-600" />
                     <span className="text-[10px] font-bold text-green-700">
-                      62.8% Approved
+                      {approvedPercent} Approved
                     </span>
                   </div>
                 </div>
@@ -322,7 +309,7 @@ function AdmissionAdminDashboard() {
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-2">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
                 <p className="text-xs font-medium text-gray-500">
-                  Illustrative dashboard data
+                  {error ? `Could not load: ${error.message}` : loading ? "Loading live data…" : "Live admission data"}
                 </p>
               </div>
             </div>
@@ -381,7 +368,7 @@ function AdmissionAdminDashboard() {
                     </p>
 
                     <h3 className="mt-1 text-2xl font-bold text-[#172B45]">
-                      62.8%
+                      {approvedPercent}
                     </h3>
                   </div>
 
@@ -391,7 +378,7 @@ function AdmissionAdminDashboard() {
                 </div>
 
                 <p className="mt-2 text-xs text-gray-500">
-                  784 applications have been approved successfully.
+                  {num(approvedCount)} applications have been approved successfully.
                 </p>
               </div>
 
@@ -459,7 +446,9 @@ function AdmissionAdminDashboard() {
             </h3>
 
             <p className="mt-1 text-sm text-gray-500">
-              Manage student payment records and pending admission fees.
+              {fees?.totals
+                ? `${money(fees.totals.collectedPaise)} collected · ${money(fees.totals.duePaise)} due from ${num(fees.totals.dueCount)} applicants · ${num(fees.totals.refundsRequested)} refunds awaiting decision.`
+                : "Manage student payment records and pending admission fees."}
             </p>
           </div>
         </div>

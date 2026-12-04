@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import http from "../../../services/http";
 import {
   Users,
   ShieldCheck,
@@ -34,14 +35,45 @@ const logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABgCAYAAADrc9dC
 const campusBg = "";
 
 /* ───────────── sample data ───────────── */
-const INITIAL_STATS = { users: 1250, admins: 4, reports: 125, uptime: 99.9 };
-const INITIAL_SYSTEM = { active: 95, inactive: 5 };
-const INITIAL_HISTORY = {
-  users: [1198, 1205, 1214, 1222, 1231, 1238, 1244, 1250],
-  admins: [4, 4, 4, 4, 4, 4, 4, 4],
-  reports: [112, 114, 117, 119, 121, 122, 124, 125],
-  uptime: [99.8, 99.9, 99.9, 99.9, 99.9, 99.9, 99.9, 99.9],
-};
+// Every figure comes from the API (see loadDashboard below); nothing is simulated.
+const INITIAL_STATS = { users: 0, admins: 0, reports: 0, uptime: 0 };
+const INITIAL_SYSTEM = { active: 0, inactive: 0 };
+// Two equal points draw a flat line until real figures arrive (the sparkline needs at least two points).
+const INITIAL_HISTORY = { users: [0, 0], admins: [0, 0], reports: [0, 0], uptime: [0, 0] };
+const ADMIN_ROLES = ["superAdmin", "websiteAdmin", "admissionAdmin", "examAdmin"];
+const totalOf = (res) => res.data.meta?.total ?? (res.data.data || []).length;
+const ACTION_TYPE = { userCreated: "admin", teacherCreated: "admin", systemSettingsUpdated: "settings", reportExported: "report", userUpdated: "approved", applicationApproved: "approved" };
+const readable = (action = "") => action.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+
+async function loadDashboard() {
+  const [all, active, admins, reports, logs, health] = await Promise.all([
+    http.get("/admin/users", { params: { limit: 1 } }),
+    http.get("/admin/users", { params: { limit: 1, status: "active" } }),
+    Promise.all(ADMIN_ROLES.map((role) => http.get("/admin/users", { params: { limit: 1, role, status: "active" } }))),
+    http.get("/audit-logs", { params: { limit: 1, action: "reportExported" } }),
+    http.get("/audit-logs", { params: { limit: 12 } }),
+    http.get("/health").catch(() => null),
+  ]);
+  const users = totalOf(all);
+  const activeUsers = totalOf(active);
+  const activePct = users ? Math.round((activeUsers * 1000) / users) / 10 : 0;
+  return {
+    stats: {
+      users,
+      admins: admins.reduce((sum, res) => sum + totalOf(res), 0),
+      reports: totalOf(reports),
+      // API and database health right now (not a historical uptime figure).
+      uptime: health?.data?.data?.database === "connected" ? 100 : 0,
+    },
+    system: { active: activePct, inactive: Math.round((100 - activePct) * 10) / 10 },
+    activities: (logs.data.data || []).map((row, i) => ({
+      id: row.id || row._id || i,
+      type: ACTION_TYPE[row.action] || "report",
+      title: readable(row.action),
+      ts: new Date(row.createdAt || row.at || Date.now()).getTime(),
+    })),
+  };
+}
 
 const ACTIVITY_META = {
   admin: { icon: UserPlus, bg: "bg-[#e3ebfb]", fg: "text-[#2f55c7]", title: "New Admin Added" },
@@ -50,20 +82,6 @@ const ACTIVITY_META = {
   approved: { icon: UserCheck, bg: "bg-[#ddf3e6]", fg: "text-[#1f9d55]", title: "User Approved" },
 };
 
-const MIN = 60 * 1000;
-const seedActivities = () => {
-  const now = Date.now();
-  return [
-    { id: 1, type: "admin", ts: now - 2 * MIN },
-    { id: 2, type: "settings", ts: now - 10 * MIN },
-    { id: 3, type: "report", ts: now - 60 * MIN },
-    { id: 4, type: "approved", ts: now - 120 * MIN },
-    { id: 5, type: "settings", ts: now - 5 * 60 * MIN },
-    { id: 6, type: "approved", ts: now - 8 * 60 * MIN },
-    { id: 7, type: "report", ts: now - 26 * 60 * MIN },
-    { id: 8, type: "admin", ts: now - 30 * 60 * MIN },
-  ];
-};
 
 const STAT_CARDS = [
   { key: "users", label: "Total Users", icon: Users },
@@ -234,10 +252,9 @@ export default function SuperAdminDashboard({ user = { name: "Super Admin" }, on
   const [stats, setStats] = useState(INITIAL_STATS);
   const [history, setHistory] = useState(INITIAL_HISTORY);
   const [system, setSystem] = useState(INITIAL_SYSTEM);
-  const [activities, setActivities] = useState(seedActivities);
+  const [activities, setActivities] = useState([]);
   const [now, setNow] = useState(Date.now());
   const [expanded, setExpanded] = useState(false);
-  const nextId = useRef(100);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 15000);
@@ -246,26 +263,25 @@ export default function SuperAdminDashboard({ user = { name: "Super Admin" }, on
 
   // keep the sparklines in step with the numbers
   useEffect(() => {
+    // The first real figures start a flat line; later refreshes extend it (no invented growth).
+    const push = (arr, v) => (arr.every((x) => x === 0) ? [v, v] : [...arr.slice(-7), v]);
     setHistory((h) => ({
-      users: [...h.users.slice(-7), stats.users],
-      admins: [...h.admins.slice(-7), stats.admins],
-      reports: [...h.reports.slice(-7), stats.reports],
-      uptime: [...h.uptime.slice(-7), stats.uptime],
+      users: push(h.users, stats.users),
+      admins: push(h.admins, stats.admins),
+      reports: push(h.reports, stats.reports),
+      uptime: push(h.uptime, stats.uptime),
     }));
   }, [stats]);
 
-  // simulated live updates (replace with websocket / polling of your API)
+  // Real figures, refreshed every minute.
   useEffect(() => {
-    const id = setInterval(() => {
-      const types = Object.keys(ACTIVITY_META);
-      const type = types[Math.floor(Math.random() * types.length)];
-      setActivities((prev) => [{ id: nextId.current++, type, ts: Date.now(), fresh: true }, ...prev].slice(0, 12));
-      if (type === "approved") setStats((s) => ({ ...s, users: s.users + 1 }));
-      if (type === "report") setStats((s) => ({ ...s, reports: s.reports + 1 }));
-      const active = 93 + Math.floor(Math.random() * 6);
-      setSystem({ active, inactive: 100 - active });
-    }, 12000);
-    return () => clearInterval(id);
+    let active = true;
+    const refresh = () => loadDashboard()
+      .then((d) => { if (!active) return; setStats(d.stats); setSystem(d.system); setActivities(d.activities); })
+      .catch(() => { if (active) setSystem({ active: 0, inactive: 100 }); });
+    refresh();
+    const id = setInterval(refresh, 60000);
+    return () => { active = false; clearInterval(id); };
   }, []);
 
   const visible = activities.slice(0, expanded ? 8 : 4);
@@ -368,7 +384,7 @@ export default function SuperAdminDashboard({ user = { name: "Super Admin" }, on
                 return (
                   <li key={a.id} className={`flex flex-1 items-center gap-4 rounded-xl px-2 py-3.5 transition hover:bg-slate-50 ${a.fresh ? "slide-in" : ""}`}>
                     <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${m.bg} ${m.fg}`}><m.icon size={20} /></span>
-                    <span className="flex-1 text-sm font-semibold text-[#14234b]">{m.title}</span>
+                    <span className="flex-1 text-sm font-semibold text-[#14234b]">{a.title || m.title}</span>
                     <time className="text-xs text-slate-400">{timeAgo(a.ts, now)}</time>
                   </li>
                 );

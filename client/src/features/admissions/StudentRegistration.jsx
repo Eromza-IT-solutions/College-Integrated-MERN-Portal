@@ -1,3 +1,4 @@
+import { registerApplicant, verifyEmail } from "../../services/authService";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -74,7 +75,14 @@ function Captcha({ code, onRefresh }) {
         ))}
         {art.dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="#a50d22" fillOpacity=".4" />)}
       </svg>
-      <button type="button" className="sr-refresh" onClick={onRefresh}><RefreshCw size={14} /> Refresh Captcha</button>
+     <button
+  type="button"
+  className="sr-refresh"
+  onClick={onRefresh}
+  aria-label="Refresh Captcha"
+>
+  <RefreshCw size={16} />
+</button>
     </div>
   );
 }
@@ -124,12 +132,26 @@ function OtpInput({ value, onChange, disabled, label }) {
 
 /* ---------- page ---------- */
 export default function StudentRegistration({
-  logo, bgImage, onLogin = () => {}, onRecover = () => {},
+  logo, bgImage, onLogin, onRecover = () => {},
   // async (values) => {}  – call your API here; throw to show an error
-  onRegister = async () => {}, onVerify = async () => {},
+  onRegister = (values) => registerApplicant({ fullName: values.name, email: values.email, mobile: values.mobile, password: values.password }),
+  onVerify = async () => {},
 }) {
   const navigate = useNavigate();
   const [step, setStep] = useState("form"); // form | otp | done
+  // The server verifies the email address with a link (no SMS OTP service exists), so after registering
+  // the page asks the applicant to open that link; /verify-email?token=... activates the account here.
+  const [verified, setVerified] = useState(false);
+  const goLogin = onLogin || (() => navigate("/login"));
+  const verifyStarted = useRef(false); // a verification link works once; never send it twice
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (!token || verifyStarted.current) return;
+    verifyStarted.current = true;
+    verifyEmail(token)
+      .then(() => { setVerified(true); setStep("done"); })
+      .catch((err) => setApiErr(err?.message || "This verification link is invalid or has expired."));
+  }, []);
   const [v, setV] = useState(EMPTY);
   const [touched, setTouched] = useState({});
   const [tried, setTried] = useState(false);
@@ -177,8 +199,7 @@ export default function StudentRegistration({
     setBusy(true);
     try {
       await onRegister({ name: v.name.trim(), email: v.email.trim(), mobile: v.mobile, dob: v.dob, password: v.password });
-      await new Promise((r) => setTimeout(r, 900)); // demo delay – remove with real API
-      setLeft(OTP_SECONDS); setOtp({ mobile: "", email: "" }); setStep("otp");
+      setVerified(false); setStep("done");
     } catch (err) {
       setApiErr(err?.message || "Registration failed. Please try again.");
       refresh();
@@ -191,7 +212,6 @@ export default function StudentRegistration({
     setBusy(true); setApiErr("");
     try {
       await onVerify({ mobile: v.mobile, email: v.email, mobileOtp: otp.mobile, emailOtp: otp.email });
-      await new Promise((r) => setTimeout(r, 900)); // demo delay – remove with real API
       setStep("done");
     } catch (err) { setApiErr(err?.message || "Invalid OTP. Please check and try again."); }
     finally { setBusy(false); }
@@ -290,7 +310,7 @@ export default function StudentRegistration({
               </div>
 
               <div className="sr-links">
-                <button type="button" className="sr-btn sr-outline" onClick={onLogin}><LogIn size={16} /> If Already Registered Click to Login</button>
+                <button type="button" className="sr-btn sr-outline" onClick={goLogin}><LogIn size={16} /> If Already Registered Click to Login</button>
                 <button type="button" className="sr-btn sr-outline" onClick={onRecover}><KeyRound size={16} /> If Forgot Password Click to Recover</button>
               </div>
             </form>
@@ -338,10 +358,12 @@ export default function StudentRegistration({
           {step === "done" && (
             <div className="sr-step sr-center">
               <div className="sr-success"><CheckCircle2 size={46} /></div>
-              <h1>Account activated</h1>
-              <p className="sr-sub">Welcome, <b>{v.name.trim().split(" ")[0]}</b>! You will receive an SMS confirmation on {maskedMobile} shortly.</p>
+              <h1>{verified ? "Account activated" : "Verify your email"}</h1>
+              <p className="sr-sub">{verified
+                ? <>Your email address is verified. You can now log in to the applicant portal.</>
+                : <>Welcome, <b>{v.name.trim().split(" ")[0]}</b>! We have sent a verification link to {maskedEmail}. Open it to activate your account, then log in.</>}</p>
               <div className="sr-actions sr-actions-c">
-                <button className="sr-btn sr-primary" onClick={onLogin}><LogIn size={17} /> Continue to Login</button>
+                <button className="sr-btn sr-primary" onClick={goLogin}><LogIn size={17} /> Continue to Login</button>
               </div>
             </div>
           )}
@@ -428,10 +450,21 @@ const CSS = `
 
 .sr-col{min-width:0}
 .sr-captcha{display:flex;align-items:center;gap:12px;margin-top:10px}
-.sr-captcha svg{display:block;width:150px;height:auto;border-radius:10px;border:1px solid var(--line);flex-shrink:0}
-.sr-refresh{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:0;border-radius:9px;background:none;color:var(--maroon2);font-size:12px;font-weight:600;transition:background .2s}
-.sr-refresh:hover{background:#fbe6ea}
-.sr-refresh:hover svg{animation:sr-spin .6s}
+.sr-captcha > svg{display:block;width:150px;height:auto;border-radius:10px;border:1px solid var(--line);flex-shrink:0}
+.sr-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--maroon2);
+  cursor: pointer;
+  transition: background .2s;
+}
 
 .sr-rules{grid-column:1;margin-top:-6px}
 .sr-meter{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:9px}

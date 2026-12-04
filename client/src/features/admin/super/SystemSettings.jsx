@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { fetchSystemSettings, saveSystemSettings } from "../../../services/staffApi";
 import {
   Settings, ShieldCheck, Bell, HardDrive, ChevronDown, CheckCircle2, RotateCcw,
   Save, Loader2, Building2, CalendarDays, UserCog, Lock, Clock, KeyRound,
@@ -21,7 +22,28 @@ const TABS = [
 ];
 
 const YEARS = ["2024 - 2025", "2025 - 2026", "2026 - 2027", "2027 - 2028"];
-const ROLES = ["Student", "Teacher", "Staff", "Parent"];
+const ROLES = ["Applicant", "Student", "Teacher"]; // real portal roles (server role keys in lower case)
+
+// UI values <-> the SystemSetting document (GET/PUT /settings).
+const toYearLabel = (v) => (/^\d{4}-\d{2}$/.test(v || "") ? `${v.slice(0, 4)} - ${Number(v.slice(0, 4)) + 1}` : v);
+const toYearKey = (label) => { const m = /^(\d{4})\s*-\s*(\d{4})$/.exec(label || ""); return m ? `${m[1]}-${m[2].slice(2)}` : label; };
+const cap = (w = "") => w.charAt(0).toUpperCase() + w.slice(1);
+function fromApi(doc) {
+  return {
+    name: doc.general?.collegeName || "", year: toYearLabel(doc.general?.academicYear) || DEFAULTS.year, role: cap(doc.general?.defaultRole || "student"),
+    twoFactor: Boolean(doc.security?.twoFactor), timeout: String(doc.security?.sessionTimeoutMinutes ?? 30), minLen: String(doc.security?.minPasswordLength ?? 8), lockout: Boolean(doc.security?.lockout),
+    email: Boolean(doc.notifications?.email), sms: Boolean(doc.notifications?.sms), admissions: Boolean(doc.notifications?.admissions), reports: Boolean(doc.notifications?.reports),
+    autoBackup: Boolean(doc.backup?.autoBackup), freq: cap(doc.backup?.frequency || "daily"),
+  };
+}
+function toApi(v) {
+  return {
+    general: { collegeName: v.name.trim(), academicYear: toYearKey(v.year), defaultRole: v.role.toLowerCase() },
+    security: { twoFactor: v.twoFactor, sessionTimeoutMinutes: Number(v.timeout), minPasswordLength: Number(v.minLen), lockout: v.lockout },
+    notifications: { email: v.email, sms: v.sms, admissions: v.admissions, reports: v.reports },
+    backup: { autoBackup: v.autoBackup, frequency: v.freq.toLowerCase() },
+  };
+}
 
 /* ---------- small components ---------- */
 function Select({ value, onChange, options, id }) {
@@ -97,7 +119,22 @@ export default function SystemSettings() {
   const [tab, setTab] = useState("general");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(false);
-  const [backup, setBackup] = useState({ running: false, pct: 0, last: "Today, 02:00 AM" });
+  const [backup, setBackup] = useState({ running: false, pct: 0, last: "—" });
+  const [loadError, setLoadError] = useState(null);
+
+  // Load the saved settings from the server.
+  useEffect(() => {
+    let active = true;
+    fetchSystemSettings()
+      .then((doc) => {
+        if (!active) return;
+        const values = fromApi(doc);
+        setSaved(values); setS(values);
+        setBackup((b) => ({ ...b, last: doc.updatedAt ? new Date(doc.updatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—" }));
+      })
+      .catch((error) => active && setLoadError(error));
+    return () => { active = false; };
+  }, []);
 
   const set = (k) => (v) => setS((p) => ({ ...p, [k]: v }));
   const dirtyKeys = useMemo(() => Object.keys(s).filter((k) => s[k] !== saved[k]), [s, saved]);
@@ -114,23 +151,19 @@ export default function SystemSettings() {
   const save = () => {
     if (!dirty || !nameOk || saving) return;
     setSaving(true);
-    // TODO: replace with your API call, e.g. await api.put("/settings", s)
-    setTimeout(() => {
-      setSaved(s); setSaving(false); setToast(true);
-      setTimeout(() => setToast(false), 2600);
-    }, 900);
+    saveSystemSettings(toApi(s))
+      .then((doc) => {
+        const values = fromApi(doc);
+        setSaved(values); setS(values); setToast(true); setLoadError(null);
+        setTimeout(() => setToast(false), 2600);
+      })
+      .catch((error) => setLoadError(error))
+      .finally(() => setSaving(false));
   };
 
+  // Database backups are taken on the server by the operations team (MongoDB tooling), not from the browser.
   const runBackup = () => {
-    if (backup.running) return;
-    setBackup((b) => ({ ...b, running: true, pct: 0 }));
-    const id = setInterval(() => {
-      setBackup((b) => {
-        const pct = Math.min(b.pct + 7 + Math.random() * 9, 100);
-        if (pct >= 100) { clearInterval(id); return { running: false, pct: 100, last: "Just now" }; }
-        return { ...b, pct };
-      });
-    }, 220);
+    window.alert("Backups are run on the database server by the operations team. The backup schedule chosen here is saved with the settings.");
   };
 
   const idx = TABS.findIndex((t) => t.id === tab);
@@ -159,6 +192,7 @@ export default function SystemSettings() {
                   <input id="name" className={`input ${nameOk ? "" : "bad"}`} value={s.name}
                     onChange={(e) => set("name")(e.target.value)} placeholder="Enter college name" />
                   {!nameOk && <em className="err">College name must be at least 3 characters.</em>}
+                  {loadError && <em className="err">{loadError.message}</em>}
                 </Row>
                 <Row label="Academic Year" icon={CalendarDays} htmlFor="year">
                   <Select id="year" value={s.year} onChange={set("year")} options={YEARS} />

@@ -10,6 +10,8 @@ import { auditSafe } from '../../services/auditService.js';
 import { EXAM_STATUS } from '../../utils/constants.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from '../academics/academics.helpers.js';
 import { checkEligibility } from './eligibility.js';
+import { notify } from '../../services/notificationService.js';
+import Student from '../../models/Student.js';
 
 async function programOrThrow(programId) {
   const program = await Program.findById(programId);
@@ -49,7 +51,7 @@ async function referenceData(req, query) {
     clean({ programId: query.programId, semester: query.semester }),
     { programId: { $in: allowedProgramIds } },
   ))
-    .select('code name programId semester credits')
+    .select('code name programId semester credits category maxInternal maxExternal isActive')
     .sort({ code: 1 })
     .limit(200)
     .lean();
@@ -175,6 +177,7 @@ async function examEligibility(req) {
       status: exam.status,
       formOpensAt: exam.formOpensAt,
       formClosesAt: exam.formClosesAt,
+      schedule: exam.schedule || [], // paper dates/rooms, shown on the student's examination pages
       ...checkEligibility(student, exam, now),
       form: byExam.get(String(exam._id)) || null,
     })),
@@ -279,6 +282,12 @@ async function decideForm(req, id, body) {
     entityType: 'examForm',
     entityId: updated._id,
     details: { note: body.note, previousStatus: form.status },
+  });
+  const owner = await Student.findById(updated.studentId).select('userId').lean();
+  await notify(owner?.userId, {
+    title: `Exam form ${body.approve ? 'approved' : 'rejected'}`,
+    message: body.approve ? 'Your examination form was approved. Your hall ticket will be issued by the exam office.' : `Your examination form was rejected${body.note ? `: ${body.note}` : '.'}`,
+    category: 'exam', link: '/student/examinations',
   });
   return updated;
 }

@@ -27,10 +27,14 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }))
 app.use(cookieParser())
 app.use(createSessionMiddleware()) // adds req.session; see config/session.js
 if (env.nodeEnv === 'development') app.use(morgan('dev'))
+// Global API limit (see env.security.global*). Signed-in requests are keyed by the session's user, so one
+// college network address shared by hundreds of students does not exhaust a single allowance.
+const signedInUser = (req) => (typeof req.session?.userId === 'string' && req.session.userId) || null
 app.use(
   rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 100,
+    windowMs: env.security.globalWindowMs,
+    limit: (req) => (signedInUser(req) ? env.security.globalUserMax : env.security.globalIpMax),
+    keyGenerator: (req) => (signedInUser(req) ? `user:${signedInUser(req)}` : `ip:${req.ip}`),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
   }),

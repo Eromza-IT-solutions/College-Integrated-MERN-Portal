@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Printer, Clock } from "lucide-react";
-import { Card, Pill, Stat, Empty, PageShell, useTeacher, CLASSES, TIMETABLE, DAYS, ROUTES, mins, t12 } from "./TeacherShared";
+import { Card, Pill, Stat, Empty, PageShell, useTeacher, DAYS, ROUTES, mins, t12, EMPTY_CLASS } from "./TeacherShared";
 
 const HOURS = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
 
 export default function TeacherTimetable() {
+  const { classes: CLASSES, timetable: TIMETABLE } = useTeacher();
   const go = useNavigate();
   const { now } = useTeacher();
   const [view, setView] = useState("week");

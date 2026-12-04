@@ -141,69 +141,6 @@ const normalizeScheduleRow = (row, index) => ({
   room: row.room || "",
 });
 
-/* -------------------------------------------------------
-   DEMO TIMETABLE DATA
-------------------------------------------------------- */
-
-const createDemoSchedule = (subjects = []) => {
-  const today = new Date();
-
-  const getDate = (offset) => {
-    const date = new Date(today);
-    date.setDate(date.getDate() + offset);
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
-  };
-
-  const demoSubjects = subjects.slice(0, 5);
-
-  const sampleRows = [
-    {
-      date: getDate(2),
-      startTime: "10:00",
-      endTime: "13:00",
-      room: "Room 201",
-    },
-    {
-      date: getDate(3),
-      startTime: "10:00",
-      endTime: "13:00",
-      room: "Room 202",
-    },
-    {
-      date: getDate(4),
-      startTime: "14:00",
-      endTime: "17:00",
-      room: "Computer Lab 1",
-    },
-    {
-      date: getDate(-2),
-      startTime: "10:00",
-      endTime: "13:00",
-      room: "Room 203",
-    },
-    {
-      date: getDate(0),
-      startTime: "14:00",
-      endTime: "17:00",
-      room: "Room 204",
-    },
-  ];
-
-  return sampleRows.map((row, index) => ({
-    ...row,
-    subjectId: demoSubjects[index]
-      ? String(getSubjectId(demoSubjects[index]))
-      : `DEMO-SUB-${index + 1}`,
-    _rowId: `demo-${index + 1}`,
-    isDemo: true,
-  }));
-};
-
 const getSubjectLabel = (subjectId, subjects) => {
   const subject = subjects.find(
     (item) => String(getSubjectId(item)) === String(subjectId)
@@ -593,7 +530,7 @@ export default function ExamTimetables() {
     }
   }, [exams, selectedExamId]);
 
-  /* Load saved schedule or demo schedule */
+  /* Load the saved schedule (an exam without one starts empty) */
 
   useEffect(() => {
     if (!activeExam) {
@@ -612,11 +549,11 @@ export default function ExamTimetables() {
       setIsDemo(false);
       setSaved(true);
     } else {
-      setSchedule(createDemoSchedule(subjects));
-      setIsDemo(true);
+      setSchedule([]);
+      setIsDemo(false);
       setSaved(false);
     }
-  }, [activeExam, subjects]);
+  }, [activeExam]);
 
   /* Toast notifications */
 
@@ -922,6 +859,7 @@ export default function ExamTimetables() {
   const filtersActive = Boolean(query) || statusFilter !== "All";
 
   const loading = examsResource.loading || referenceResource.loading;
+  const loadError = examsResource.error || referenceResource.error;
 
   const inputClass =
     "rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 outline-none transition focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
@@ -1016,9 +954,7 @@ export default function ExamTimetables() {
               Examination Cell · Read to Lead
             </p>
 
-            <h1 className="font-['Playfair_Display',serif] text-3xl font-bold tracking-tight text-[#14234b] sm:text-4xl">
-              Exam Timetables
-            </h1>
+           
 
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500">
               Prepare, organize and manage subject-wise examination
@@ -1444,13 +1380,17 @@ export default function ExamTimetables() {
                 </span>
 
                 <p className="mt-4 font-['Playfair_Display',serif] text-lg font-bold text-[#14234b]">
-                  {schedule.length
+                  {loadError
+                    ? "Could not load examinations"
+                    : schedule.length
                     ? "No timetable entries found"
                     : "No timetable entries yet"}
                 </p>
 
                 <p className="mt-1 max-w-sm text-sm text-slate-500">
-                  {filtersActive
+                  {loadError
+                    ? loadError.message
+                    : filtersActive
                     ? "Try a different search or clear the filters."
                     : "Add subject-wise examination dates and timings to create the timetable."}
                 </p>

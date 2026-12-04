@@ -48,8 +48,9 @@ export default function ApplyLeave() {
     setErr(er);
     if (Object.keys(er).length) return;
     const l = { id: `LV-${Date.now().toString().slice(-4)}`, type: f.type, from: f.from, to: f.to, days, reason: f.reason.trim(), status: "Pending", appliedOn: today, remark: "", substitute: f.sub };
-    addLeave(l); setDone(l);
-    setF({ type: f.type, from: "", to: "", half: false, reason: "", sub: COLLEAGUES[0] }); setFile(null);
+    addLeave({ ...l, half: f.half })
+      .then(() => { setDone(l); setF({ type: f.type, from: "", to: "", half: false, reason: "", sub: COLLEAGUES[0] }); setFile(null); })
+      .catch((error) => setErr({ from: error.message }));
   };
 
   return (

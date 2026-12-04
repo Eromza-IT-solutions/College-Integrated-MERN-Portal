@@ -1,28 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { FileText, CreditCard, BadgeCheck, Camera, RotateCcw, LayoutDashboard, CheckCircle2, AlertCircle, X } from "lucide-react";
 
-export const DEFAULT_STUDENT = { name: "Ayesha Khan", course: "B.Sc. Computer Science", semester: 5, roll: "CS2023-045" };
-export const DEFAULT_SESSION = "Semester 5 · Nov/Dec 2026 Examinations";
-
-export const DEFAULT_EXAMS = [
-  { code: "CS501", name: "Data Structures", credits: 4, marks: 62, date: "2026-11-30", time: "10:00 AM – 1:00 PM", venue: "Room 204" },
-  { code: "CS502", name: "Database Management", credits: 4, marks: 71, date: "2026-12-02", time: "10:00 AM – 1:00 PM", venue: "Room 204" },
-  { code: "CS503", name: "Operating Systems", credits: 4, marks: 58, date: "2026-12-04", time: "10:00 AM – 1:00 PM", venue: "Lab 2" },
-  { code: "CS504", name: "Web Technologies", credits: 3, marks: 77, date: "2026-12-07", time: "10:00 AM – 1:00 PM", venue: "Room 110" },
-  { code: "CS505", name: "Computer Networks", credits: 3, marks: 66, date: "2026-12-09", time: "10:00 AM – 1:00 PM", venue: "Room 110" },
-];
-
-export const DEFAULT_DEADLINES = {
-  form: "2026-11-25",
-  fee: "2026-11-26",
-  photo: "2026-11-25",
-};
-
-export const FEE_ITEMS = [
-  { label: "Examination fee (5 subjects)", amount: 1000 },
-  { label: "Mark sheet / statement of marks", amount: 150 },
-  { label: "Student welfare fund", amount: 50 },
-];
+// Real values are passed in by StudentLayout (services/studentPortalApi.js -> loadExamWorkspace).
+export const DEFAULT_STUDENT = { name: "", course: "", semester: "", roll: "" };
+export const DEFAULT_SESSION = "";
+export const DEFAULT_EXAMS = [];
+const todayText = () => new Date().toLocaleDateString("en-CA");
+export const DEFAULT_DEADLINES = { form: todayText(), fee: todayText(), photo: todayText() };
+export const FEE_ITEMS = [];
 export const REVAL_FEE = 500; // per subject
 
 export const SECTIONS = [
@@ -40,7 +25,10 @@ export const SECTIONS = [
 
 export const inr = (n) => "₹" + n.toLocaleString("en-IN");
 export const dateOf = (s) => new Date(`${s}T00:00:00`);
-export const fmt = (s, o = { day: "numeric", month: "short", year: "numeric" }) => dateOf(s).toLocaleDateString("en-IN", o);
+export const fmt = (s, o = { day: "numeric", month: "short", year: "numeric" }) => {
+  const d = dateOf(s);
+  return s && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("en-IN", o) : "TBA"; // paper not scheduled yet
+};
 
 function useNow(ms = 60000) {
   const [now, setNow] = useState(() => new Date());
@@ -111,9 +99,16 @@ export function ExamProvider({
   session = DEFAULT_SESSION,
   exams = DEFAULT_EXAMS,
   deadlines = DEFAULT_DEADLINES,
+  initialStatus,
+  feeItems = FEE_ITEMS,
+  resultExams = [],
+  hallTicket = null,
+  actions = {},
   onNavigate,
 }) {
-  const [status, setStatus] = useState({ form: null, fee: null, abc: null, photo: null, reval: [] });
+  const [status, setStatus] = useState(() => ({ form: null, fee: null, abc: null, photo: null, reval: [], ...(initialStatus || {}) }));
+  // Fresh server status updates in place (no remount), so open pages keep their state.
+  useEffect(() => { if (initialStatus) setStatus((s) => ({ ...s, ...initialStatus })); }, [initialStatus]);
   const now = useNow();
   const go = (id) => (onNavigate ? onNavigate(id) : (window.location.href = ROUTES[id]));
 
@@ -124,14 +119,14 @@ export function ExamProvider({
       { id: "abc", label: "ABC ID", go: "abc", done: !!status.abc, doneText: "ABC ID linked", todoText: "Add your 12-digit ABC ID" },
       { id: "photo", label: "Student photo", go: "photo", done: !!status.photo, doneText: "Photo uploaded", todoText: "Upload a passport-size JPG under 500 KB" },
     ];
-    s.push({ id: "ticket", label: "Hall ticket", done: false, locked: !s.every((x) => x.done), doneText: "", todoText: "Download your hall ticket" });
+    s.push({ id: "ticket", label: "Hall ticket", done: Boolean(hallTicket), locked: !s.every((x) => x.done), doneText: hallTicket ? `Issued · seat ${hallTicket.seatNumber || "—"}` : "", todoText: "Download your hall ticket" });
     return s;
-  }, [status]);
+  }, [status, hallTicket]);
 
   const progress = Math.round((steps.slice(0, 4).filter((s) => s.done).length / 4) * 100);
 
   return (
-    <ExamContext.Provider value={{ student, session, exams, deadlines, status, setStatus, steps, progress, now, go }}>
+    <ExamContext.Provider value={{ student, session, exams, deadlines, status, setStatus, steps, progress, now, go, feeItems, resultExams, hallTicket, actions }}>
       {children}
     </ExamContext.Provider>
   );

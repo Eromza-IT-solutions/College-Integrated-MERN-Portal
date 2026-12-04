@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, ShieldCheck, Loader2, ArrowRight } from "lucide-react";
-import { Card, Pill, Notice, PageShell, useExam, inr, fmt, FEE_ITEMS } from "./ExamShared";
+import { Card, Pill, Notice, PageShell, useExam, inr, fmt } from "./ExamShared";
 
 function FeeSection() {
-  const { status, setStatus, deadlines, go } = useExam();
+  const { status, deadlines, go, feeItems: FEE_ITEMS, actions } = useExam();
+  const [err, setErr] = useState("");
   const [method, setMethod] = useState("upi");
   const [busy, setBusy] = useState(false);
   const timer = useRef();
@@ -36,18 +37,11 @@ function FeeSection() {
 
   const pay = () => {
     setBusy(true);
-    // Replace this timeout with your payment gateway call.
-    timer.current = setTimeout(() => {
-      setStatus((s) => ({
-        ...s,
-        fee: {
-          receipt: `RCP-${Date.now().toString().slice(-7)}`,
-          paidOn: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
-          method: { upi: "UPI", card: "Credit / Debit card", net: "Net banking" }[method],
-        },
-      }));
-      setBusy(false);
-    }, 1400);
+    setErr("");
+    // Real payment: order -> gateway checkout (test mode unless live keys are configured) -> server verification.
+    Promise.resolve(actions.payFee?.())
+      .catch((error) => setErr(error?.message || "Payment failed."))
+      .finally(() => { if (timer.current !== null) setBusy(false); });
   };
 
   return (
@@ -71,6 +65,7 @@ function FeeSection() {
           <button type="button" className="btn wide" onClick={pay} disabled={busy}>
             {busy ? <><Loader2 size={16} className="spin" /> Processing…</> : <>Pay {inr(total)}</>}
           </button>
+          {err && <p className="err">{err}</p>}
           <p className="hint"><ShieldCheck size={14} /> Secure payment. You will receive an e-challan on your dashboard.</p>
         </div>
       </div>

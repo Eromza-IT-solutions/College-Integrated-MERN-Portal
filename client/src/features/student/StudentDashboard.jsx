@@ -1,3 +1,7 @@
+import { useApiData } from "../../hooks/useApiData";
+import { loadStudentDashboard } from "../../services/studentPortalApi";
+import UiErrorState from "../../components/ui/ErrorState";
+import UiLoader from "../../components/ui/Loader";
 import {
   CalendarDays,
   ClipboardCheck,
@@ -20,53 +24,17 @@ import {
       <main className="flex-1 overflow-y-auto"><StudentDashboard onNavigate={...} /></main>
     </div>
 
-  Everything below the "SAMPLE DATA" line is placeholder - replace with your API data
-  (or pass your own `student`, `attendance`, `exams`, `classes`, `notices`, `fees` props).
+  The default export loads the signed-in student's real data and passes it to the view.
 */
 
-/* ----------------------------- SAMPLE DATA ----------------------------- */
-const daysFromNow = (n) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d;
-};
-
-const sampleStudent = {
-  name: "Ayesha Khan",
-  course: "B.Sc. Computer Science",
-  semester: "Semester 5",
-  rollNo: "CS2023-045",
-  cgpa: 8.4,
-};
-
-const sampleAttendance = [
-  { subject: "Data Structures", attended: 38, total: 42 },
-  { subject: "Database Management", attended: 34, total: 40 },
-  { subject: "Operating Systems", attended: 29, total: 41 },
-  { subject: "Web Technologies", attended: 36, total: 38 },
-  { subject: "Computer Networks", attended: 31, total: 39 },
-];
-
-const sampleExams = [
-  { subject: "Data Structures", date: daysFromNow(9), time: "10:00 AM", venue: "Hall A" },
-  { subject: "Database Management", date: daysFromNow(12), time: "10:00 AM", venue: "Hall B" },
-  { subject: "Operating Systems", date: daysFromNow(15), time: "2:00 PM", venue: "Hall A" },
-];
-
-const sampleClasses = [
-  { time: "9:00 AM", subject: "Web Technologies", room: "Lab 2", teacher: "Prof. Sharma" },
-  { time: "11:00 AM", subject: "Database Management", room: "Room 204", teacher: "Prof. Deshmukh" },
-  { time: "1:30 PM", subject: "Computer Networks", room: "Room 110", teacher: "Prof. Patil" },
-];
-
-const sampleNotices = [
-  { id: 1, title: "Semester 5 exam form submission closes soon", date: daysFromNow(-1), tag: "Exams" },
-  { id: 2, title: "Hall tickets will be available one week before exams", date: daysFromNow(-3), tag: "Hall Tickets" },
-  { id: 3, title: "Annual college day rehearsal schedule released", date: daysFromNow(-5), tag: "General" },
-  { id: 4, title: "Library will remain closed on Saturday", date: daysFromNow(-6), tag: "General" },
-];
-
-const sampleFees = { total: 42500, paid: 30000 };
+/* ------------------------------ EMPTY VALUES ------------------------------ */
+// Real values come from the container at the bottom of this file (GET /students/me, /attendance/summary, ...).
+const sampleStudent = { name: "", course: "", semester: "", rollNo: "", cgpa: 0 };
+const sampleAttendance = [];
+const sampleExams = [];
+const sampleClasses = [];
+const sampleNotices = [];
+const sampleFees = { total: 0, paid: 0 };
 
 /* ------------------------------- HELPERS -------------------------------- */
 const fmtDate = (d, opts = { day: "numeric", month: "short" }) =>
@@ -82,10 +50,10 @@ const daysLeft = (d) => {
 
 const money = (n) => "₹" + n.toLocaleString("en-IN");
 
-const pct = (a, t) => Math.round((a / t) * 100);
+const pct = (a, t) => (t ? Math.round((a / t) * 100) : 0);
 
 /* ------------------------------ COMPONENT ------------------------------- */
-export default function StudentDashboard({
+function StudentDashboardView({
   student = sampleStudent,
   attendance = sampleAttendance,
   exams = sampleExams,
@@ -420,4 +388,26 @@ function Card({ title, action, onAction, children }) {
       {children}
     </section>
   );
+}
+
+/* --------------------------- CONNECTED CONTAINER --------------------------- */
+// The page shows the signed-in student's real data. Passing a `student` prop renders the view directly.
+export default function StudentDashboard(props) {
+  const resource = useApiData(() => (props.student ? Promise.resolve(null) : loadStudentDashboard()), "student-dashboard");
+  if (props.student) return <StudentDashboardView {...props} />;
+  if (resource.error) {
+    return (
+      <div className="p-6">
+        <UiErrorState title="Could not load your information" description={resource.error.message} onRetry={resource.reload} />
+      </div>
+    );
+  }
+  if (resource.loading || !resource.data) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6">
+        <UiLoader label="Loading your information..." />
+      </div>
+    );
+  }
+  return <StudentDashboardView {...resource.data} onNavigate={props.onNavigate} />;
 }

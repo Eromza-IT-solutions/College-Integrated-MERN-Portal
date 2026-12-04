@@ -1,43 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import Badge from "../ui/Badge";
+import { useNotifications } from "../../hooks/useNotifications";
 
-const NOTIFICATIONS = [
-  {
-    id: "notice-1",
-    title: "New admission application received",
-    detail: "Fatima Khan submitted a B.Com application.",
-    time: "2 min ago",
-    unread: true,
-  },
-  {
-    id: "notice-2",
-    title: "Examination timetable published",
-    detail: "Winter 2026 timetable is ready for review.",
-    time: "18 min ago",
-    unread: true,
-  },
-  {
-    id: "notice-3",
-    title: "Fee payment verified",
-    detail: "Ayesha Shaikh completed the admission fee payment.",
-    time: "1 hour ago",
-    unread: false,
-  },
-];
 
 // `renderTrigger({ open, unreadCount, buttonProps })` (optional) lets a layout keep its own bell
 // button design; without it the default button below is used.
 export default function NotificationBell({ renderTrigger }) {
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState(NOTIFICATIONS);
+  // The signed-in user's own notifications (GET /notifications); "Mark all as read" is saved on the server.
+  const feed = useNotifications({ unreadOnly: false });
+  const notifications = feed.items.slice(0, 8).map((item) => ({ id: item.id, title: item.title, detail: item.message, time: item.time, unread: !item.read }));
   const menuRef = useRef(null);
-  const unreadCount = notifications.filter((item) => item.unread).length;
+  const unreadCount = feed.unread;
 
   const markAllAsRead = () => {
-    setNotifications((current) =>
-      current.map((item) => ({ ...item, unread: false })),
-    );
+    feed.markAllRead().catch(() => {});
   };
 
   useEffect(() => {

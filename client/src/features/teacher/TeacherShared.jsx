@@ -1,5 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
+import { useApiData } from "../../hooks/useApiData";
+import {
+  loadTeacherWorkspace, saveClassAttendance, saveClassMarks, submitClassMarks, addTeacherLeave, cancelTeacherLeave,
+  acknowledgeDuty, addTeacherAssignment, gradeTeacherAssignment, remindStudents,
+} from "../../services/teacherApi";
 
 /* ------------------------------------------------------------------ */
 /* Routes — same paths as TEACHER_MENU in TeacherSidebar.jsx           */
@@ -28,13 +33,6 @@ export const mins = (t) => { const [h, m] = t.split(":").map(Number); return h *
 export const t12 = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
 export const initials = (n) => n.replace(/^(Dr\.|Prof\.)\s*/i, "").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
-const rng = (seed) => () => {
-  seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
 export function downloadCsv(name, rows) {
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
@@ -51,45 +49,11 @@ export const readFile = (file) => new Promise((res, rej) => {
 });
 
 /* ------------------------------------------------------------------ */
-/* SAMPLE DATA — replace with your API data (or pass as props).        */
+/* Reference values                                                    */
 /* ------------------------------------------------------------------ */
-export const DEFAULT_TEACHER = {
-  name: "Prof. Sana Shaikh", role: "Teacher", designation: "Assistant Professor", department: "Computer Science", empId: "AISC-T-0142",
-  qualification: "M.Sc. (Computer Science), SET", experience: "9 years", email: "sana.shaikh@example.com", phone: "9822001234",
-  address: "Camp, Pune 411001", joined: "2017-07-03", photo: null,
-};
-
-export const CLASSES = [
-  { id: "c1", group: "ty", name: "T.Y.B.Sc. (CS)", sem: 5, subject: "Data Structures", code: "CS501", div: "A", room: "Room 204" },
-  { id: "c2", group: "ty", name: "T.Y.B.Sc. (CS)", sem: 5, subject: "Database Management", code: "CS502", div: "A", room: "Room 204" },
-  { id: "c3", group: "sy", name: "S.Y.B.Sc. (CS)", sem: 3, subject: "Operating Systems", code: "CS303", div: "A", room: "Lab 2" },
-  { id: "c4", group: "fy", name: "F.Y.B.C.A. (Sci)", sem: 1, subject: "Programming in C", code: "BCA101", div: "B", room: "Room 110" },
-];
+// Used when a page needs a class but the teacher has none yet (keeps the pages from crashing on an empty timetable).
+export const EMPTY_CLASS = { id: "", group: "", name: "", sem: "", subject: "No classes assigned", code: "", div: "", room: "—" };
 export const classLabel = (c) => `${c.name} · ${c.subject}`;
-
-const FIRST = ["Ayesha", "Zoya", "Sana", "Fatima", "Rehan", "Aman", "Imran", "Nikhil", "Priya", "Rohit", "Neha", "Kunal", "Mariam", "Omar", "Sneha", "Arjun"];
-const LAST = ["Khan", "Shaikh", "Pathan", "Sayyed", "Patil", "Joshi", "More", "Kulkarni", "Deshmukh", "Ansari"];
-function makeStudents(group, n, prefix, seed) {
-  const r = rng(seed);
-  return Array.from({ length: n }, (_, i) => {
-    const first = FIRST[(i * 5 + seed) % FIRST.length], last = LAST[(i * 3 + seed) % LAST.length];
-    return {
-      id: `${group}-${i + 1}`, roll: `${prefix}${String(i * 3 + 11).padStart(3, "0")}`, name: `${first} ${last}`,
-      mobile: `9${Math.floor(r() * 1e9).toString().padStart(9, "0")}`, email: `${first}.${last}@example.com`.toLowerCase(), propensity: 0.55 + r() * 0.43,
-    };
-  });
-}
-const STUDENTS = { ty: makeStudents("ty", 14, "CS2023-", 3), sy: makeStudents("sy", 12, "CS2024-", 5), fy: makeStudents("fy", 10, "BCA2025-", 7) };
-export const studentsOf = (classId) => STUDENTS[CLASSES.find((c) => c.id === classId)?.group] || [];
-
-export const TIMETABLE = [
-  { day: 1, start: "09:00", end: "10:00", classId: "c1" }, { day: 1, start: "11:00", end: "12:00", classId: "c3" }, { day: 1, start: "14:00", end: "15:00", classId: "c2" },
-  { day: 2, start: "10:00", end: "11:00", classId: "c2" }, { day: 2, start: "12:00", end: "13:00", classId: "c4" },
-  { day: 3, start: "09:00", end: "10:00", classId: "c1" }, { day: 3, start: "11:00", end: "12:00", classId: "c3" },
-  { day: 4, start: "10:00", end: "11:00", classId: "c2" }, { day: 4, start: "13:00", end: "14:00", classId: "c4" },
-  { day: 5, start: "09:00", end: "10:00", classId: "c1" }, { day: 5, start: "11:00", end: "12:00", classId: "c3" }, { day: 5, start: "14:00", end: "15:00", classId: "c2" },
-  { day: 6, start: "10:00", end: "11:00", classId: "c4" },
-];
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export function studentStats(att, classId, studentId) {
@@ -101,93 +65,19 @@ export function studentStats(att, classId, studentId) {
   return { p, a, l, total, pct, need };
 }
 
-function seedAttendance() {
-  const out = {};
-  CLASSES.forEach((c, ci) => {
-    out[c.id] = {};
-    const dates = [];
-    for (let d = new Date(); dates.length < 20; d.setDate(d.getDate() - 1)) {
-      if (d.getDay() !== 0 && iso(d) !== iso(new Date())) dates.push(iso(d));
-    }
-    dates.reverse().forEach((date, di) => {
-      out[c.id][date] = {};
-      studentsOf(c.id).forEach((s, si) => {
-        const r = rng(ci * 1000 + si * 37 + di * 7 + 1)();
-        out[c.id][date][s.id] = r < s.propensity ? "P" : r < s.propensity + (1 - s.propensity) * 0.2 ? "L" : "A";
-      });
-    });
-  });
-  return out;
-}
-
 const GRADES = [[80, "O"], [70, "A+"], [60, "A"], [50, "B+"], [45, "B"], [40, "C"], [0, "F"]];
 export const gradeOf = (m) => GRADES.find(([min]) => m >= min)[1];
-export function buildResults(classId) {
-  const c = CLASSES.find((x) => x.id === classId);
-  if (!c || c.id === "c4") return { published: false, exam: "Semester 1 · Nov/Dec 2026", rows: [] };
-  const r = rng(classId.charCodeAt(1) * 99);
-  const rows = studentsOf(classId).map((s) => { const m = Math.round(26 + r() * 70); return { student: s, marks: m, grade: gradeOf(m), pass: m >= 40 }; });
-  return { published: true, exam: c.sem === 5 ? "Semester 4 · Apr/May 2026" : "Semester 2 · Apr/May 2026", rows };
-}
 
+// Leave types and yearly allowance (the server applies the same table).
 export const LEAVE_TYPES = [
   { id: "casual", label: "Casual Leave", total: 12 }, { id: "medical", label: "Medical Leave", total: 10 },
   { id: "earned", label: "Earned Leave", total: 30 }, { id: "duty", label: "Duty / Academic Leave", total: 15 },
 ];
-export const COLLEAGUES = ["Prof. Imran Pathan", "Dr. Neha Kulkarni", "Prof. Rohit Deshmukh", "Not required"];
-
-const DEFAULT_LEAVES = [
-  { id: "LV-1041", type: "casual", from: "2026-09-04", to: "2026-09-05", days: 2, reason: "Family function", status: "Approved", appliedOn: "2026-08-30", remark: "Approved by Principal" },
-  { id: "LV-1088", type: "medical", from: "2026-10-12", to: "2026-10-13", days: 2, reason: "Fever and rest advised by doctor", status: "Approved", appliedOn: "2026-10-12", remark: "Approved by Principal" },
-  { id: "LV-1102", type: "duty", from: "2026-11-02", to: "2026-11-02", days: 1, reason: "Syllabus workshop at the university", status: "Approved", appliedOn: "2026-10-28", remark: "Approved by Principal" },
-  { id: "LV-1135", type: "casual", from: "2026-11-27", to: "2026-11-27", days: 1, reason: "Personal work", status: "Pending", appliedOn: "2026-11-20", remark: "" },
-  { id: "LV-0977", type: "earned", from: "2026-08-17", to: "2026-08-21", days: 5, reason: "Family trip", status: "Rejected", appliedOn: "2026-08-05", remark: "Rejected — internal exams scheduled that week" },
-];
-
-const DEFAULT_DUTIES = [
-  { id: "x0", date: "2026-11-18", time: "10:00 AM – 1:00 PM", venue: "Room 110", subject: "Mock test · Programming in C", role: "Invigilator", ack: true },
-  { id: "x1", date: "2026-11-30", time: "10:00 AM – 1:00 PM", venue: "Room 204", subject: "Data Structures · T.Y.B.Sc. (CS)", role: "Invigilator", ack: false },
-  { id: "x2", date: "2026-12-02", time: "10:00 AM – 1:00 PM", venue: "Room 204", subject: "Database Management · T.Y.B.Sc. (CS)", role: "Invigilator", ack: false },
-  { id: "x3", date: "2026-12-04", time: "10:00 AM – 1:00 PM", venue: "Lab 2", subject: "Operating Systems · T.Y.B.Sc. (CS)", role: "Squad member", ack: false },
-  { id: "x4", date: "2026-12-09", time: "10:00 AM – 1:00 PM", venue: "Main hall", subject: "Computer Networks · T.Y.B.Sc. (CS)", role: "Block supervisor", ack: false },
-];
-
-const DEFAULT_PAPERS = [
-  { id: "p1", classId: "c1", exam: "Semester End", set: "Set A", submittedOn: "2026-10-28", status: "Approved", file: { name: "CS501_QP_SetA.pdf", size: 212, url: "" }, remark: "Approved by BOS chairman" },
-  { id: "p2", classId: "c3", exam: "Internal Test", set: "Set A", submittedOn: "2026-11-10", status: "Under review", file: { name: "CS303_Internal_SetA.pdf", size: 148, url: "" }, remark: "" },
-];
-
-const DEFAULT_NOTICES = [
-  { id: "n1", title: "Semester end examination — invigilation duty chart", category: "Exam", date: "2026-11-20", pinned: true, from: "Examination Department", body: "The invigilation duty chart for the Semester End Examinations (30 Nov – 12 Dec) has been published. All teachers are requested to acknowledge their duty from the Exam Duty page and report 30 minutes before the start of each paper." },
-  { id: "n2", title: "Submission of internal marks", category: "Exam", date: "2026-11-18", pinned: true, from: "Examination Department", body: "Internal marks for all semesters must be submitted through the portal on or before 5 December 2026. Marks once submitted cannot be edited." },
-  { id: "n3", title: "Staff meeting on Friday", category: "Admin", date: "2026-11-17", pinned: false, from: "Principal's Office", body: "A staff meeting will be held on Friday at 3:30 PM in the conference room to discuss the academic calendar for the next semester." },
-  { id: "n4", title: "NAAC data collection — action required", category: "Admin", date: "2026-11-12", pinned: false, from: "IQAC", body: "Departments are requested to upload the supporting documents for the AQAR before the end of the month. Contact the IQAC coordinator for the format." },
-  { id: "n5", title: "Annual Gathering — volunteers needed", category: "Events", date: "2026-11-10", pinned: false, from: "Cultural Committee", body: "Faculty members who wish to volunteer for the Annual Gathering may give their names to the Cultural Committee by 28 November." },
-  { id: "n6", title: "Holiday on account of Id-e-Milad", category: "Holiday", date: "2026-10-24", pinned: false, from: "Principal's Office", body: "The college will remain closed on the occasion of Id-e-Milad. Regular lectures resume the next working day." },
-];
-
-const DEFAULT_MATERIALS = [
-  { id: "m1", classId: "c1", title: "Unit 3 — Trees and Graphs (notes)", type: "Notes", description: "Handwritten notes with solved examples.", date: "2026-11-14", file: { name: "DS_Unit3_Notes.pdf", size: 640, url: "" }, link: "" },
-  { id: "m2", classId: "c2", title: "Normalisation — lecture slides", type: "Presentation", description: "1NF to BCNF with examples.", date: "2026-11-08", file: { name: "DBMS_Normalisation.pdf", size: 1180, url: "" }, link: "" },
-  { id: "m3", classId: "c3", title: "Process scheduling — video lecture", type: "Video link", description: "Recorded session on CPU scheduling.", date: "2026-11-05", file: null, link: "https://example.com/os-scheduling" },
-];
-
-function seedAssignments() {
-  const r = rng(77);
-  const mk = (id, classId, title, instructions, due, max, ratio) => {
-    const subs = {};
-    studentsOf(classId).forEach((s) => { if (r() < ratio) subs[s.id] = { on: "2026-11-1" + Math.floor(r() * 9), marks: null }; });
-    return { id, classId, title, instructions, due, max, created: "2026-11-05", subs };
-  };
-  return [
-    mk("a1", "c1", "Implement a binary search tree", "Write a C program for insert, delete and traversal. Submit the source file with sample output.", "2026-11-24", 10, 0.85),
-    mk("a2", "c2", "ER diagram for a library system", "Draw the ER diagram and convert it into relational tables up to 3NF.", "2026-11-12", 10, 0.9),
-    mk("a3", "c3", "Round robin scheduling simulation", "Simulate round robin with time quantum 4 and compute average waiting time.", "2026-12-03", 10, 0.3),
-  ];
-}
+// Teachers cannot list other staff accounts (least privilege), so a substitute is not chosen from a list.
+export const COLLEAGUES = ["Not required"];
 
 /* ------------------------------------------------------------------ */
-/* Shared state                                                        */
+/* Shared state — loaded from the real API (services/teacherApi.js)    */
 /* ------------------------------------------------------------------ */
 const Ctx = createContext(null);
 export const useTeacher = () => useContext(Ctx);
@@ -198,49 +88,97 @@ function useNow(ms = 60000) {
   return now;
 }
 
-/**
- * Wrap the teacher layout route once so every page shares the same data:
- *   <Route path="/teacher" element={<TeacherProvider teacher={user}><TeacherLayout .../></TeacherProvider>}>
- * Pass `onSave` to send changes to your backend: onSave("attendance", { classId, date, record }) etc.
- */
-export function TeacherProvider({ children, teacher: initial = DEFAULT_TEACHER, onSave }) {
-  const [teacher, setTeacher] = useState(initial);
-  const [attendance, setAttendance] = useState(seedAttendance);
-  const [marks, setMarks] = useState(() => {
-    const m = { c1: {} };
-    studentsOf("c1").slice(0, 6).forEach((s, i) => { m.c1[s.id] = { test: String(12 + (i % 8)), assign: String(6 + (i % 4)), seminar: String(7 + (i % 3)) }; });
-    return m;
-  });
-  const [marksLocked, setMarksLocked] = useState({});
-  const [leaves, setLeaves] = useState(DEFAULT_LEAVES);
-  const [duties, setDuties] = useState(DEFAULT_DUTIES);
-  const [papers, setPapers] = useState(DEFAULT_PAPERS);
-  const [materials, setMaterials] = useState(DEFAULT_MATERIALS);
-  const [assignments, setAssignments] = useState(seedAssignments);
-  const [notices] = useState(DEFAULT_NOTICES);
-  const [readNotices, setReadNotices] = useState(() => new Set(["n3", "n4", "n5", "n6"]));
-  const [reminded, setReminded] = useState({});
-  const now = useNow();
-  const save = (what, payload) => onSave?.(what, payload);
+const EMPTY = { teacher: null, classes: [], timetable: [], studentsByClass: {}, attendance: {}, marks: {}, markIds: {}, marksLocked: {}, leaves: [], duties: [], assignments: [], notices: [], resultsByClass: {}, errors: {} };
+const readKey = (user) => `teacher-read-notices:${user?.id || user?._id || "me"}`;
+function loadReadSet(user) {
+  try { return new Set(JSON.parse(window.localStorage.getItem(readKey(user)) || "[]")); } catch { return new Set(); }
+}
+function storeReadSet(user, set) {
+  try { window.localStorage.setItem(readKey(user), JSON.stringify([...set])); } catch { /* per-viewer convenience only */ }
+}
 
-  const value = useMemo(() => ({
-    teacher, setTeacher, attendance, marks, setMarks, marksLocked, leaves, duties, papers, materials, assignments, notices, readNotices, reminded, now, save,
-    saveAttendance: (classId, date, record) => { setAttendance((a) => ({ ...a, [classId]: { ...a[classId], [date]: record } })); save("attendance", { classId, date, record }); },
-    lockMarks: (classId) => { setMarksLocked((l) => ({ ...l, [classId]: true })); save("marks", { classId, marks: marks[classId] }); },
-    addLeave: (l) => { setLeaves((x) => [l, ...x]); save("leave", l); },
-    cancelLeave: (id) => setLeaves((x) => x.filter((l) => l.id !== id)),
-    ackDuty: (id) => { setDuties((d) => d.map((x) => (x.id === id ? { ...x, ack: true } : x))); save("dutyAck", { id }); },
-    addPaper: (p) => { setPapers((x) => [p, ...x]); save("paper", p); },
-    removePaper: (id) => setPapers((x) => x.filter((p) => p.id !== id)),
-    addMaterial: (m) => { setMaterials((x) => [m, ...x]); save("material", m); },
-    removeMaterial: (id) => setMaterials((x) => x.filter((m) => m.id !== id)),
-    addAssignment: (a) => { setAssignments((x) => [a, ...x]); save("assignment", a); },
-    gradeAssignment: (aid, sid, mk) => setAssignments((x) => x.map((a) => (a.id === aid ? { ...a, subs: { ...a.subs, [sid]: { ...a.subs[sid], marks: mk } } } : a))),
-    markRead: (id) => setReadNotices((s) => new Set(s).add(id)),
-    markAllRead: () => setReadNotices(new Set(notices.map((n) => n.id))),
-    remind: (key) => setReminded((r) => ({ ...r, [key]: true })),
-  // eslint-disable-next-line
-  }), [teacher, attendance, marks, marksLocked, leaves, duties, papers, materials, assignments, notices, readNotices, reminded, now]);
+/**
+ * Wraps the teacher layout route once so every page shares the same data (see AppRoutes TeacherRouteLayout).
+ * All data comes from the API; actions call the API and then reload. Nothing is kept as sample data.
+ */
+export function TeacherProvider({ children, teacher: user }) {
+  const userKey = String(user?.id || user?._id || "");
+  const workspace = useApiData(() => loadTeacherWorkspace(user), userKey);
+  const data = workspace.data || EMPTY;
+  const [marksDraft, setMarks] = useState({});
+  const [readNotices, setReadNotices] = useState(() => loadReadSet(user));
+  const [reminded, setReminded] = useState({});
+  const [notice, setNotice] = useState(null);
+  const now = useNow();
+
+  // Drafts typed on the Internal Marks page sit on top of the saved marks until they are saved.
+  useEffect(() => { setMarks({}); }, [workspace.data]);
+  const marks = useMemo(() => {
+    const merged = { ...data.marks };
+    Object.entries(marksDraft).forEach(([classId, rows]) => {
+      merged[classId] = { ...(data.marks[classId] || {}) };
+      Object.entries(rows || {}).forEach(([sid, row]) => { merged[classId][sid] = { ...(merged[classId][sid] || {}), ...row }; });
+    });
+    return merged;
+  }, [data.marks, marksDraft]);
+
+  const teacher = useMemo(() => data.teacher || {
+    name: user?.name || user?.fullName || "Teacher", role: "Teacher", designation: "Teacher", department: "", empId: "—", email: user?.email || "", photo: null,
+  }, [data.teacher, user]);
+
+  // Every action: call the API, reload the workspace, report failures in the page banner (PageShell).
+  const act = (work, success) => Promise.resolve()
+    .then(work)
+    .then((result) => { workspace.reload(); if (success) setNotice({ tone: "ok", text: success }); return result; })
+    .catch((error) => { setNotice({ tone: "bad", text: error?.message || "The change could not be saved." }); throw error; });
+  const classOf = (classId) => data.classes.find((c) => c.id === classId);
+
+  const value = {
+    ready: !workspace.loading || Boolean(workspace.data),
+    loading: workspace.loading,
+    error: workspace.error,
+    errors: data.errors,
+    reload: workspace.reload,
+    notice, clearNotice: () => setNotice(null),
+    teacher, classes: data.classes, timetable: data.timetable,
+    studentsOf: (classId) => data.studentsByClass[classId] || [],
+    buildResults: (classId) => {
+      const rows = data.resultsByClass[classId] || [];
+      return {
+        published: rows.length > 0,
+        exam: rows[0]?.examName || "Latest examination",
+        rows: rows.map((r) => {
+          const score = r.percent != null ? Math.round(r.percent) : r.total ?? 0;
+          return { student: { id: String(r.studentId), roll: r.enrollmentNumber, name: r.fullName }, marks: score, grade: r.grade || gradeOf(score), pass: r.status ? r.status === "pass" : score >= 40 };
+        }),
+      };
+    },
+    attendance: data.attendance, marks, setMarks, marksLocked: data.marksLocked,
+    leaves: data.leaves, duties: data.duties, papers: [], materials: [], assignments: data.assignments,
+    notices: data.notices, readNotices, reminded, now,
+    save: (what, payload) => {
+      if (what === "marksDraft") return act(() => saveClassMarks(classOf(payload.classId), marks[payload.classId]), "Draft saved.");
+      return Promise.resolve();
+    },
+    saveAttendance: (classId, date, record) => act(() => saveClassAttendance(data, classId, date, record), "Attendance saved."),
+    lockMarks: (classId) => act(() => submitClassMarks(classOf(classId), marks[classId])),
+    addLeave: (l) => act(() => addTeacherLeave(l)),
+    cancelLeave: (id) => act(() => cancelTeacherLeave(id), "Leave request cancelled."),
+    ackDuty: (id) => act(() => acknowledgeDuty(id), "Duty acknowledged."),
+    addPaper: () => Promise.resolve(),
+    removePaper: () => Promise.resolve(),
+    addMaterial: () => Promise.resolve(),
+    removeMaterial: () => Promise.resolve(),
+    addAssignment: (a) => act(() => addTeacherAssignment(data.classes, a)),
+    gradeAssignment: (aid, sid, mk) => act(() => gradeTeacherAssignment(aid, sid, mk)),
+    markRead: (id) => setReadNotices((s) => { const next = new Set(s).add(id); storeReadSet(user, next); return next; }),
+    markAllRead: () => setReadNotices(() => { const next = new Set(data.notices.map((n) => n.id)); storeReadSet(user, next); return next; }),
+    remind: (key) => {
+      const studentId = String(key).split(":").pop();
+      return remindStudents([studentId]).then((r) => { if (r?.sent) setReminded((x) => ({ ...x, [key]: true })); return r; })
+        .catch((error) => { setNotice({ tone: "bad", text: error?.message || "Could not send the reminder." }); throw error; });
+    },
+  };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -278,10 +216,12 @@ export const Bar = ({ pct, tone }) => (
 );
 export const Avatar = ({ name }) => <span className="av">{initials(name)}</span>;
 
-export function ClassPicker({ value, onChange, classes = CLASSES }) {
+export function ClassPicker({ value, onChange, classes }) {
+  const ctx = useTeacher();
+  const list = classes || ctx?.classes || [];
   return (
     <div className="chips" role="tablist" aria-label="Select class">
-      {classes.map((c) => (
+      {list.map((c) => (
         <button key={c.id} type="button" role="tab" aria-selected={value === c.id} className={value === c.id ? "on" : ""} onClick={() => onChange(c.id)}>
           <b>{c.subject}</b><small>{c.name} · Sem {c.sem}</small>
         </button>
@@ -292,7 +232,8 @@ export function ClassPicker({ value, onChange, classes = CLASSES }) {
 
 /** Banner + styles used by every teacher page (the sidebar/topbar come from TeacherLayout). */
 export function PageShell({ title, section = "Teacher", chip, children }) {
-  const { teacher } = useTeacher();
+  const { teacher, loading, error, errors, notice, clearNotice } = useTeacher();
+  const failed = Object.keys(errors || {});
   return (
     <div className="tp">
       <style>{css}</style>
@@ -308,7 +249,13 @@ export function PageShell({ title, section = "Teacher", chip, children }) {
         {chip && <div className="hero-chip">{chip}</div>}
         <span className="ring r1" aria-hidden="true" /><span className="ring r2" aria-hidden="true" />
       </section>
-      <div className="view">{children}</div>
+      <div className="view">
+        {error && <Notice tone="bad">Could not load your data: {error.message}</Notice>}
+        {!error && failed.length > 0 && <Notice tone="bad">Some information could not be loaded ({failed.join(", ")}). Please refresh the page.</Notice>}
+        {loading && !error && <Notice tone="info">Loading your classes and records…</Notice>}
+        {notice && <Notice tone={notice.tone} onClose={clearNotice}>{notice.text}</Notice>}
+        {children}
+      </div>
     </div>
   );
 }

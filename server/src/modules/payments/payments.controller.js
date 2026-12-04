@@ -1,7 +1,8 @@
 import asyncHandler from '../../utils/asyncHandler.js';
 import {
-  createOrder, verifyPayment, orderReply, getOwnPayment, listPayments, getReceipt,
+  createOrder, verifyPayment, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt,
 } from './payments.service.js';
+import { toCsv } from '../reports/reports.csv.js';
 import { handleWebhook } from './webhook.service.js';
 import { requestRefund, decideRefund, retryRefund, listRefunds, refundToClient } from './refunds.service.js';
 import {
@@ -32,6 +33,15 @@ const getPayments = asyncHandler(async (req, res) => {
   const q = parse(listQuery, req.query);
   const result = await listPayments(req, q);
   ok(req, res, result.rows, 200, paged(result));
+});
+
+// GET /api/v1/payments/export?purpose=admission|exam&status=   (CSV, needs the "export" permission for that purpose)
+const getPaymentsExport = asyncHandler(async (req, res) => {
+  const q = parse(listQuery, req.query);
+  const rows = await exportPayments(req, q);
+  res.status(200).type('text/csv')
+    .set('Content-Disposition', `attachment; filename="${q.purpose}-payments.csv"`)
+    .send(toCsv(rows));
 });
 
 // GET /api/v1/payments/:id
@@ -85,6 +95,6 @@ const getRefunds = asyncHandler(async (req, res) => {
 });
 
 export {
-  postOrder, postVerify, getPayments, getPayment, getPaymentReceipt, postWebhook,
+  postOrder, postVerify, getPayments, getPaymentsExport, getPayment, getPaymentReceipt, postWebhook,
   postRefund, postRefundDecision, postRefundRetry, getRefunds,
 };

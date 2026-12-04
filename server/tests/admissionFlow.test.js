@@ -286,6 +286,20 @@ function wireFakes() {
     documents[String(row._id)] = row;
     return hydrateDocument(row);
   };
+  // The list asks for document counts per application and status (one $group stage).
+  AdmissionDocument.aggregate = async ([{ $match }]) => {
+    const wanted = new Set(($match.applicationId.$in || []).map(String));
+    const groups = new Map();
+    for (const doc of Object.values(documents)) {
+      if (!wanted.has(String(doc.applicationId))) continue;
+      const key = `${doc.applicationId}|${doc.status}`;
+      if (!groups.has(key)) groups.set(key, { _id: { a: doc.applicationId, s: doc.status }, n: 0 });
+      groups.get(key).n += 1;
+    }
+    return [...groups.values()];
+  };
+  AdmissionDocument.distinct = async (field, filter) =>
+    [...new Set(Object.values(documents).filter((row) => matches(row, filter)).map((row) => row[field]))];
   AdmissionDocument.requiredFor = async () => [{ type: 'photo', why: 'everyone' }];
   AdmissionDocument.missingRequired = async (applicationId) =>
     documentsOf(applicationId).some((doc) => doc.type === 'photo') ? [] : ['photo'];

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Users, ClipboardCheck, ArrowRight, BookOpen, Clock } from "lucide-react";
-import { Card, Pill, Bar, Empty, PageShell, useTeacher, CLASSES, TIMETABLE, DAYS, ROUTES, studentsOf, studentStats, mins, t12, classLabel } from "./TeacherShared";
+import { Card, Pill, Bar, Empty, PageShell, useTeacher, DAYS, ROUTES, studentStats, mins, t12, classLabel, EMPTY_CLASS } from "./TeacherShared";
 
 export default function ClassList() {
+  const { classes: CLASSES, timetable: TIMETABLE, studentsOf } = useTeacher();
   const go = useNavigate();
   const { attendance, now } = useTeacher();
   const [q, setQ] = useState("");

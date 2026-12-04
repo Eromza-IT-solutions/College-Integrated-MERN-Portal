@@ -1,0 +1,102 @@
+[
+  {
+    "label": "Registration UI accepts 8 character password but server rejects it",
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\nImportant Instructions for Students\n1\n\nPlease enter your mobile number and email id carefully.\n\n2\n\nYou will receive OTP on your mobile number and email id after filling this form to verify your details.\n\n3\n\nAfter verifying your details with OTP, your account will be activated and you will receive SMS confirmation.\n\n4\n\nOTP received on your mobile number and email id will get expired in 30 minutes.\n\n5\n\nIf you have received OTP & didn't use it within 30 minutes, use \"Forget ID\" link in Login Menu page to activate your account.\n\n6\n\nPlease keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.\n\n7\n\nIf you have already tried registering and did not receive any SMS/OTP, you can recover your account using \"Forget ID\" link in login menu.\n\n8\n\nSpecial symbols such as (#, !, $, &, *, .,) are not allowed in password.\n\nStudent Registration\n\nCreate your account to access the college portal.\n\nUse at least 12 characters\nNAME *\nEMAIL *\nMOBILE NUMBER *\nBIRTH DATE (DD/MM/YYYY) *\nPASSWORD *\nSpecial symbols (&, !, #, *, ), ^,) are not allowed\nCAPTCHA *\nCaptcha does not match the image.\n0\n2\n1\n4\n6\nRefresh Captcha\nAt least 8 characters\nLetters and numbers\nNo special symbols (# ! $ & * . , ^ ( ))\nClick to Register\nClick to Clear\nIf Already Registered Click to Login\nIf Forgot Password Click to Recover\n\n© 2026 M.C.E. Society’s Abeda Inamdar Senior College",
+    "api": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"289ad2a4-ccbc-403f-8e11-20f00fcc22cd\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"a9d9dc0d-c706-4a6f-ada4-414351a4e216\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/register",
+        "status": 204
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/register",
+        "status": 400,
+        "body": "{\"success\":false,\"error\":{\"code\":\"WEAK_PASSWORD\",\"message\":\"Use at least 12 characters\",\"errors\":[{\"field\":\"password\",\"message\":\"Use at least 12 characters\"}]},\"meta\":{\"requestId\":\"6c38c8f0-d0f9-4eca-aa7d-02dafb1d6880\"}}"
+      }
+    ]
+  },
+  {
+    "label": "Unknown user login",
+    "text": "Back to Home\n\nM.C.E. SOCIETY’S\n\nAbeda Inamdar\nSenior College\n\nWelcome to the college portal. Sign in to access your dashboard.\n\nNAAC Grade A\n\nAccredited institution\n\nAffiliated to SPPU\n\nArts, Science & Commerce (Autonomous)\n\nSince 1948\n\nM.C.E. Society, Pune\n\n“Read to Lead”\n\nWelcome Back\n\nSign in to access your dashboard.\n\nInvalid credentials. Please check your details and try again.\nUSERNAME OR EMAIL\nPASSWORD\nForgot Password?\nRemember me\nSign In\n\nDon’t have an account? Contact Admin\n\n© 2026 M.C.E. Society’s Abeda Inamdar Senior College",
+    "api": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"5a5c98cf-915c-40e8-bbc2-64fd5099cb4d\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"ae90bd68-3561-41ee-8c0e-8ff9047e3e13\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/login",
+        "status": 204
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/login",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_CREDENTIALS\",\"message\":\"Invalid credentials. Please check your details and try again.\"},\"meta\":{\"requestId\":\"333d911d-162e-4843-aa90-18476b7a1843\"}}"
+      }
+    ]
+  },
+  {
+    "label": "Invalid reset token",
+    "text": "Reset password\n\nUse 12-128 characters, mixing letters, numbers and symbols.\n\nThis reset link is invalid or has expired. Please request a new one.\n\nChange password\nBack to sign in",
+    "api": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"6c013a72-6f97-4a3b-8591-5304dcd0c68a\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"d0a7986c-f05a-4f55-a52c-21d12a6c62f9\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/reset-password",
+        "status": 204
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/reset-password",
+        "status": 400,
+        "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_OR_EXPIRED_TOKEN\",\"message\":\"This reset link is invalid or has expired. Please request a new one.\"},\"meta\":{\"requestId\":\"5080d6a7-592a-41f6-baf4-084a029d0662\"}}"
+      }
+    ]
+  },
+  {
+    "label": "Short contact message rejected by backend; field error hidden",
+    "text": "Back to Home\nCONTACT US\nOpen in Maps\nAddress and Contact Details\nAbeda Inamdar College,\n\n2390-B, K.B. Hidayatullah Road,\nAzam Campus, Camp,\nPune 411001\nMaharashtra, India.\n\nDr. Shaila Bootwala\n\nPrincipal\n\nprin-aisc@azamcampus.org\n\nMs. Vaisahli Prabhune,\n\nConvenor, Anti Ragging Cell\n\n9850093225\n\nvaishaliprabhune@azamcampus.org\n\nProf. Gauri Devasthale\n\nNodal Officer\n\n+91-9822418705\n\ndgauri1972@yahoo.co.in\n\nIGNOU CENTER\n\nOffice\n\nFOR IGNOU RELATED QUERIES CONTACT ONLY : DR IBRAHIM JAHAGIRDAR : 9209194303\n\n020-26441644\n\nContact between : 12:00 Noon to 03:00 PM\n\nEnquiry form\nNAME *\nEMAIL *\nMOBILE NUMBER *\nSELECT SUBJECT *\nSelect Subject\nAdmission\nExamination\nFees / Payment\nScholarship\nIGNOU\nAnti Ragging\nOther\nMESSAGE *\nInvalid request\nSubmit",
+    "api": [
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"baa62261-aab1-471d-87e7-3409eec92edc\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/auth/me",
+        "status": 401,
+        "body": "{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Please sign in.\"},\"meta\":{\"requestId\":\"7986b5e6-7245-44d6-a7a9-e6fa43c525bf\"}}"
+      },
+      {
+        "url": "http://localhost:5000/api/v1/enquiries",
+        "status": 204
+      },
+      {
+        "url": "http://localhost:5000/api/v1/enquiries",
+        "status": 400,
+        "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Invalid request\",\"errors\":[{\"field\":\"message\",\"message\":\"Please write at least 10 characters\"}]},\"meta\":{\"requestId\":\"22e99dbc-5808-4906-9400-60d0456ad799\"}}"
+      }
+    ]
+  }
+]

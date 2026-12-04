@@ -133,7 +133,9 @@ describe("super admin secondary routes", () => {
 describe("HOD routes", () => {
   it("renders the department info route", async () => {
     renderRoute("hod", "/hod/department");
-    await expectPageHeading("Department Information");
+    await expectPageText(
+      /Maintain department details, facilities and contact information\./
+    );
   });
 
   it("renders the manage teachers route", async () => {
@@ -176,15 +178,9 @@ const roleSecondaryRoutes = [
   ["student", "/student/results", "Results"],
   ["student", "/student/fees", "Fees"],
   ["student", "/student/notices", "Notices"],
-  ["applicant", "/applicant/application", "My Application"],
-  ["applicant", "/applicant/documents", "Documents"],
-  ["applicant", "/applicant/status", "Application Status"],
-  ["applicant", "/applicant/payments", "Payments"],
-  ["applicant", "/applicant/notifications", "Notifications"],
-  ["applicant", "/applicant/profile", "Profile"],
 ];
 
-describe("teacher, student, and applicant secondary routes", () => {
+describe("teacher and student secondary routes", () => {
   it.each(roleSecondaryRoutes)(
     "renders %s route %s",
     async (role, path, heading) => {
@@ -211,8 +207,14 @@ describe("role dashboard routes", () => {
     await expectPageHeading("Student Dashboard");
   });
 
-  it("renders the applicant dashboard route", async () => {
+  // Applicants have no separate dashboard any more: they use the student portal (admission form, fee payment).
+  it("sends an applicant to the student dashboard", async () => {
+    renderRoute("applicant", "/student/dashboard");
+    await expectPageHeading("Student Dashboard");
+  });
+
+  it("redirects old applicant links to the student dashboard", async () => {
     renderRoute("applicant", "/applicant/dashboard");
-    await expectPageHeading("Applicant Dashboard");
+    await expectPageHeading("Student Dashboard");
   });
 });

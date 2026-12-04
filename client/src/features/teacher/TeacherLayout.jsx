@@ -3,6 +3,8 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import TeacherSidebar, { TEACHER_MENU } from "./TeacherSidebar";
 import TeacherTopbar from "./TeacherTopbar";
 import { useAuth } from "../../hooks/useAuth";
+import { useNotifications } from "../../hooks/useNotifications";
+import { useTeacher } from "./TeacherShared";
 const DEFAULT_TEACHER = { name: "Teacher Name", role: "Teacher" };
 const TEACHER_SEARCH_ITEMS = TEACHER_MENU.flatMap((item) =>
   item.children
@@ -33,8 +35,12 @@ const TEACHER_PAGES = TEACHER_MENU.flatMap((item) =>
  *   </Route>
  */
 // export default function TeacherLayout({ teacher = DEFAULT_TEACHER, notifications = [], onLogout }) {
-export default function TeacherLayout({ teacher = DEFAULT_TEACHER, notifications = [] }) {
+export default function TeacherLayout({ teacher: authTeacher = DEFAULT_TEACHER }) {
   const navigate = useNavigate();
+  // Name and department come from the teacher's own records; the bell shows their unread notifications.
+  const workspace = useTeacher();
+  const teacher = workspace?.teacher || { name: authTeacher?.name || authTeacher?.fullName };
+  const { items: notifications } = useNotifications();
   const { logout: authLogout } = useAuth();
   const { pathname } = useLocation();
   const currentPage = TEACHER_PAGES.find((page) => page.to === pathname);
@@ -91,7 +97,7 @@ const logout = async () => {
   onNavigate={(path) => navigate(path)}
 />
         <main id="teacher-main" className="tl-content" ref={content} tabIndex={-1}>
-          <Outlet />
+          <Outlet key={workspace?.ready ? "ready" : "loading"} />
         </main>
       </div>
     </div>
