@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { GraduationCap, ArrowLeft, ListChecks, ArrowRight, Info } from "lucide-react";
 
  import StudentRegistration from "./StudentRegistration"; // <-- your existing registration page
@@ -124,6 +125,7 @@ export function StudentInstructions({ onContinue, onBack }) {
  */
 export default function StudentRegisterFlow() {
   const [accepted, setAccepted] = useState(false);
+  const navigate = useNavigate();
 
   if (!accepted) {
     return (
@@ -137,7 +139,7 @@ export default function StudentRegisterFlow() {
     );
   }
 
-  return <StudentRegistration />;
+  return <StudentRegistration onRecover={() => navigate("/forgot-password")} />;
 }
 
 const css = `

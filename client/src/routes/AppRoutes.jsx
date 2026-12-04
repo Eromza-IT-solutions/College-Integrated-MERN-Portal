@@ -65,6 +65,7 @@ const ScienceDepartmentsPage = lazy(
 const LoginRoute = lazy(() => import("./LoginRoute"));
 const ForgotPassword = lazy(() => import("../features/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../features/auth/ResetPassword"));
+const ChangePassword = lazy(() => import("../features/auth/ChangePassword"));
 const StudentRegistration = lazy(
   () => import("../features/admissions/StudentRegistration"),
 );
@@ -370,6 +371,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/change-password" element={<ChangePassword />} />
         <Route path="/student-register" element={<StudentRegisterFlow />} />
         <Route path="/verify-email" element={<StudentRegistration />} />
         <Route path="/teacher-login" element={<TeacherLogin />} />

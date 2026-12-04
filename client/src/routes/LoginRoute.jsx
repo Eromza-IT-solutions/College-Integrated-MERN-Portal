@@ -11,13 +11,17 @@ export default function LoginRoute() {
 
   const handleLogin = async (credentials) => {
     const nextUser = await login(credentials);
+    if (nextUser.mustChangePassword) {
+      navigate("/change-password", { replace: true });
+      return;
+    }
     navigate(from ?? getRoleHome(nextUser.role), { replace: true });
   };
 
   if (loading) return null;
 
   if (user) {
-    return <Navigate to={getRoleHome(user.role)} replace />;
+    return <Navigate to={user.mustChangePassword ? "/change-password" : getRoleHome(user.role)} replace />;
   }
 
   return <Login onLogin={handleLogin} />;
