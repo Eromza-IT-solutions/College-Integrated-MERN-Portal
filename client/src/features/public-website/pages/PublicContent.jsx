@@ -15,7 +15,7 @@ import { formatDate } from "../../../utils/format";
 
 function Shell({ children }) {
   return (
-    <div className="min-h-screen bg-eromza-bg">
+    <div className="min-h-screen w-full overflow-x-clip bg-eromza-bg">
       <header className="border-b border-eromza-border bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <Link to="/" className="text-sm font-semibold text-eromza-text">

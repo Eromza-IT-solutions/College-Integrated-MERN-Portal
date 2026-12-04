@@ -80,7 +80,7 @@ export default function ExamAdminLayout() {
     pageNames[location.pathname] || "Examination Administration";
 
   return (
-    <div className="min-h-screen bg-[#DBE9F5]/50 text-slate-800">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#DBE9F5]/50 text-slate-800">
       <style>{`
         @keyframes aiscFadeIn {
           from { opacity: 0; transform: translateY(10px); }
@@ -309,7 +309,7 @@ export default function ExamAdminLayout() {
       </aside>
 
       {/* Main area */}
-      <div className="min-h-screen min-w-0 lg:pl-[278px]">
+      <div className="min-h-screen min-w-0 overflow-x-clip lg:pl-[278px]">
         {/* Header */}
         <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 border-b border-[#14264B]/[0.07] bg-white/90 px-4 shadow-[0_4px_25px_rgba(20,38,75,0.04)] backdrop-blur-xl sm:px-7 lg:px-9">
           <div className="flex min-w-0 items-center gap-3">

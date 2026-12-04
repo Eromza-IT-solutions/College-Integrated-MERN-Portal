@@ -19,7 +19,7 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen bg-eromza-bg">
+    <div className="min-h-screen w-full overflow-x-clip bg-eromza-bg">
       <a
         href="#main-content"
         className="sr-only z-50 rounded-lg bg-eromza-sidebar px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -35,13 +35,13 @@ export default function AppLayout() {
         navItems={navItems}
       />
 
-      <div className={`min-h-screen transition-[padding] duration-200 ${contentOffset}`}>
+      <div className={`min-h-screen min-w-0 overflow-x-clip transition-[padding] duration-200 ${contentOffset}`}>
         <Header
           onMenuClick={() => setSidebarOpen(true)}
           navItems={navItems}
         />
 
-        <main id="main-content" className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main-content" className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </main>
       </div>

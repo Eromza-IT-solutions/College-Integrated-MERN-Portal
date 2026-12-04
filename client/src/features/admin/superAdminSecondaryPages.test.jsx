@@ -35,11 +35,17 @@ describe("super admin secondary pages", () => {
     // expect(
     //   screen.getByRole("heading", { name: "User Growth" }),
     // ).toBeInTheDocument();
+    // expect(
+    //   screen.getByRole("heading", { name: "Reports & Analytics" }),
+    // ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Reports & Analytics" }),
+      screen.getByRole("heading", { name: "Department report" }),
     ).toBeInTheDocument();
     // expect(screen.getByText(/Report Types/)).toBeInTheDocument();
-    expect(screen.getByText("Departments")).toBeInTheDocument();
+    // expect(screen.getByText("Departments")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Departments" }),
+    ).toBeInTheDocument();
   });
 
   it("renders audit logs", () => {

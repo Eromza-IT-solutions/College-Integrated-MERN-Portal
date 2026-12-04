@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import president from "../../../assets/images/president-inamdar.jpg";
 import abedaInamdar from "../../../assets/images/abeda-inamdar.jpg";
 import principal from "../../../assets/images/principal-bootwala.jpg";
@@ -35,9 +37,10 @@ const LEADERS = [
     name: "Mrs. Abeda Inamdar",
     role: "President (M.C.E. Society), Founder Abeda Inamdar Senior College",
     text: [
-      "She has keen interest in Education, particularly Women’s Education. For this reason she has donated a huge amount for establishing Abeda Inamdar Junior College for Girls and Abeda Inamdar Senior College for Girls at Pune, where at present 10,000 girls are taking education in Arts, Science, Commerce and Computer faculty. Member Committee on Girls Education: National Commission for Minority Educational Institution, New Delhi. Senate Member - Swami Ramanand Teerth Marathwada University, Nanded. Ex Senate Member of University of Pune. Managing Trustee & Past President - Poona Women’s Council. Vice President - University Women’s Association.",
+      "She has keen interest in Education, particularly Women’s Education. For this reason she has donated a huge amount for establishing Abeda Inamdar Junior College for Girls and Abeda Inamdar Senior College for Girls at Pune, where at present 10,000 girls are taking education in Arts, Science, Commerce and Computer faculty. Member Committee on Girls Education: National Commission for Minority Educational Institution, New Delhi. Senate Member - Swami Ramanand Teerth Marathwada University, Nanded. Ex Senate Member of University of Pune. Managing Trustee & Past President - Poona Women's Council. Vice President - University Women's Association.",
     ],
-    cta: "Read More",
+    // cta: "Read More",
+    cta: "",
   },
   {
     id: "principal-message",
@@ -47,7 +50,8 @@ const LEADERS = [
     text: [
       "We at M.C.E. Society's Abeda Inamdar Senior College believe in the philosophy 'to educate is to empower'. The mission statement of the college - 'Read to Lead' is truly emblematic of this philosophy. Empowerment, however, requires more than academic excellence. In today's competitive and demanding world, our students must also excel in sports and extracurricular activities. These will equip them with the necessary soft skills to go that extra mile. The college makes every possible attempt to synergize this into the education process. The highly efficient teaching staff ensures academic excellence. Well equipped library, sports complex and laboratories ensure an environment conducive to learning. Cultural gatherings, sports tournaments, publication of bulletins, exhibitions, and seminars and so on all find their way into the academic calendar of our college. The college also fulfills its social obligations through the activities of its vibrant NSS Unit.",
     ],
-    cta: "Read More",
+    // cta: "Read More",
+    cta: "",
   },
 ];
 
@@ -119,12 +123,62 @@ const PILLARS = [
   },
 ];
 
+const INSTITUTIONAL = [
+  {
+    id: "graduate-attributes",
+    title: "Graduate Attributes",
+    items: [
+      "Disciplinary knowledge and professional competence in the chosen field of study.",
+      "Critical thinking, problem-solving and a spirit of inquiry.",
+      "Effective communication, digital literacy and the ability to work in teams.",
+      "Ethical awareness, social responsibility and respect for diversity.",
+      "Leadership, adaptability and a commitment to lifelong learning.",
+    ],
+  },
+  {
+    id: "statutory-body",
+    title: "Statutory Body",
+    items: [
+      "The college is governed by the Maharashtra Cosmopolitan Education Society (M.C.E. Society).",
+      "Academic programmes are conducted in accordance with the affiliating university and statutory education authorities.",
+      "Statutory committees, including the IQAC and student welfare bodies, support institutional governance and compliance.",
+    ],
+  },
+  {
+    id: "alumni-association",
+    title: "Alumni Association",
+    items: [
+      "The Alumni Association maintains a lifelong connection between former students and the college.",
+      "It supports mentoring, networking and career guidance for current students.",
+      "Alumni contribute to academic, cultural and community initiatives of the college.",
+    ],
+  },
+];
+
 const NEWS = [
   "Admission Open for 2026–27",
   "Exam Fee Waiver Scheme for Students Resident of Drought-Affected Talukas (Academic Year 2026–27)",
 ];
 
 export default function CollegeHome() {
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return undefined;
+
+    const id = hash.replace(/^#/, "");
+    if (!id) return undefined;
+
+    const timer = window.setTimeout(() => {
+      const section = document.getElementById(id);
+      if (section && typeof section.scrollIntoView === "function") {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [hash]);
+
   return (
     <div className="aisc">
       <style>{css}</style>
@@ -191,7 +245,8 @@ export default function CollegeHome() {
                   <h3>{p.name}</h3>
                   <h4>{p.role}</h4>
                   {p.text.map((t, i) => <p key={i}>{t}</p>)}
-                  <a className="btn sm" href={`/about-us#${p.id}`}>{p.cta} <ChevronsRight size={14} /></a>
+                  {/* <a className="btn sm" href={`/about#${p.id}`}>{p.cta} <ChevronsRight size={14} /></a> */}
+                  {p.cta && <a className="btn sm" href={`/about#${p.id}`}>{p.cta} <ChevronsRight size={14} /></a>}
                 </div>
               </article>
             ))}
@@ -218,6 +273,18 @@ export default function CollegeHome() {
         <section className="sec">
           <div className="wrap pillars">
             {PILLARS.map((p) => (
+              <div id={p.id} className="pillar" key={p.id}>
+                <h3>{p.title}</h3>
+                <ul>{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* graduate attributes, statutory body, alumni association */}
+        <section className="sec alt">
+          <div className="wrap pillars">
+            {INSTITUTIONAL.map((p) => (
               <div id={p.id} className="pillar" key={p.id}>
                 <h3>{p.title}</h3>
                 <ul>{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
@@ -255,7 +322,8 @@ export default function CollegeHome() {
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Playfair+Display:wght@600;700&display=swap');
 .aisc{--red:#a51c30;--navy:#1d3567;--gold:#e3b82b;--bg:#f2f2f2;--ink:#3a3f4f;--mut:#6b7080;
-  font-family:'Open Sans',system-ui,sans-serif;color:var(--ink);background:#fff;line-height:1.7}
+  font-family:'Open Sans',system-ui,sans-serif;color:var(--ink);background:#fff;line-height:1.7;
+  width:100%;max-width:100%;overflow-x:clip}
 .aisc *{box-sizing:border-box}
 .aisc a{color:inherit;text-decoration:none}
 .aisc .wrap{width:min(1180px,100%);margin:0 auto;padding:0 20px}

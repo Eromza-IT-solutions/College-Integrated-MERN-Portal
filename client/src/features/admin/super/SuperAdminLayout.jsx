@@ -28,7 +28,7 @@ export default function SuperAdminLayout() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen w-full overflow-x-clip">
     <SuperAdmin_Sidebar
   activeItem={activeItem}
   onNavigate={(item) => navigate(`${BASE_PATH}${item.path}`)}
@@ -37,7 +37,7 @@ export default function SuperAdminLayout() {
 
 <SuperAdmin_Topbar />
 
-<div className="lg:pl-64 pt-24">
+<div className="min-w-0 overflow-x-clip pt-24 lg:pl-64">
   <Outlet />
 </div>
     </div>
