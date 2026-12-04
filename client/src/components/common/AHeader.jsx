@@ -6,35 +6,19 @@ import {
   UserRound,
   LogOut,
 } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import NotificationBell from "./NotificationBell";
 import { useAuth } from "../../hooks/useAuth";
 import { getRoleLabel } from "../../config/roles";
 import { getInitials } from "../../utils/initials";
 
-export default function AHeader({
-  onMenuClick,
-  navItems = [],
-  collapsed = false,
-}) {
+export default function AHeader({ onMenuClick }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
-  const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-
-  const currentItem = navItems.find(
-    (item) =>
-      location.pathname === item.to ||
-      location.pathname.startsWith(`${item.to}/`)
-  );
-
-  const pageTitle =
-    currentItem?.label === "Dashboard"
-      ? "Admission Admin Dashboard"
-      : currentItem?.label ?? "Admission Admin Dashboard";
 
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
@@ -53,9 +37,7 @@ export default function AHeader({
     };
 
     const handleEscape = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
+      if (event.key === "Escape") setOpen(false);
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -74,12 +56,7 @@ export default function AHeader({
   };
 
   return (
-    <header
-      className={`sticky top-0 z-20 border-b border-[#E9DADA]
-      bg-gradient-to-r from-[#FAF7F3] to-[#F2DEDE]
-      transition-all duration-300
-      ${collapsed ? "lg:ml-[72px]" : "lg:ml-[240px]"}`}
-    >
+    <header className="fixed left-0 right-0 top-0 z-40 border-b border-[#E9DADA] bg-gradient-to-r from-[#FAF7F3] to-[#F2DEDE] lg:left-[240px]">
       <div className="flex min-h-[88px] items-center gap-3 px-4 sm:px-6 lg:px-8">
 
         {/* Mobile Menu */}
@@ -92,10 +69,10 @@ export default function AHeader({
           <Menu size={21} />
         </button>
 
-        {/* Page Title and Date */}
+        {/* Static Header Title and Date */}
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-serif text-xl font-bold text-[#142448] sm:text-2xl lg:text-[30px]">
-            {pageTitle}
+            College Admission Administration
           </h1>
 
           <p className="mt-1 text-xs text-[#687D9C] sm:text-sm">
@@ -137,11 +114,9 @@ export default function AHeader({
             />
           </button>
 
-          {/* Profile Dropdown Content */}
           {open && (
             <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl">
 
-              {/* Profile Details */}
               <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-4">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#84233D] text-sm font-bold text-white">
                   {getInitials(user?.name)}
@@ -158,7 +133,6 @@ export default function AHeader({
                 </div>
               </div>
 
-              {/* Current Role */}
               <div className="border-b border-gray-100 px-4 py-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 text-xs text-gray-500">
@@ -178,7 +152,6 @@ export default function AHeader({
                 )}
               </div>
 
-              {/* Sign Out */}
               <button
                 type="button"
                 onClick={handleLogout}
