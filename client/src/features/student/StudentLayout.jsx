@@ -171,8 +171,16 @@ export default function StudentLayout() {
 
         {/* Fixed Topbar */}
         <div className="shrink-0">
-         <StudentTopbar
-  title={pageTitle}
+     <StudentTopbar
+ title={
+  activePage.startsWith("admission/")
+    ? "Admission"
+    : activePage.startsWith("examinations/")
+      ? "Examinations"
+      : activePage.startsWith("payments/")
+        ? "Payments"
+        : pageTitle
+}
   student={{
     name: user?.name || "Student",
     rollNo: ex?.student?.roll || payWs.data?.student?.roll || "N/A",
