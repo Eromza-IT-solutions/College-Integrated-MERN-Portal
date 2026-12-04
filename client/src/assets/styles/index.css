@@ -28,15 +28,59 @@
 
   html {
     font-family: var(--font-sans);
+    /* Keep the app locked to the viewport so a wide child never exposes a
+       blank strip when the page is dragged sideways (trackpad/touch). */
+    max-width: 100%;
+    min-height: 100%;
+    background-color: var(--color-eromza-bg);
+    overflow-x: hidden;
+    /* Stop the browser canvas from rubber-banding past the page edges, which
+       is what shows as a white strip at the top, bottom and sides. */
+    overscroll-behavior: none;
   }
 
   body {
     margin: 0;
     min-width: 320px;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--color-eromza-bg);
     color: var(--color-eromza-text);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    /* Match the page canvas so a short page never leaves a white band. */
+    background-color: inherit;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* `clip` avoids creating a scroll container (so sticky headers keep
+     working); browsers without support fall back to `hidden` above. */
+  @supports (overflow: clip) {
+    html,
+    body,
+    #root {
+      overflow-x: clip;
+    }
+  }
+
+  /* Media can never push a layout wider than its container. */
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
   }
 
   button,

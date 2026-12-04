@@ -19,7 +19,7 @@ function WebsiteAdminLayout() {
   ];
 
   return (
-    <div className="website-admin-font min-h-screen bg-eromza-bg">
+    <div className="website-admin-font min-h-screen w-full overflow-x-clip bg-eromza-bg">
 
       {/* Font and Logout Styling */}
       <style>{`
@@ -68,7 +68,7 @@ function WebsiteAdminLayout() {
 
       {/* Main Content */}
       <main
-        className={`min-h-screen px-4 pb-6 pt-6 transition-all duration-300 sm:px-6 lg:px-8 ${
+        className={`min-h-screen w-full min-w-0 overflow-x-clip px-4 pb-6 pt-6 transition-all duration-300 sm:px-6 lg:px-8 ${
           collapsed ? "lg:ml-[72px]" : "lg:ml-[240px]"
         }`}
       >
