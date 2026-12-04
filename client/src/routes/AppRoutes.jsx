@@ -32,6 +32,9 @@ const HomePage = lazy(() => import("../features/public-website/HomePage"));
 const GalleryPage = lazy(
   () => import("../features/public-website/pages/Gallery")
 );
+const SyllabusPage = lazy(
+  () => import("../features/public-website/pages/Syllabus")
+);
 const AboutPage = lazy(
   () => import("../features/public-website/pages/About")
 );
@@ -358,6 +361,7 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/gallery" element={<GalleryPage />} />
+        <Route path="/syllabus" element={<SyllabusPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/examination" element={<ExaminationPage />} />
         <Route path="/prospectus" element={<ProspectusPage />} />

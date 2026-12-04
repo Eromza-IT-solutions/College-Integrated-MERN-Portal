@@ -1318,7 +1318,7 @@ export default function ExamAdminDashboard() {
             </div>
 
             <h1 className="exam-hero-title">
-              Examination Dashboard
+             Welcome Back !
             </h1>
 
             <div className="exam-hero-underline" />

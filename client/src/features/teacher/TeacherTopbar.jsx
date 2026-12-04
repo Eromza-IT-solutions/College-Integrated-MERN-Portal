@@ -140,7 +140,7 @@ export default function TeacherTopNavbar({
     };
   }, []);
 
-  const heading = title === "Dashboard" ? "Teacher Dashboard" : title;
+  const heading = parent || (title === "Dashboard" ? "Teacher Dashboard" : title);
   const initials = teacher.name
     .replace(/^(prof\.?|dr\.?|mr\.?|mrs\.?|ms\.?)\s+/i, "")
     .split(" ")
@@ -172,10 +172,9 @@ export default function TeacherTopNavbar({
         >
           {heading}
         </h1>
-        <p className="mt-0.5 truncate text-[13px] text-slate-500">
-          {parent && <span className="font-medium text-[#8b0f1f]">{parent} · </span>}
-          {formatToday()}
-        </p>
+      <p className="mt-0.5 truncate text-[13px] text-slate-500">
+  {formatToday()}
+</p>
       </div>
 
       {/* Search (only when searchItems is given) */}
