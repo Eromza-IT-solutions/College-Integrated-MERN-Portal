@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import PlaceholderPage from "../components/common/PlaceholderPage";
 import Loader from "../components/ui/Loader";
@@ -352,6 +352,33 @@ function RoleRedirect() {
   return <Navigate to={getRoleHome(user.role)} replace />;
 }
 
+function PublicLogoutRoute({ children }) {
+  const { user, logout } = useAuth();
+  const signedOutUserId = useRef(null);
+
+  // Visiting any public page while signed in means the user left the portal. End the
+  // server session too, so clicking "Login" asks for credentials again on shared computers.
+  useEffect(() => {
+    if (!user || signedOutUserId.current === user.id) return;
+    signedOutUserId.current = user.id;
+    void logout();
+  }, [user, logout]);
+
+  // A browser back/forward restore from the bfcache does not re-run the effect above.
+  useEffect(() => {
+    const onPageShow = (event) => {
+      if (event.persisted && user && signedOutUserId.current !== user.id) {
+        signedOutUserId.current = user.id;
+        void logout();
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [user, logout]);
+
+  return children;
+}
+
 export default function AppRoutes() {
   return (
     <Suspense
@@ -362,35 +389,36 @@ export default function AppRoutes() {
       }
     >
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/gallery" element={<GalleryPage />} />
-        <Route path="/syllabus" element={<SyllabusPage />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/examination" element={<ExaminationPage />} />
-        <Route path="/prospectus" element={<ProspectusPage />} />
-        <Route path="/notices" element={<NoticeBoardPage />} />
-        <Route path="/notices/:type/:slug" element={<ContentDetailPage />} />
-        <Route path="/pages/:slug" element={<ContentDetailPage fixedType="page" />} />
+        <Route path="/" element={<PublicLogoutRoute><HomePage /></PublicLogoutRoute>} />
+        <Route path="/gallery" element={<PublicLogoutRoute><GalleryPage /></PublicLogoutRoute>} />
+        <Route path="/about" element={<PublicLogoutRoute><AboutPage /></PublicLogoutRoute>} />
+        <Route path="/examination" element={<PublicLogoutRoute><ExaminationPage /></PublicLogoutRoute>} />
+        <Route path="/prospectus" element={<PublicLogoutRoute><ProspectusPage /></PublicLogoutRoute>} />
+        <Route path="/notices" element={<PublicLogoutRoute><NoticeBoardPage /></PublicLogoutRoute>} />
+        <Route path="/notices/:type/:slug" element={<PublicLogoutRoute><ContentDetailPage /></PublicLogoutRoute>} />
+        <Route path="/pages/:slug" element={<PublicLogoutRoute><ContentDetailPage fixedType="page" /></PublicLogoutRoute>} />
         <Route
   path="/student-instructions"
-  element={<StudentInstructionsPage />}
+  element={<PublicLogoutRoute><StudentInstructionsPage /></PublicLogoutRoute>}
 />
-        <Route path="/login" element={<LoginRoute />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/change-password" element={<ChangePassword />} />
-        <Route path="/student-register" element={<StudentRegisterFlow />} />
-        <Route path="/verify-email" element={<StudentRegistration />} />
-        <Route path="/teacher-login" element={<TeacherLogin />} />
-        <Route path="/teacher-register" element={<TeacherRegistration />} />
+        <Route path="/login" element={<PublicLogoutRoute><LoginRoute /></PublicLogoutRoute>} />
+        <Route path="/forgot-password" element={<PublicLogoutRoute><ForgotPassword /></PublicLogoutRoute>} />
+        <Route path="/reset-password" element={<PublicLogoutRoute><ResetPassword /></PublicLogoutRoute>} />
+        <Route path="/student-register" element={<PublicLogoutRoute><StudentRegisterFlow /></PublicLogoutRoute>} />
+        <Route path="/verify-email" element={<PublicLogoutRoute><StudentRegistration /></PublicLogoutRoute>} />
+        <Route path="/teacher-login" element={<PublicLogoutRoute><TeacherLogin /></PublicLogoutRoute>} />
+        <Route path="/teacher-register" element={<PublicLogoutRoute><TeacherRegistration /></PublicLogoutRoute>} />
         <Route path="/app" element={<RoleRedirect />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
-        <Route path="/departments/arts" element={<ArtsDepartmentsPage />} />
-<Route path="/departments/commerce" element={<CommerceDepartmentsPage />} />
-<Route path="/departments/science" element={<ScienceDepartmentsPage />} />
-<Route path="/iqac/naac" element={<NAACPage />} />
-<Route path="/iqac/nirf" element={<NIRFPage />} />
-<Route path="/contact" element={<ContactPage />} />
+        <Route path="/departments/arts" element={<PublicLogoutRoute><ArtsDepartmentsPage /></PublicLogoutRoute>} />
+        <Route path="/departments/arts/:deptId" element={<PublicLogoutRoute><ArtsDepartmentsPage /></PublicLogoutRoute>} />
+        <Route path="/departments/commerce" element={<PublicLogoutRoute><CommerceDepartmentsPage /></PublicLogoutRoute>} />
+        <Route path="/departments/commerce/:deptId" element={<PublicLogoutRoute><CommerceDepartmentsPage /></PublicLogoutRoute>} />
+        <Route path="/departments/science" element={<PublicLogoutRoute><ScienceDepartmentsPage /></PublicLogoutRoute>} />
+        <Route path="/departments/science/:deptId" element={<PublicLogoutRoute><ScienceDepartmentsPage /></PublicLogoutRoute>} />
+        <Route path="/iqac/naac" element={<PublicLogoutRoute><NAACPage /></PublicLogoutRoute>} />
+        <Route path="/iqac/nirf" element={<PublicLogoutRoute><NIRFPage /></PublicLogoutRoute>} />
+        <Route path="/contact" element={<PublicLogoutRoute><ContactPage /></PublicLogoutRoute>} />
         {/* The old applicant pages were removed; old links open the student portal. */}
         <Route path="/applicant/*" element={<Navigate to="/student/dashboard" replace />} />
 
