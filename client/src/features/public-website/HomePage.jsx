@@ -1038,9 +1038,15 @@ export default function CollegeHome() {
           <div>
             <h3 className="font-semibold text-white">Useful Links</h3>
             <ul className="mt-3 space-y-2">
-              {["About Us", "Admissions", "Prospectus", "Gallery", "Portal Login"].map((l) => (
-                <li key={l}>
-                  <a href="#" className="transition hover:text-white hover:underline">{l}</a>
+              {[
+                { label: "About Us", to: "/about" },
+                { label: "Admissions", to: "/student-register" },
+                { label: "Prospectus", to: "/prospectus" },
+                { label: "Gallery", to: "/gallery" },
+                { label: "Portal Login", to: "/login" },
+              ].map(({ label, to }) => (
+                <li key={to}>
+                  <Link to={to} className="transition hover:text-white hover:underline">{label}</Link>
                 </li>
               ))}
             </ul>
