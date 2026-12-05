@@ -20,7 +20,6 @@ export const TEACHER_MENU = [
       { label: "Class List", to: "/teacher/classes" },
     ],
   },
-
   {
   label: "Attendance",
   icon: ClipboardCheck,

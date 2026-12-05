@@ -859,6 +859,7 @@ export default function DailyAttendance() {
   return (
     <div className="space-y-5 pb-2 sm:space-y-6">
       {/* 1. Heading */}
+      
    <section className="relative mx-8 overflow-hidden rounded-2xl bg-[#14234b] px-5 py-6 text-white shadow-[0_1px_3px_rgba(20,35,75,0.2)] sm:px-8 sm:py-7">
         <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-24 h-64 w-64 rounded-full border border-white/20" />
         <span aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-40 hidden h-52 w-52 rounded-full border-[18px] border-white/5 md:block" />
