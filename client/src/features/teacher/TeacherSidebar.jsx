@@ -20,15 +20,15 @@ export const TEACHER_MENU = [
       { label: "Class List", to: "/teacher/classes" },
     ],
   },
-
   {
-    label: "Attendance",
-    icon: ClipboardCheck,
-    children: [
-      { label: "Attendance Report", to: "/teacher/attendance/report" },
-      { label: "Defaulter List", to: "/teacher/attendance/defaulters" },
-    ],
-  },
+  label: "Attendance",
+  icon: ClipboardCheck,
+  children: [
+    { label: "Mark Daily Attendance", to: "/teacher/attendance/daily" },
+    { label: "Attendance Report", to: "/teacher/attendance/report" },
+    { label: "Defaulter List", to: "/teacher/attendance/defaulters" },
+  ],
+},
 
   { label: "Timetable", icon: CalendarClock, to: "/teacher/timetable" },
 

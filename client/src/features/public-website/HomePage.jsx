@@ -74,16 +74,16 @@ const NAV_MENU = [
     label: "About Us",
     href: `${SITE}/about_us`,
     items: [
-     { label: "About AISC", href: "/about" },
-      { label: "About MCE Society", href:"/about" },
-      { label: "President Message", href: "/about" },
-      { label: "Vice President Message", href: "/about" },
-      { label: "Principal Message", href: "/about" },
-      { label: "Our Objective & Mission", href: "/about" },
-      { label: "Our Goals & Values", href: "/about" },
-      { label: "Graduate Attributes", href: "/about" },
-      { label: "Statutory Body", href: "/about" },
-      { label: "Alumni Association", href: "/about" },
+      { label: "About AISC", href: "/about#aisc" },
+      { label: "About MCE Society", href: "/about#mce" },
+      { label: "President Message", href: "/about#president-message" },
+      { label: "Vice President Message", href: "/about#vp-message" },
+      { label: "Principal Message", href: "/about#principal-message" },
+      { label: "Our Objective & Mission", href: "/about#objectives" },
+      { label: "Our Goals & Values", href: "/about#goal" },
+      { label: "Graduate Attributes", href: "/about#graduate-attributes" },
+      { label: "Statutory Body", href: "/about#statutory-body" },
+      { label: "Alumni Association", href: "/about#alumni-association" },
     ],
   },
   
@@ -126,6 +126,7 @@ items: [
       { label: "Exam Fee Waiver Notice 2026–27", href: `${SITE}/assets/pdf/Exam_Fee_Waiver_Notice_2026-27.pdf`, hint: "Drought-affected talukas (PDF)" },
     ],
   },
+    { label: "Syllabus", href: "/syllabus" },
   {
    label: "IQAC",
 pos: "right",
@@ -139,7 +140,7 @@ groups: [
   },
 ],
   },
-  { label: "Gallery", href: "/gallery" },
+ { label: "Gallery", href: "/gallery" },
   { label: "Contact", href: `${SITE}/contact`, pos: "right", contact: true },
 ];
 const hasDropdown = (n) => Boolean(n.items || n.groups || n.contact);
@@ -162,11 +163,11 @@ const HERO_SECONDS = 5;
 const LOGIN_MENU = [{ label: "Login", icon: LogIn, href: "/login" },
   { label: "Student Register", icon: UserPlus, href: "/student-register" },
   { label: "Teacher Login (LMS)", icon: BookOpen, href: "/teacher-login" },
-  { label: "Staff Registration (LMS)", icon: UserPlus, href: "/teacher-register", sep: true },
+  { label: "Teacher Registration (LMS)", icon: UserPlus, href: "/teacher-register", sep: true },
   { label: "Staff Login (College Login)", icon: Briefcase, href: "/login", sep: true },
-
-  { label: "Forget ID (Student)", icon: KeyRound, href: "#", sep: true },
-  { label: "Forgot Password (Student)", icon: Lock, href: "#" },
+  { label: "Management Login", icon: ShieldCheck, href: "/login" },
+  { label: "Forget ID (Student)", icon: KeyRound, href: "/forgot-password", sep: true },
+  { label: "Forgot Password (Student)", icon: Lock, href: "/forgot-password" },
 ];
 
 const STATS = [
@@ -205,10 +206,10 @@ const TOPPERS = [
 ];
 
 const EXPLORE = [
-  { icon: BookOpen, label: "Academics" },
-  { icon: GraduationCap, label: "Admissions" },
-  { icon: Users, label: "Faculty" },
-  { icon: Award, label: "Achievements" },
+  { icon: BookOpen, label: "Academics", href: "/syllabus" },
+  { icon: GraduationCap, label: "Admissions", href: "/student-instructions" },
+  { icon: Users, label: "Faculty", href: "/about" },
+  { icon: Award, label: "Achievements", href: "/gallery" },
 ];
 
 /* ───────────── SMALL PIECES ───────────── */
@@ -391,9 +392,38 @@ export default function CollegeHome() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [mobileLogin, setMobileLogin] = useState(false);
   const navRef = useRef(null);
+  const tickerTrackRef = useRef(null);
   const [openId, setOpenId] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(null);
+  const [tickerDuration, setTickerDuration] = useState(40);
   const paused = hoverPause || userPause;
+
+  // Keep the notice ticker at a calm, readable pace regardless of how many
+  // notices arrive from the server. The track holds 4 copies of the list and
+  // the animation travels 2 copies, so duration = distance / target speed.
+  useEffect(() => {
+    const track = tickerTrackRef.current;
+    if (!track || !tickerNews.length) return undefined;
+
+    const measure = () => {
+      const distance = track.scrollWidth / 2;
+      if (distance > 0) {
+        const seconds = distance / 45; // ~45px per second
+        setTickerDuration(Math.max(28, seconds));
+      }
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [tickerNews]);
 
   // Photos change every 5 seconds: 3rd → 4th → 5th → back to the 3rd
   useEffect(() => {
@@ -434,10 +464,10 @@ export default function CollegeHome() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f6f9fb] font-['Poppins',sans-serif] text-slate-700">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#f6f9fb] font-['Poppins',sans-serif] text-slate-700">
       <style>{`
         @keyframes ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
-        .ticker-track { animation: ticker 55s linear infinite; }
+        .ticker-track { animation: ticker 40s linear infinite; }
         .ticker:hover .ticker-track { animation-play-state: paused; }
         @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
         @keyframes heroIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
@@ -651,7 +681,11 @@ export default function CollegeHome() {
           <Megaphone size={14} /> LATEST NEWS
         </div>
         <div className="relative flex-1 overflow-hidden py-2.5">
-          <div className="ticker-track flex w-max gap-12 whitespace-nowrap text-xs">
+          <div
+            ref={tickerTrackRef}
+            className="ticker-track flex w-max gap-12 whitespace-nowrap text-xs"
+            style={{ animationDuration: `${tickerDuration}s` }}
+          >
             {[...tickerNews, ...tickerNews, ...tickerNews, ...tickerNews].map((n, i) => (
               <span key={i}>● {n}</span>
             ))}
@@ -713,12 +747,12 @@ export default function CollegeHome() {
             </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="#"
+              <Link
+                to="/gallery"
                 className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#c9162c] to-[#8f0014] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_-8px_rgba(201,22,44,0.8)] transition hover:-translate-y-0.5 hover:brightness-110"
               >
                 Explore College <ArrowRight size={16} />
-              </a>
+              </Link>
               <a
                 href="#admissions"
                 className="rounded-lg border border-white/60 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white hover:text-[#14234b]"
@@ -898,8 +932,8 @@ export default function CollegeHome() {
             <ul className="grid gap-4 p-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {PROGRAMMES[tab].map((p) => (
                 <li key={p}>
-                  <a
-                    href="#"
+                  <Link
+                    to="/student-register"
                     className="group flex items-center gap-4 rounded-xl border-l-4 border-[#8f0014] bg-[#f6f9fb] px-4 py-4 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg"
                   >
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#8f0014]/10 text-[#8f0014] transition group-hover:bg-[#8f0014] group-hover:text-white">
@@ -907,7 +941,7 @@ export default function CollegeHome() {
                     </span>
                     <span className="flex-1 text-sm font-semibold text-[#14234b]">{p}</span>
                     <ChevronRight size={18} className="text-[#8f0014] transition group-hover:translate-x-1" />
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -916,12 +950,12 @@ export default function CollegeHome() {
               <p className="text-sm text-slate-600">
                 Admissions are open for 2026–27. See the full details before you apply.
               </p>
-              <a
-                href="#"
+              <Link
+                to="/student-register"
                 className="inline-flex shrink-0 items-center gap-2 rounded-md bg-[#8f0014] px-7 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#6d000f]"
               >
                 View Admission Details <ArrowRight size={16} />
-              </a>
+              </Link>
             </div>
           </div>
         </Container>
@@ -966,10 +1000,10 @@ export default function CollegeHome() {
         <Container>
           <SectionHeading kicker="Discover more" title="Explore Our College" light />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {EXPLORE.map(({ icon: Icon, label }) => (
+            {EXPLORE.map(({ icon: Icon, label, href }) => (
               <a
                 key={label}
-                href="#"
+                href={href}
                 className="group flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-8 text-white transition hover:border-[#8f0014] hover:bg-[#8f0014]"
               >
                 <Icon size={32} strokeWidth={1.6} />
@@ -1004,14 +1038,15 @@ export default function CollegeHome() {
           <div>
             <h3 className="font-semibold text-white">Useful Links</h3>
             <ul className="mt-3 space-y-2">
-              {["About Us", "Admissions", "Prospectus", "Gallery", "Portal Login"].map((l) => (
-                <li key={l}>
-                  <a
-  href={l === "Gallery" ? "/gallery" : "#"}
-  className="transition hover:text-white hover:underline"
->
-  {l}
-</a>
+              {[
+                { label: "About Us", to: "/about" },
+                { label: "Admissions", to: "/student-register" },
+                { label: "Prospectus", to: "/prospectus" },
+                { label: "Gallery", to: "/gallery" },
+                { label: "Portal Login", to: "/login" },
+              ].map(({ label, to }) => (
+                <li key={to}>
+                  <Link to={to} className="transition hover:text-white hover:underline">{label}</Link>
                 </li>
               ))}
             </ul>

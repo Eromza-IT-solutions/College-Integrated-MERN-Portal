@@ -97,7 +97,7 @@ export default function HODLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f3ef]">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#f7f3ef]">
       <SuperAdmin_Sidebar
         activeItem={activeItem}
         menuItems={HOD_MENU}
@@ -113,7 +113,7 @@ export default function HODLayout() {
         roleInitials="HD"
       />
 
-      <main className="min-h-screen pt-24 lg:pl-64">
+      <main className="min-h-screen w-full min-w-0 overflow-x-clip pt-24 lg:pl-64">
         <div className="aisc-content">
           <Outlet />
         </div>

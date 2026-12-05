@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Loader2, Lock } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { resetPassword } from "../../services/authService";
 
 export default function ResetPassword() {
@@ -11,6 +11,8 @@ export default function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [show, setShow] = useState({});
+  const toggle = (name) => setShow((prev) => ({ ...prev, [name]: !prev[name] }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -59,7 +61,7 @@ export default function ResetPassword() {
             <div className={field}>
               <Lock size={18} className="text-slate-400" />
               <input
-                type="password"
+                type={show.password ? "text" : "password"}
                 aria-label="New password"
                 placeholder="New password"
                 autoComplete="new-password"
@@ -67,11 +69,19 @@ export default function ResetPassword() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="h-full w-full bg-transparent text-sm outline-none"
               />
+              <button
+                type="button"
+                onClick={() => toggle("password")}
+                aria-label={show.password ? "Hide new password" : "Show new password"}
+                className="shrink-0 rounded p-1 text-slate-400 transition hover:text-[#8f0014] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8f0014]"
+              >
+                {show.password ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </div>
             <div className={field}>
               <Lock size={18} className="text-slate-400" />
               <input
-                type="password"
+                type={show.confirm ? "text" : "password"}
                 aria-label="Confirm new password"
                 placeholder="Confirm new password"
                 autoComplete="new-password"
@@ -79,6 +89,14 @@ export default function ResetPassword() {
                 onChange={(e) => setConfirm(e.target.value)}
                 className="h-full w-full bg-transparent text-sm outline-none"
               />
+              <button
+                type="button"
+                onClick={() => toggle("confirm")}
+                aria-label={show.confirm ? "Hide confirm new password" : "Show confirm new password"}
+                className="shrink-0 rounded p-1 text-slate-400 transition hover:text-[#8f0014] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8f0014]"
+              >
+                {show.confirm ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </div>
             {error ? (
               <p role="alert" className="text-sm text-red-600">
