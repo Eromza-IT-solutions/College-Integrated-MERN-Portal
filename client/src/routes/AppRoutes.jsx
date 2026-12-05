@@ -179,7 +179,9 @@ const TeacherClasses = lazy(
 const TeacherAttendance = lazy(
   () => import("../features/teacher/AttendanceReport"),
 );
-
+const TeacherDailyAttendance = lazy(
+  () => import("../features/teacher/DailyAttendance"),
+);
 const TeacherInternalMarks = lazy(
   () => import("../features/teacher/InternalMarks")
 );
@@ -285,6 +287,7 @@ const ROLE_PAGES = {
   },
  teacher: {
   classes: TeacherClasses,
+  "attendance/daily": TeacherDailyAttendance,
   "attendance/report": TeacherAttendance,
   "attendance/defaulters": TeacherDefaulters,
   timetable: TeacherTimetable,
@@ -446,6 +449,12 @@ export default function AppRoutes() {
                     />
                   );
                 })}
+                              {role === "teacher" && (
+                <Route
+                  path="attendance/daily"
+                  element={<TeacherDailyAttendance />}
+                />
+              )}
             </Route>
           );
         })}
