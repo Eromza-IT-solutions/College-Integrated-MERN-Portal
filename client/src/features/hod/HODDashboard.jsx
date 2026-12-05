@@ -1227,8 +1227,9 @@ export default function HODDashboard() {
             </div>
 
             <h1 className="exam-hero-title">
-              Head of Department Dashboard
-            </h1>
+  Head of Department Dashboard
+</h1>
+<p>Welcome Back !</p>
 
             <div className="exam-hero-underline" />
 

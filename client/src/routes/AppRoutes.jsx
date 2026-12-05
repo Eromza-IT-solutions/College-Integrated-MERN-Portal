@@ -32,6 +32,9 @@ const HomePage = lazy(() => import("../features/public-website/HomePage"));
 const GalleryPage = lazy(
   () => import("../features/public-website/pages/Gallery")
 );
+const SyllabusPage = lazy(
+  () => import("../features/public-website/pages/Syllabus")
+);
 const AboutPage = lazy(
   () => import("../features/public-website/pages/About")
 );
@@ -65,6 +68,7 @@ const ScienceDepartmentsPage = lazy(
 const LoginRoute = lazy(() => import("./LoginRoute"));
 const ForgotPassword = lazy(() => import("../features/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../features/auth/ResetPassword"));
+const ChangePassword = lazy(() => import("../features/auth/ChangePassword"));
 const StudentRegistration = lazy(
   () => import("../features/admissions/StudentRegistration"),
 );

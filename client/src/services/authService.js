@@ -35,6 +35,12 @@ export async function logout() {
   await http.post("/auth/logout");
 }
 
+// Signed-in user replaces their password (required for accounts created by an admin with a temporary password).
+export async function changePassword({ currentPassword, newPassword }) {
+  const { data } = await http.post("/auth/change-password", { currentPassword, newPassword });
+  return data.data.message;
+}
+
 export async function forgotPassword(email) {
   const { data } = await http.post("/auth/forgot-password", { email });
   return data.data.message;

@@ -126,6 +126,7 @@ items: [
       { label: "Exam Fee Waiver Notice 2026–27", href: `${SITE}/assets/pdf/Exam_Fee_Waiver_Notice_2026-27.pdf`, hint: "Drought-affected talukas (PDF)" },
     ],
   },
+    { label: "Syllabus", href: "/syllabus" },
   {
    label: "IQAC",
 pos: "right",
@@ -139,7 +140,7 @@ groups: [
   },
 ],
   },
-  { label: "Gallery", href: "/gallery" },
+ { label: "Gallery", href: "/gallery" },
   { label: "Contact", href: `${SITE}/contact`, pos: "right", contact: true },
 ];
 const hasDropdown = (n) => Boolean(n.items || n.groups || n.contact);
@@ -165,8 +166,8 @@ const LOGIN_MENU = [{ label: "Login", icon: LogIn, href: "/login" },
   { label: "Teacher Registration (LMS)", icon: UserPlus, href: "/teacher-register", sep: true },
   { label: "Staff Login (College Login)", icon: Briefcase, href: "/login", sep: true },
   { label: "Management Login", icon: ShieldCheck, href: "/login" },
-  { label: "Forget ID (Student)", icon: KeyRound, href: "#", sep: true },
-  { label: "Forgot Password (Student)", icon: Lock, href: "#" },
+  { label: "Forget ID (Student)", icon: KeyRound, href: "/forgot-password", sep: true },
+  { label: "Forgot Password (Student)", icon: Lock, href: "/forgot-password" },
 ];
 
 const STATS = [
@@ -205,10 +206,10 @@ const TOPPERS = [
 ];
 
 const EXPLORE = [
-  { icon: BookOpen, label: "Academics" },
-  { icon: GraduationCap, label: "Admissions" },
-  { icon: Users, label: "Faculty" },
-  { icon: Award, label: "Achievements" },
+  { icon: BookOpen, label: "Academics", href: "/syllabus" },
+  { icon: GraduationCap, label: "Admissions", href: "/student-instructions" },
+  { icon: Users, label: "Faculty", href: "/about" },
+  { icon: Award, label: "Achievements", href: "/gallery" },
 ];
 
 /* ───────────── SMALL PIECES ───────────── */
@@ -999,10 +1000,10 @@ export default function CollegeHome() {
         <Container>
           <SectionHeading kicker="Discover more" title="Explore Our College" light />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {EXPLORE.map(({ icon: Icon, label }) => (
+            {EXPLORE.map(({ icon: Icon, label, href }) => (
               <a
                 key={label}
-                href="#"
+                href={href}
                 className="group flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-8 text-white transition hover:border-[#8f0014] hover:bg-[#8f0014]"
               >
                 <Icon size={32} strokeWidth={1.6} />

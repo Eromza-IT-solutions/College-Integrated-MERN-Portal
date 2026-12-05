@@ -8,8 +8,6 @@ import {
   ClipboardCheck,
   Wallet,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
   X,
   RotateCcw,
 } from "lucide-react";
@@ -19,8 +17,6 @@ import collegeLogo from "../../assets/images/image.png";
 export default function ASidebar({
   open = false,
   onClose = () => {},
-  collapsed = false,
-  onToggleCollapse = () => {},
 }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -51,17 +47,12 @@ export default function ASidebar({
       )}
 
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-screen flex-col overflow-hidden bg-[#142448] text-white shadow-xl transition-all duration-300
-        ${collapsed ? "w-[72px]" : "w-[240px]"}
+        className={`fixed left-0 top-0 z-50 flex h-screen w-[240px] flex-col overflow-hidden bg-[#142448] text-white shadow-xl transition-transform duration-300
         ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
-        {/* College Branding - Super Admin Style */}
+        {/* College Branding */}
         <div className="relative shrink-0 border-b border-white/10 px-5 pb-6 pt-8 text-center">
-          <span
-            className={`mx-auto grid place-items-center rounded-full bg-white p-1.5 shadow-lg ring-4 ring-[#f2c200]/60 ${
-              collapsed ? "h-12 w-12" : "h-20 w-20"
-            }`}
-          >
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-white p-1.5 shadow-lg ring-4 ring-[#f2c200]/60">
             <img
               src={collegeLogo}
               alt="Abeda Inamdar Senior College Logo"
@@ -69,18 +60,14 @@ export default function ASidebar({
             />
           </span>
 
-          {!collapsed && (
-            <>
-              <h1 className="mt-4 font-['Playfair_Display',serif] text-xl font-bold leading-tight">
-                Abeda Inamdar
-                <span className="block text-[#f2c200]">
-                  Senior College
-                </span>
-              </h1>
+          <h1 className="mt-4 font-['Playfair_Display',serif] text-xl font-bold leading-tight">
+            Abeda Inamdar
+            <span className="block text-[#f2c200]">
+              Senior College
+            </span>
+          </h1>
 
-              <div className="mx-auto mt-4 h-px w-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-            </>
-          )}
+          <div className="mx-auto mt-4 h-px w-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
         </div>
 
         {/* Navigation */}
@@ -94,13 +81,11 @@ export default function ASidebar({
                 to={item.to}
                 end={item.end}
                 onClick={onClose}
-                title={collapsed ? item.label : undefined}
                 className={({ isActive }) =>
-                  `group relative flex min-h-[44px] items-center rounded-xl transition-all duration-200
-                  ${collapsed ? "justify-center px-2" : "gap-3 px-3"}
+                  `group relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 transition-all duration-200
                   ${
                     isActive
-                      ? "bg-white text-[#A30D20] font-semibold shadow-sm"
+                      ? "bg-white font-semibold text-[#A30D20] shadow-sm"
                       : "text-slate-300 hover:bg-white/10 hover:text-white"
                   }`
                 }
@@ -108,7 +93,7 @@ export default function ASidebar({
                 {({ isActive }) => (
                   <>
                     {isActive && (
-                      <span className="absolute -left-3 top-2 bottom-2 w-1.5 rounded-r-full bg-[#FFC900]" />
+                      <span className="absolute -left-3 bottom-2 top-2 w-1.5 rounded-r-full bg-[#FFC900]" />
                     )}
 
                     <Icon
@@ -116,11 +101,9 @@ export default function ASidebar({
                       className={isActive ? "shrink-0 text-[#A30D20]" : "shrink-0"}
                     />
 
-                    {!collapsed && (
-                      <span className="truncate text-[13px]">
-                        {item.label}
-                      </span>
-                    )}
+                    <span className="truncate text-[13px]">
+                      {item.label}
+                    </span>
                   </>
                 )}
               </NavLink>
@@ -133,20 +116,10 @@ export default function ASidebar({
           <button
             type="button"
             onClick={handleLogout}
-            title={collapsed ? "Logout" : undefined}
-            className={`flex min-h-[44px] w-full items-center rounded-xl text-sm font-medium text-slate-300 transition hover:bg-red-500/10 hover:text-red-400
-            ${collapsed ? "justify-center" : "gap-3 px-3"}`}
+            className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-300 transition hover:bg-red-500/10 hover:text-red-400"
           >
             <LogOut size={19} />
-            {!collapsed && <span>Logout</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="mt-2 hidden min-h-[38px] w-full items-center justify-center gap-2 rounded-lg text-xs text-slate-400 hover:bg-white/10 hover:text-white lg:flex"
-          >
-            
+            <span>Logout</span>
           </button>
         </div>
       </aside>

@@ -7,7 +7,6 @@ import CSidebar from "../../../components/common/CSidebar";
 
 function WebsiteAdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
 
   const navItems = [
     { label: "Dashboard", to: "/website-admin/dashboard" },
@@ -19,25 +18,22 @@ function WebsiteAdminLayout() {
   ];
 
   return (
-    <div className="website-admin-font min-h-screen w-full overflow-x-clip bg-eromza-bg">
+    <div className="website-admin-font min-h-screen w-full overflow-x-hidden bg-eromza-bg">
 
       {/* Font and Logout Styling */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap');
 
-        /* Default Font */
         .website-admin-font {
           font-family: 'Poppins', sans-serif;
         }
 
-        /* Heading Font */
         .website-admin-font h1,
         .website-admin-font h2,
         .website-admin-font h3 {
           font-family: 'Playfair Display', serif;
         }
 
-        /* Logout Button - Solid Dark Red */
         .website-admin-font aside > div:last-child > button:first-child {
           transition: all 0.2s ease;
         }
@@ -55,24 +51,17 @@ function WebsiteAdminLayout() {
       <CSidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((prev) => !prev)}
       />
 
-      {/* Header */}
+      {/* Fixed Header */}
       <CHeader
         onMenuClick={() => setSidebarOpen(true)}
         navItems={navItems}
-        collapsed={collapsed}
       />
 
       {/* Main Content */}
-      <main
-        className={`min-h-screen w-full min-w-0 overflow-x-clip px-4 pb-6 pt-6 transition-all duration-300 sm:px-6 lg:px-8 ${
-          collapsed ? "lg:ml-[72px]" : "lg:ml-[240px]"
-        }`}
-      >
-        <div className="w-full">
+      <main className="box-border min-h-screen min-w-0 max-w-full overflow-x-hidden px-4 pb-6 pt-[112px] sm:px-6 lg:ml-[240px] lg:w-[calc(100%-240px)] lg:px-8">
+        <div className="min-w-0 w-full max-w-full">
           <Outlet />
         </div>
       </main>
