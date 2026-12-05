@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
   ChevronDown,
   AlertCircle,
   CheckCircle2,
@@ -10,6 +9,7 @@ import {
   Mail,
   Pencil,
 } from "lucide-react";
+import PublicBackButton from "../public-website/components/PublicBackButton";
 
 /*
   Add to index.html:
@@ -313,12 +313,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
       <div className="absolute -inset-6 -z-30 scale-105 bg-cover bg-center blur-[8px]" style={{ backgroundImage: `url(${campusBg})` }} aria-hidden="true" />
       <div className="absolute inset-0 -z-20 bg-gradient-to-br from-[#14234b]/85 via-[#14234b]/65 to-[#8f0014]/50" aria-hidden="true" />
 
-      <a
-        href="/"
-        className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white hover:text-[#14234b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f2c200] sm:left-8 sm:top-6"
-      >
-        <ArrowLeft size={14} /> Back to Home
-      </a>
+      <PublicBackButton />
 
       <section className="card-in w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]">
         <div className="h-1.5 bg-gradient-to-r from-[#8f0014] via-[#f2c200] to-[#8f0014]" />

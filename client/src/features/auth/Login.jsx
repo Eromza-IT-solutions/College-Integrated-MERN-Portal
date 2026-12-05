@@ -6,7 +6,6 @@ import {
   Eye,
   EyeOff,
    RefreshCw,
-  ArrowLeft,
   ArrowRight,
   AlertCircle,
   Loader2,
@@ -14,6 +13,7 @@ import {
   GraduationCap,
   Landmark,
 } from "lucide-react";
+import PublicBackButton from "../public-website/components/PublicBackButton";
 
 /*
   Add to index.html:
@@ -167,12 +167,7 @@ if (!captchaValid) {
       <div className="absolute inset-0 -z-20 bg-gradient-to-br from-[#14234b]/85 via-[#14234b]/65 to-[#8f0014]/50" aria-hidden="true" />
 
       {/* Back to home */}
-      <a
-        href="/"
-        className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white hover:text-[#14234b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f2c200] sm:left-8 sm:top-6"
-      >
-        <ArrowLeft size={14} /> Back to Home
-      </a>
+      <PublicBackButton />
 
       {/* Split card */}
       <section className="card-in grid w-full max-w-[920px] overflow-hidden rounded-3xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] md:grid-cols-[1fr_1.05fr]">

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Download, FileText, Info } from "lucide-react";
+import PublicBackButton from "../components/PublicBackButton";
 
 // Where the PDFs live. Keep the college site, or copy the PDFs into your own
 // /public/pdf folder and change this to "/pdf".
@@ -17,7 +18,7 @@ export function IQACLayout({ title, onBack, wide = false, side = null, children 
     <div className="iqac">
       <style>{css}</style>
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}><ArrowLeft size={14} /> Back to Home</a>
+        <PublicBackButton onClick={goHome} />
         <h1>{title}</h1>
       </header>
       <div className={"layout" + (side ? " has-side" : "") + (wide ? " wide" : "")}>
