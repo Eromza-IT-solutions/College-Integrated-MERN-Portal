@@ -124,21 +124,21 @@ function AdmissionAdminDashboard() {
   const approvedPercent = `${pct(approvedCount, total)}%`;
 
   return (
-    <div className="w-full space-y-6 pb-8">
+    <div className="min-w-0 w-full max-w-full space-y-6 overflow-x-hidden pb-8">
 
       {/* Welcome Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#102D4F] via-[#183D63] to-[#54213B] p-6 text-white shadow-md md:p-8">
-        <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-center">
+      <section className="relative isolate min-w-0 overflow-hidden rounded-2xl bg-gradient-to-r from-[#102D4F] via-[#183D63] to-[#54213B] p-7 text-white shadow-md md:p-9 xl:p-10">
+        <div className="relative z-10 flex min-w-0 flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
             <p className="mb-2 text-sm font-medium text-white/70">
               ADMISSION ADMINISTRATION
             </p>
 
-            <h1 className="text-2xl font-bold md:text-3xl">
+            <h1 className="text-3xl font-bold leading-tight md:text-4xl">
               Welcome to Admission Dashboard!
             </h1>
 
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75 md:text-base">
               Manage student applications, verify documents, monitor admission
               status and track fee payments from one place.
             </p>
@@ -155,7 +155,7 @@ function AdmissionAdminDashboard() {
             </div>
           </div>
 
-          <div className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 md:flex">
+          <div className="hidden h-32 w-32 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 lg:flex xl:h-36 xl:w-36">
             <GraduationCap size={65} strokeWidth={1.3} />
           </div>
         </div>
@@ -183,14 +183,14 @@ function AdmissionAdminDashboard() {
       </div>
 
       {/* Statistics Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         {stats.map((item) => {
           const Icon = item.icon;
 
           return (
             <div
               key={item.title}
-              className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+              className="min-w-0 rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md xl:p-6"
             >
               <div className="flex items-center justify-between">
                 <div className={`rounded-xl p-3 ${item.color}`}>
@@ -225,10 +225,10 @@ function AdmissionAdminDashboard() {
       </section>
 
       {/* Application Overview and Quick Actions */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <section className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-3">
 
         {/* Attractive Application Overview */}
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm xl:col-span-2">
+        <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm xl:p-6 2xl:col-span-2">
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -246,12 +246,12 @@ function AdmissionAdminDashboard() {
             </span>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 items-center gap-8 md:grid-cols-2">
+          <div className="mt-7 grid min-w-0 grid-cols-1 items-center gap-7 lg:grid-cols-2 xl:gap-8">
 
             {/* Donut Chart */}
             <div className="flex flex-col items-center justify-center">
 
-              <div className="group relative h-64 w-64">
+              <div className="group relative aspect-square w-full max-w-[260px] shrink-0">
 
                 <svg
                   viewBox="0 0 220 220"
@@ -315,7 +315,7 @@ function AdmissionAdminDashboard() {
             </div>
 
             {/* Status Details */}
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-5 xl:space-y-6">
 
               <div>
                 <h4 className="mb-1 text-sm font-bold text-[#172B45]">
@@ -387,7 +387,7 @@ function AdmissionAdminDashboard() {
         </div>
 
         {/* Quick Actions */}
-        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+        <div className="min-w-0 rounded-xl border border-gray-100 bg-white p-5 shadow-sm xl:p-6">
           <div>
             <h3 className="font-bold text-[#172B45]">
               Quick Actions
@@ -406,7 +406,7 @@ function AdmissionAdminDashboard() {
                 <a
                   key={action.title}
                   href={action.link}
-                  className="group flex items-center gap-3 rounded-xl border border-gray-100 p-3 transition hover:border-purple-200 hover:bg-purple-50/50"
+                  className="group flex min-w-0 items-center gap-3 rounded-xl border border-gray-100 p-3 transition hover:border-purple-200 hover:bg-purple-50/50 xl:p-4"
                 >
                   <div className={`rounded-lg p-3 ${action.color}`}>
                     <Icon size={19} />
@@ -434,7 +434,7 @@ function AdmissionAdminDashboard() {
       </section>
 
       {/* Admission Fee Management Banner */}
-      <section className="flex flex-col justify-between gap-4 rounded-xl border border-purple-100 bg-gradient-to-r from-purple-50 to-white p-5 sm:flex-row sm:items-center">
+      <section className="flex min-w-0 flex-col justify-between gap-5 rounded-xl border border-purple-100 bg-gradient-to-r from-purple-50 to-white p-6 sm:flex-row sm:items-center xl:p-7">
         <div className="flex items-center gap-4">
           <div className="rounded-xl bg-purple-100 p-3 text-purple-700">
             <Wallet size={24} />
