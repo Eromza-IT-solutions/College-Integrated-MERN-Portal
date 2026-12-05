@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { GraduationCap, ArrowLeft, ListChecks, ArrowRight, Info } from "lucide-react";
+import { GraduationCap, ListChecks, ArrowRight, Info } from "lucide-react";
+import PublicBackButton from "../public-website/components/PublicBackButton";
 
  import StudentRegistration from "./StudentRegistration"; // <-- your existing registration page
 
@@ -49,9 +50,9 @@ export function StudentInstructions({ onContinue, onBack }) {
     <div className="ins-page">
       <style>{css}</style>
 
-      <button type="button" className="ins-back" onClick={onBack}>
-        <ArrowLeft size={13} /> Back to Home
-      </button>
+      <PublicBackButton
+        onClick={onBack ? (event) => { event.preventDefault(); onBack(); } : undefined}
+      />
 
       <div className="ins-shell">
         {/* Left brand panel */}

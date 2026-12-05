@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, Download, Mail, Phone, MapPin, FileText } from "lucide-react";
+import { Download, Mail, Phone, MapPin, FileText } from "lucide-react";
+import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here, the layout below does not need to change          */
@@ -248,9 +249,7 @@ export default function ExaminationPage({ onBack }) {
       <style>{css}</style>
 
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}>
-          <ArrowLeft size={14} /> Back to Home
-        </a>
+        <PublicBackButton onClick={goHome} />
         <h1>Examination</h1>
       </header>
 

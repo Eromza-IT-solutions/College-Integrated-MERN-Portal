@@ -6,6 +6,7 @@ import {
   ArrowLeft, CheckCircle2, AlertCircle, Loader2, GraduationCap, Clock, RotateCcw, LogIn,
   KeyRound, Check, X, Smartphone, MailCheck, ListChecks,
 } from "lucide-react";
+import PublicBackButton from "../public-website/components/PublicBackButton";
 
 /* ---------- content ---------- */
 const INSTRUCTIONS = [
@@ -225,9 +226,7 @@ export default function StudentRegistration({
       <style>{CSS}</style>
       <span className="sr-orb sr-o1" /><span className="sr-orb sr-o2" />
 
-     <button className="sr-back" onClick={() => navigate("/")}>
-  <ArrowLeft size={16} /> Back to Home
-</button>
+     <PublicBackButton />
 
       <main className="sr-card">
         {/* ---------- left: branding + instructions ---------- */}

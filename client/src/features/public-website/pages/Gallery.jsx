@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, X, ChevronLeft, ChevronRight, Play, ZoomIn, ExternalLink, ImageOff } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Play, ZoomIn, ExternalLink, ImageOff } from "lucide-react";
+import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here. Images come from the college site; to host them   */
@@ -144,7 +145,7 @@ export default function GalleryPage({ onBack }) {
       <style>{css}</style>
 
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}><ArrowLeft size={14} /> Back to Home</a>
+        <PublicBackButton onClick={goHome} />
         <h1>Gallery</h1>
         <p>Moments from Abeda Inamdar Senior College</p>
       </header>

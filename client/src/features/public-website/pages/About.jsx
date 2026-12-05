@@ -6,16 +6,9 @@ import principal from "../../../assets/images/principal-bootwala.jpg";
 import aboutAisc from "../../../assets/images/about-aisc.jpg";
 import aboutMces from "../../../assets/images/about-mces.jpg";
 import { Phone, Mail, MapPin, ChevronsRight, ArrowRight, BadgeCheck, Landmark, Users, BookOpen } from "lucide-react";
+import PublicBackButton from "../components/PublicBackButton";
 
 /* Put the 5 images from the "images" folder into your app's /public/images folder. */
-
-const TOP_LINKS = [
-  ["Login", "/login"],
-  ["Feedback", "/feedback"],
-  ["Alumni", "/alumni"],
-  ["Gallery", "/gallery"],
-  ["Contact", "/contact"],
-];
 
 const LEADERS = [
   {
@@ -155,11 +148,6 @@ const INSTITUTIONAL = [
   },
 ];
 
-const NEWS = [
-  "Admission Open for 2026–27",
-  "Exam Fee Waiver Scheme for Students Resident of Drought-Affected Talukas (Academic Year 2026–27)",
-];
-
 export default function CollegeHome() {
   const { hash } = useLocation();
 
@@ -183,28 +171,10 @@ export default function CollegeHome() {
     <div className="aisc">
       <style>{css}</style>
 
-      {/* top bar */}
-      <div className="top">
-        <div className="wrap top-in">
-          <span className="ticker">
-            <b>Latest News:</b> {NEWS.join("  •  ")}
-          </span>
-          <nav>
-            {TOP_LINKS.map(([l, h]) => (
-              <a key={l} href={h}>{l}</a>
-            ))}
-          </nav>
-        </div>
-      </div>
-
-      {/* admission banner */}
-      <a className="banner" href="/student-registration">
-        Admissions are open to all undergraduate programs for the Academic Year 2026–27 — Apply Now <ChevronsRight size={16} />
-      </a>
-
       <main>
         {/* welcome */}
         <section className="hero">
+          <PublicBackButton />
           <span className="orb o1" aria-hidden="true" />
           <span className="orb o2" aria-hidden="true" />
           <div className="wrap hero-in">
@@ -220,7 +190,7 @@ export default function CollegeHome() {
               </p>
               <p className="motto">“Read to Lead”</p>
               <div className="cta">
-                <a className="btn gold" href="/student-registration">Apply Now <ArrowRight size={16} /></a>
+                <a className="btn gold" href="/student-register">Apply Now <ArrowRight size={16} /></a>
                 <a className="btn ghost" href="#aisc">View College Details</a>
               </div>
             </div>
@@ -308,7 +278,7 @@ export default function CollegeHome() {
           </div>
           <div>
             <h4>Useful Links</h4>
-            <p><a href="/student-registration">Online Admission</a></p>
+            <p><a href="/student-register">Online Admission</a></p>
             <p><a href="/notice">Notices / Circulars</a></p>
             <p><a href="/contact">Contact</a></p>
           </div>

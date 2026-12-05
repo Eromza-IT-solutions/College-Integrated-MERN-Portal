@@ -38,6 +38,9 @@ const SyllabusPage = lazy(
 const AboutPage = lazy(
   () => import("../features/public-website/pages/About")
 );
+const AlumniPage = lazy(
+  () => import("../features/public-website/pages/Alumni")
+);
 const ExaminationPage = lazy(
   () => import("../features/public-website/pages/Examination")
 );
@@ -241,6 +244,10 @@ const ContactPage = lazy(
   () => import("../features/public-website/pages/ContactPage")
 );
 
+const PublicLayout = lazy(
+  () => import("../features/public-website/PublicLayout")
+);
+
 const ROLE_PAGES = {
   superAdmin: {
     users: Users,
@@ -389,14 +396,27 @@ export default function AppRoutes() {
       }
     >
       <Routes>
-        <Route path="/" element={<PublicLogoutRoute><HomePage /></PublicLogoutRoute>} />
-        <Route path="/gallery" element={<PublicLogoutRoute><GalleryPage /></PublicLogoutRoute>} />
-        <Route path="/about" element={<PublicLogoutRoute><AboutPage /></PublicLogoutRoute>} />
-        <Route path="/examination" element={<PublicLogoutRoute><ExaminationPage /></PublicLogoutRoute>} />
-        <Route path="/prospectus" element={<PublicLogoutRoute><ProspectusPage /></PublicLogoutRoute>} />
-        <Route path="/notices" element={<PublicLogoutRoute><NoticeBoardPage /></PublicLogoutRoute>} />
-        <Route path="/notices/:type/:slug" element={<PublicLogoutRoute><ContentDetailPage /></PublicLogoutRoute>} />
-        <Route path="/pages/:slug" element={<PublicLogoutRoute><ContentDetailPage fixedType="page" /></PublicLogoutRoute>} />
+        <Route element={<PublicLogoutRoute><PublicLayout /></PublicLogoutRoute>}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/gallery" element={<GalleryPage />} />
+          <Route path="/syllabus" element={<SyllabusPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/alumni" element={<AlumniPage />} />
+          <Route path="/examination" element={<ExaminationPage />} />
+          <Route path="/prospectus" element={<ProspectusPage />} />
+          <Route path="/notices" element={<NoticeBoardPage />} />
+          <Route path="/notices/:type/:slug" element={<ContentDetailPage />} />
+          <Route path="/pages/:slug" element={<ContentDetailPage fixedType="page" />} />
+          <Route path="/departments/arts" element={<ArtsDepartmentsPage />} />
+          <Route path="/departments/arts/:deptId" element={<ArtsDepartmentsPage />} />
+          <Route path="/departments/commerce" element={<CommerceDepartmentsPage />} />
+          <Route path="/departments/commerce/:deptId" element={<CommerceDepartmentsPage />} />
+          <Route path="/departments/science" element={<ScienceDepartmentsPage />} />
+          <Route path="/departments/science/:deptId" element={<ScienceDepartmentsPage />} />
+          <Route path="/iqac/naac" element={<NAACPage />} />
+          <Route path="/iqac/nirf" element={<NIRFPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+        </Route>
         <Route
   path="/student-instructions"
   element={<PublicLogoutRoute><StudentInstructionsPage /></PublicLogoutRoute>}
@@ -410,15 +430,6 @@ export default function AppRoutes() {
         <Route path="/teacher-register" element={<PublicLogoutRoute><TeacherRegistration /></PublicLogoutRoute>} />
         <Route path="/app" element={<RoleRedirect />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
-        <Route path="/departments/arts" element={<PublicLogoutRoute><ArtsDepartmentsPage /></PublicLogoutRoute>} />
-        <Route path="/departments/arts/:deptId" element={<PublicLogoutRoute><ArtsDepartmentsPage /></PublicLogoutRoute>} />
-        <Route path="/departments/commerce" element={<PublicLogoutRoute><CommerceDepartmentsPage /></PublicLogoutRoute>} />
-        <Route path="/departments/commerce/:deptId" element={<PublicLogoutRoute><CommerceDepartmentsPage /></PublicLogoutRoute>} />
-        <Route path="/departments/science" element={<PublicLogoutRoute><ScienceDepartmentsPage /></PublicLogoutRoute>} />
-        <Route path="/departments/science/:deptId" element={<PublicLogoutRoute><ScienceDepartmentsPage /></PublicLogoutRoute>} />
-        <Route path="/iqac/naac" element={<PublicLogoutRoute><NAACPage /></PublicLogoutRoute>} />
-        <Route path="/iqac/nirf" element={<PublicLogoutRoute><NIRFPage /></PublicLogoutRoute>} />
-        <Route path="/contact" element={<PublicLogoutRoute><ContactPage /></PublicLogoutRoute>} />
         {/* The old applicant pages were removed; old links open the student portal. */}
         <Route path="/applicant/*" element={<Navigate to="/student/dashboard" replace />} />
 

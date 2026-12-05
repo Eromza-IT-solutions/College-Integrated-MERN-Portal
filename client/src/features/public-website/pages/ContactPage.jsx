@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { sendEnquiry } from "../../../services/staffApi";
-import { ArrowLeft, Mail, Phone, MapPin, Clock, Send, CheckCircle2, ExternalLink } from "lucide-react";
+import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, ExternalLink } from "lucide-react";
+import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here                                                    */
@@ -121,7 +122,7 @@ export default function ContactPage({ onBack, onSubmit = sendEnquiry }) {
       <style>{css}</style>
 
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}><ArrowLeft size={14} /> Back to Home</a>
+        <PublicBackButton onClick={goHome} />
         <h1>CONTACT US</h1>
       </header>
 
