@@ -1290,8 +1290,8 @@ const FACULTY = {
   details: DETAILS,
 };
 
-export default function ScienceDepartments({ onBack, initialDept }) {
+export default function ScienceDepartments({ initialDept }) {
   const { deptId } = useParams();
   const resolved = initialDept ?? (deptId ? Number(deptId) : null);
-  return <DepartmentsPage faculty={FACULTY} onBack={onBack} initialDept={resolved} />;
+  return <DepartmentsPage faculty={FACULTY} initialDept={resolved} />;
 }

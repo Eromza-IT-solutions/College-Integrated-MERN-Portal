@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Download, Mail, Phone, MapPin, FileText } from "lucide-react";
-import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here, the layout below does not need to change          */
@@ -234,22 +233,14 @@ function Panel({ id }) {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-export default function ExaminationPage({ onBack }) {
+export default function ExaminationPage() {
   const [active, setActive] = useState("handbook");
-
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
 
   return (
     <div className="exam">
       <style>{css}</style>
 
       <header className="banner">
-        <PublicBackButton onClick={goHome} />
         <h1>Examination</h1>
       </header>
 

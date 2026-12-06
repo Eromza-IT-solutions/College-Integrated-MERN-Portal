@@ -1,5 +1,4 @@
 import { useState } from "react";
-import PageHeader from "../../../components/ui/PageHeader";
 import RefundsPanel from "../../refunds/RefundsPanel";
 
 const TABS = [
@@ -13,12 +12,6 @@ export default function Refunds() {
 
   return (
     <div className="space-y-6 p-6 lg:p-8">
-      <PageHeader
-        eyebrow="Super Admin"
-        title="Refunds"
-        description="Approve or reject refund requests. You cannot decide a refund that you raised yourself."
-      />
-
       <div className="flex gap-2 border-b border-eromza-border">
         {TABS.map((t) => (
           <button

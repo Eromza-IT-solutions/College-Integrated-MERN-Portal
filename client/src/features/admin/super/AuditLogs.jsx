@@ -260,10 +260,9 @@ export default function AuditLogs() {
               </div>
             </div>
             <div className="head-actions">
-              <div className="seg-ctl" style={{ "--i": tabs.indexOf(module), "--n": tabs.length }}>
-                <span className="pill" />
+              <div className="seg-ctl" style={{ "--n": tabs.length }}>
                 {tabs.map((t) => (
-                  <button key={t} className={module === t ? "on" : ""} onClick={() => { setModule(t); setPage(1); }}>{t}</button>
+                  <button key={t} className={module === t ? "on" : ""} onClick={() => { setModule(t); setPage(1); }} aria-pressed={module === t}>{t}</button>
                 ))}
               </div>
               <button className="export" onClick={exportCsv}><Download size={15} /> Export</button>
@@ -405,10 +404,10 @@ const CSS = `
 .chip{padding:3px 10px;border-radius:999px;background:#e1f5ec;color:#0f7a4b;font-weight:600}
 .hint{font-size:12px;color:var(--muted);padding-top:6px}
 .head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.seg-ctl{--i:0;--n:5;max-width:100%;overflow-x:auto;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:4px;border-radius:12px;background:#eef0f8}
-.pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n));border-radius:9px;background:var(--navy);transform:translateX(calc(var(--i)*100%));transition:transform .28s cubic-bezier(.3,.9,.3,1)}
-.seg-ctl button{position:relative;z-index:1;border:0;background:none;padding:7px 14px;font-size:12.5px;font-weight:500;color:var(--muted);white-space:nowrap;transition:color .2s}
-.seg-ctl button.on{color:#fff}
+.seg-ctl{--n:5;max-width:100%;overflow-x:auto;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:4px;border-radius:12px;background:#eef0f8}
+.seg-ctl button{position:relative;z-index:1;border:0;background:none;padding:7px 14px;border-radius:9px;font-size:12.5px;font-weight:500;color:var(--muted);white-space:nowrap;transition:color .2s,background .2s}
+.seg-ctl button:hover:not(.on){color:var(--navy)}
+.seg-ctl button.on{color:#fff;background:var(--navy)}
 .export{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--navy);font-size:12.5px;font-weight:600;transition:all .2s}
 .export:hover{border-color:var(--maroon);color:var(--maroon);transform:translateY(-1px)}
 

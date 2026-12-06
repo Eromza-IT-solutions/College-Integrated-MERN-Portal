@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ListChecks, ExternalLink, Download, FileText } from "lucide-react";
-import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA                                                                */
@@ -103,23 +102,15 @@ function InfoPanel({ tab }) {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-export default function ProspectusPage({ onBack }) {
+export default function ProspectusPage() {
   const [active, setActive] = useState("process");
   const current = TABS.find((t) => t.id === active);
-
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
 
   return (
     <div className="pros">
       <style>{css}</style>
 
       <header className="banner">
-        <PublicBackButton onClick={goHome} />
         <h1>Prospectus</h1>
       </header>
 
