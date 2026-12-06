@@ -4,7 +4,6 @@ import {
   ArrowLeft, ChevronLeft, ChevronRight, Mail, Phone,
   MapPin, User, ExternalLink, Info, Clock, Award, CalendarDays,
 } from "lucide-react";
-import PublicBackButton from "../components/PublicBackButton";
 import { withDepartmentImages } from "./departmentImages";
 
 /* ------------------------------------------------------------------ */
@@ -339,11 +338,6 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
   return (
     <article className="dept-view">
       <header className="dept-hero" style={heroStyle}>
-        <PublicBackButton
-          href={basePath}
-          label="Back"
-          onClick={(event) => { event.preventDefault(); onBack(); }}
-        />
         <div className="dept-hero-inner">
           <nav className="crumbs" aria-label="Breadcrumb">
             <Link to="/">Home</Link>
@@ -588,7 +582,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
 /**
  * faculty = { title, departments: [{ id, name }], details: { [id]: {...} } }
  */
-export default function DepartmentsPage({ faculty, initialDept = null, onBack }) {
+export default function DepartmentsPage({ faculty, initialDept = null }) {
   const fac = faculty;
   const navigate = useNavigate();
   const location = useLocation();
@@ -602,13 +596,6 @@ export default function DepartmentsPage({ faculty, initialDept = null, onBack })
       : "/departments/arts";
 
   useEffect(() => setActiveId(initialDept), [fac.title, initialDept]);
-
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
 
   const openDept = (id) => {
     navigate(`${basePath}/${id}`);
@@ -632,7 +619,6 @@ export default function DepartmentsPage({ faculty, initialDept = null, onBack })
 
       {(!active || !hasDetail) && (
         <header className="banner">
-          <PublicBackButton onClick={goHome} />
           <h1>Departments List</h1>
           <p>{fac.title}</p>
         </header>

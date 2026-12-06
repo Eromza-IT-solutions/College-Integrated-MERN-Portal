@@ -6,7 +6,6 @@ import principal from "../../../assets/images/principal-bootwala.jpg";
 import aboutAisc from "../../../assets/images/about-aisc.jpg";
 import aboutMces from "../../../assets/images/about-mces.jpg";
 import { Phone, Mail, MapPin, ChevronsRight, ArrowRight, BadgeCheck, Landmark, Users, BookOpen } from "lucide-react";
-import PublicBackButton from "../components/PublicBackButton";
 
 /* Put the 5 images from the "images" folder into your app's /public/images folder. */
 
@@ -174,7 +173,6 @@ export default function CollegeHome() {
       <main>
         {/* welcome */}
         <section className="hero">
-          <PublicBackButton />
           <span className="orb o1" aria-hidden="true" />
           <span className="orb o2" aria-hidden="true" />
           <div className="wrap hero-in">

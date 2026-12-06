@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { sendEnquiry } from "../../../services/staffApi";
 import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, ExternalLink } from "lucide-react";
-import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here                                                    */
@@ -109,20 +108,12 @@ function EnquiryForm({ onSubmit }) {
   );
 }
 
-export default function ContactPage({ onBack, onSubmit = sendEnquiry }) {
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
-
+export default function ContactPage({ onSubmit = sendEnquiry }) {
   return (
     <div className="contact">
       <style>{css}</style>
 
       <header className="banner">
-        <PublicBackButton onClick={goHome} />
         <h1>CONTACT US</h1>
       </header>
 

@@ -154,7 +154,7 @@ function MenuItem({ item, onPick }) {
       <ChevronRight size={14} className="mt-0.5 shrink-0 text-[#8f0014] transition group-hover:translate-x-0.5 group-hover:text-[#f2c200]" />
       <span className="leading-snug">
         {item.label}
-        {item.hint && <span className="mt-0.5 block text-[11px] font-normal leading-snug text-slate-500 group-hover:text-white/70">{item.hint}</span>}
+        {item.hint && <span className="mt-0.5 [display:block] text-[11px] font-normal leading-snug text-slate-500 group-hover:text-white/70">{item.hint}</span>}
       </span>
     </SiteLink>
   );
@@ -162,7 +162,7 @@ function MenuItem({ item, onPick }) {
 
 function ContactCard({ onPick }) {
   const row = "flex items-start gap-3 rounded-lg px-2 py-2 text-[13px]";
-  const tile = "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#8f0014]/10 text-[#8f0014]";
+  const tile = "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#8f0014]/10 text-[#8f0014]";
   return (
     <div className="space-y-1 p-3">
       <a href="tel:+912026457577" className={`${row} font-medium text-[#14234b] hover:bg-slate-100`}>
@@ -175,12 +175,12 @@ function ContactCard({ onPick }) {
       </a>
       <p className={`${row} leading-snug text-slate-600`}>
         <span className={tile}><MapPin size={15} /></span>
-        <span>Abeda Inamdar College, 2390-B, K.B. Hidayatullah Road, Azam Campus, Camp, Pune 411001, Maharashtra, India.</span>
+        <span className="pt-1">Abeda Inamdar College, 2390-B, K.B. Hidayatullah Road, Azam Campus, Camp, Pune 411001, Maharashtra, India.</span>
       </p>
       <Link
         to="/contact"
         onClick={() => onPick({})}
-        className="mt-1 block rounded-lg bg-gradient-to-b from-[#a30018] to-[#6d000f] px-4 py-2.5 text-center text-xs font-semibold text-white transition hover:brightness-110"
+        className="mt-1 [display:block] rounded-lg bg-gradient-to-b from-[#a30018] to-[#6d000f] px-4 py-2.5 text-center text-xs font-semibold text-white transition hover:brightness-110"
       >
         Open Contact Page
       </Link>
@@ -214,7 +214,7 @@ function NavPanel({ n, onPick }) {
           </ul>
         )}
         {n.groups && (
-          <div className={`grid divide-x divide-slate-100 ${cols}`}>
+          <div className={`[display:grid] divide-x divide-slate-100 ${cols}`}>
             {n.groups.map((g) => (
               <div key={g.title} className="p-3">
                 <p className="px-3 pb-1.5 pt-1 text-[11px] font-bold tracking-[0.18em] text-[#8f0014] uppercase">{g.title}</p>
@@ -375,7 +375,7 @@ export default function PublicLayout() {
             </div>
 
             <div className="flex items-center gap-3.5 rounded-2xl bg-gradient-to-br from-[#14234b] to-[#2c4180] py-3 pl-3 pr-6 shadow-xl ring-1 ring-[#f2c200]/60">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ffe27a] to-[#e0a800] text-[#14234b] shadow-inner ring-4 ring-white/20">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ffe27a] to-[#e0a800] text-[#14234b] shadow-inner ring-4 ring-white/20">
                 <span className="font-['Playfair_Display',serif] text-3xl font-extrabold leading-none">A</span>
               </span>
               <div className="leading-tight text-white">
@@ -449,7 +449,7 @@ export default function PublicLayout() {
                         onClick={() => setLoginOpen(false)}
                         className={`group flex items-center gap-3 px-5 py-3 text-sm font-medium text-[#14234b] transition hover:bg-[#14234b] hover:text-white focus-visible:bg-[#14234b] focus-visible:text-white focus-visible:outline-none ${item.sep ? "border-t border-slate-100" : ""}`}
                       >
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#8f0014]/10 text-[#8f0014] transition group-hover:bg-white/15 group-hover:text-[#f2c200]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#8f0014]/10 text-[#8f0014] transition group-hover:bg-white/15 group-hover:text-[#f2c200]">
                           <item.icon size={16} />
                         </span>
                         {item.label}
@@ -491,7 +491,7 @@ export default function PublicLayout() {
                       {open && <MobileSub n={n} onPick={pickItem} />}
                     </>
                   ) : (
-                    <SiteLink href={n.href} onClick={closeMenus} className="block px-6 py-2.5 text-sm text-white hover:bg-white/10">{n.label}</SiteLink>
+                    <SiteLink href={n.href} onClick={closeMenus} className="[display:block] px-6 py-2.5 text-sm text-white hover:bg-white/10">{n.label}</SiteLink>
                   )}
                 </li>
               );

@@ -67,6 +67,12 @@ export default function Sidebar({ activeItem = "dashboard", onNavigate, onLogout
 
   return (
     <>
+      {/* Hide the sidebar's scrollbar while keeping the menu scrollable on short screens. */}
+      <style>{`
+        .sa-sidebar-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+        .sa-sidebar-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+      `}</style>
+
       {/* Mobile menu button */}
       <button
         onClick={() => setOpen(true)}
@@ -117,7 +123,7 @@ export default function Sidebar({ activeItem = "dashboard", onNavigate, onLogout
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
+        <nav className="sa-sidebar-scroll flex-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
           <ul className="space-y-1.5">
             {menuItems.map((item) => {
               const Icon = item.icon;

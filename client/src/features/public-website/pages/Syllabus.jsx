@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import PublicBackButton from "../components/PublicBackButton";
 import { SYLLABUS_SETS } from "./syllabusData";
 
 /**
@@ -11,20 +10,11 @@ import { SYLLABUS_SETS } from "./syllabusData";
  *   gold          #fbd760   |  gold deep  #e8b737
  *   headings      Playfair Display (serif) – falls back to Georgia
  *
- * Props
- *  - homePath : where the top-left button goes (default "/")
- *
- * The top-left control uses the shared PublicBackButton, the same pill as the
- * Gallery page's "Back to Home" button.
  */
 
 const serif = { fontFamily: "'Playfair Display', Georgia, 'Times New Roman', serif" };
 
 /* ---------- small pieces ---------- */
-
-function BackButton({ homePath }) {
-  return <PublicBackButton href={homePath} />;
-}
 
 function Chevron({ open }) {
   return (
@@ -124,7 +114,7 @@ function FacultyPanel({ faculty, programmes, open, onToggle, id }) {
 
 /* ---------- page ---------- */
 
-export default function Syllabus({ homePath = "/" }) {
+export default function Syllabus() {
   const [activeSet, setActiveSet] = useState(SYLLABUS_SETS[0].id);
   const [query, setQuery] = useState("");
   const [openMap, setOpenMap] = useState({}); // keyed "<set>:<faculty>"
@@ -159,8 +149,7 @@ export default function Syllabus({ homePath = "/" }) {
       {/* title banner, same navy gradient as the home hero */}
       <div className="relative bg-gradient-to-br from-[#131e43] via-[#1e2c4d] to-[#253f83] pb-16 pt-10 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <BackButton homePath={homePath} />
-          <h1 className="mt-6 text-4xl font-bold sm:text-5xl" style={serif}>
+          <h1 className="text-4xl font-bold sm:text-5xl" style={serif}>
             <span className="text-[#fbd760]">Syllabus</span>
           </h1>
           <div className="mt-4 h-1 w-20 rounded bg-gradient-to-r from-[#b60f24] to-[#fbd760]" />

@@ -9,7 +9,6 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import PublicBackButton from "../components/PublicBackButton";
 
 /* ------------------------------------------------------------------ */
 /* DATA                                                                */
@@ -224,22 +223,14 @@ function Lightbox({ items, index, onClose, onIndex }) {
 /* ------------------------------------------------------------------ */
 /* PAGE                                                                */
 /* ------------------------------------------------------------------ */
-export default function AlumniPage({ onBack }) {
+export default function AlumniPage() {
   const [open, setOpen] = useState(null);
-
-  const goBack = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
 
   return (
     <div className="alumni">
       <style>{css}</style>
 
       <header className="banner">
-        <PublicBackButton onClick={goBack} />
         <div className="banner-in">
           <p className="kicker">Abeda Inamdar Senior College · Pune</p>
           <h1>Alumni Association</h1>
