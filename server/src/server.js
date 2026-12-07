@@ -1,7 +1,7 @@
 import app from './app.js'
 import env from './config/env.js'
 import { connectDatabase, disconnectDatabase } from './config/db.js'
-import { describeEmailMode } from './services/emailService.js'
+import { describeEmailMode, logSmtpStatusAtStartup } from './services/emailService.js'
 import { startSchedulers } from './jobs/scheduler.js'
 import { getGateway } from './services/payment/index.js'
 
@@ -13,6 +13,7 @@ async function start() {
   const server = app.listen(env.port, () => {
     console.log(`API listening on http://localhost:${env.port}`)
     console.log(`Email: ${describeEmailMode()}`)
+    logSmtpStatusAtStartup().catch(() => {})
   })
 
   const shutdown = () => {

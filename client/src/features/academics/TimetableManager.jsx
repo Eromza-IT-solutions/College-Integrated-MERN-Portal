@@ -16,6 +16,7 @@ import {
   listTimetable,
   updateTimetableSlot,
 } from "../../services/academicsService";
+import { TEACHING_DAYS, slotTimes, to12h } from "../../utils/periodTimes";
 
 // Show the server's field-by-field errors when there are any.
 const describe = (err) => {
@@ -23,12 +24,21 @@ const describe = (err) => {
   return list?.length ? list.map((e) => `${e.field}: ${e.message}`).join(" | ") : err.message;
 };
 
-const DAYS = [1, 2, 3, 4, 5, 6]; // Monday to Saturday
+const DAYS = TEACHING_DAYS; // Monday to Saturday (Sunday is a holiday)
 const MIN_PERIODS = 8;
 const MAX_PERIOD = 12; // same limit as the server
 const SEMESTERS = Array.from({ length: 8 }, (_, i) => i + 1);
 
-const blankForm = (day = "1", period = "1") => ({
+// One class = one year of study of a program ("F.Y. B.B.A. Finance"). A one-year program is shown by its name alone.
+const classesOf = (programs) => programs.flatMap((p) => (p.years?.length ? p.years : [{ year: 1, label: "", semesters: SEMESTERS }])
+  .map((y) => ({
+    key: `${p._id}:${y.year}`,
+    programId: p._id,
+    semesters: y.semesters,
+    label: p.years?.length > 1 ? `${y.label} ${p.name}` : p.name,
+  })));
+
+const blankForm =(day = "1", period = "1") => ({
   dayOfWeek: day, period, subjectId: "", teacherUserId: "", startTime: "", endTime: "", room: "",
 });
 
@@ -38,7 +48,8 @@ const blankForm = (day = "1", period = "1") => ({
  */
 export default function TimetableManager({ eyebrow = "Timetable", className = "", showHeader = true }) {
   const [yearId, setYearId] = useState("");
-  const [programId, setProgramId] = useState("");
+  const [classKey, setClassKey] = useState(""); // "programId:yearOfStudy"
+  const programId = classKey.split(":")[0];
   const [semester, setSemester] = useState("1");
   const [division, setDivision] = useState("A");
   const [notice, setNotice] = useState(null); // { type: "ok" | "error", text }
@@ -50,6 +61,14 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
   );
   const years = useMemo(() => ref.data?.academicYears ?? [], [ref.data]);
   const programs = ref.data?.programs ?? [];
+  const classes = useMemo(() => classesOf(ref.data?.programs ?? []), [ref.data]);
+  const chosenClass = classes.find((c) => c.key === classKey);
+  const semesterChoices = chosenClass?.semesters ?? SEMESTERS;
+  const chooseClass = (key) => {
+    setClassKey(key);
+    const next = classes.find((c) => c.key === key);
+    if (next) setSemester(String(next.semesters[0]));
+  };
   const subjects = ref.data?.subjects ?? [];
   const teachers = ref.data?.teachers ?? [];
 
@@ -179,12 +198,12 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
             <option value="">Select...</option>
             {years.map((y) => <option key={y._id} value={y._id}>{y.label}{y.status === "current" ? " (current)" : ""}</option>)}
           </Select>
-          <Select label="Class" value={programId} onChange={(e) => setProgramId(e.target.value)}>
+          <Select label="Class" value={classKey} onChange={(e) => chooseClass(e.target.value)}>
             <option value="">Select a class...</option>
-            {programs.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+            {classes.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </Select>
           <Select label="Semester" value={semester} onChange={(e) => setSemester(e.target.value)}>
-            {SEMESTERS.map((n) => <option key={n} value={n}>Semester {n}</option>)}
+            {semesterChoices.map((n) => <option key={n} value={n}>Semester {n}</option>)}
           </Select>
           <Input label="Division" value={division} maxLength={3} onChange={(e) => setDivision(e.target.value.toUpperCase())} />
         </div>
@@ -194,7 +213,7 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
       <Card>
         <CardHeader
           title="Weekly timetable"
-          description={program ? `${program.name} - Semester ${semester} - Division ${division || "-"}` : "Select a class to see its timetable"}
+          description={program ? `${chosenClass?.label ?? program.name} - Semester ${semester} - Division ${division || "-"}` : "Select a class to see its timetable"}
         />
         {notice ? (
           <p role="status" className={`px-5 pt-4 text-xs ${notice.type === "ok" ? "text-emerald-700" : "text-eromza-error"}`}>{notice.text}</p>
@@ -234,7 +253,7 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
                               <span className="block text-xs font-semibold text-eromza-text">{slot.subjectId?.code ?? "-"}</span>
                               <span className="mt-0.5 block text-[11px] text-eromza-muted">{slot.teacherUserId?.fullName ?? "-"}</span>
                               <span className="mt-0.5 block text-[10px] text-eromza-subtle">
-                                {[slot.startTime && slot.endTime ? `${slot.startTime}-${slot.endTime}` : null, slot.room].filter(Boolean).join(" · ") || " "}
+                                {[(({ start, end }) => `${to12h(start)}–${to12h(end)}`)(slotTimes(slot)), slot.room].filter(Boolean).join(" · ")}
                               </span>
                             </button>
                           ) : (
@@ -291,7 +310,7 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
             {teachers.map((t) => <option key={t._id} value={t._id}>{t.fullName}</option>)}
           </Select>
           <Select label="Day" value={form.dayOfWeek} onChange={setField("dayOfWeek")}>
-            {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{DAY_NAMES[d]}</option>)}
+            {DAYS.map((d) => <option key={d} value={d}>{DAY_NAMES[d]}</option>)}
           </Select>
           <Select label="Period" value={form.period} onChange={setField("period")}>
             {Array.from({ length: MAX_PERIOD }, (_, i) => i + 1).map((n) => <option key={n} value={n}>Period {n}</option>)}

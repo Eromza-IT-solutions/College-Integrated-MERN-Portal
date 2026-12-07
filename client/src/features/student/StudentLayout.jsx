@@ -61,7 +61,13 @@ export default function StudentLayout() {
   const examWs = useApiData(() => loadExamWorkspace(), "student-exams");
   const payWs = useApiData(() => loadPaymentsWorkspace(), "student-payments");
   const admWs = useApiData(() => loadAdmissionWorkspace(), "student-admission");
-  const notifications = useNotifications();
+  // Checked every minute so timetable changes made by the HOD show up without a page reload.
+  const notifications = useNotifications({ refreshMs: 60000 });
+  // A notification opens its page (link "/student/timetable" -> page "timetable") and is marked read.
+  const openNotification = (n) => {
+    notifications.markRead(n.id).catch(() => {});
+    if (n.link?.startsWith("/student/")) setActivePage(n.link.slice("/student/".length));
+  };
   const ex = examWs.data;
   const reloadMoney = () => { examWs.reload(); payWs.reload(); };
   const examActions = {
@@ -187,6 +193,7 @@ export default function StudentLayout() {
   }}
   notifications={notifications.items}
   onNavigate={setActivePage}
+  onOpenNotification={openNotification}
   onProfile={() => setActivePage("profile")}
   onViewNotices={() => setActivePage("notices")}
   onLogout={async () => {

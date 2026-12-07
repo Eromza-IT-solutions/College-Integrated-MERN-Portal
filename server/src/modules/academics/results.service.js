@@ -4,6 +4,7 @@ import Exam from '../../models/Exam.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { auditSafe } from '../../services/auditService.js';
 import { studentIdsInDepartment } from '../../services/studentScope.js';
+import { restrictedSection } from '../../utils/sectionScope.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
 
 // Exam results. Examination Admin marks daalta hai, total / class apne aap nikalta hai (Result model + resultRules.js),
@@ -28,7 +29,7 @@ async function scopeOf(req) {
   }
   if (req.permission.scope === 'department') {
     const actor = getActor(req);
-    const studentIds = await studentIdsInDepartment(actor.departmentId);
+    const studentIds = await studentIdsInDepartment(actor.departmentId, restrictedSection(req));
     return { studentId: { $in: studentIds }, isPublished: true };
   }
   return {};

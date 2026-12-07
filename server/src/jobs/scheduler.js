@@ -1,6 +1,7 @@
 import env from '../config/env.js';
 import { runAdmissionDeadlineJob } from './admissionDeadlines.js';
 import { runPaymentReconciliationJob } from './paymentReconciliation.js';
+import { runAbsenceEmailRecoveryJob } from '../services/absenceNotifications.js';
 
 /**
  * Starts the in-process timers. One server process owns them; if the API is ever run on several machines,
@@ -30,6 +31,7 @@ function startSchedulers({ log = console } = {}) {
 
   every('admission deadlines', runAdmissionDeadlineJob, env.jobs.admissionDeadlineIntervalMs, env.jobs.runOnStart);
   every('payment reconciliation', runPaymentReconciliationJob, env.jobs.paymentReconciliationIntervalMs, env.jobs.runOnStart);
+  every('absence email recovery', runAbsenceEmailRecoveryJob, env.jobs.absenceEmailRecoveryIntervalMs, env.jobs.runOnStart);
   log.log('Background jobs: started');
 
   return {

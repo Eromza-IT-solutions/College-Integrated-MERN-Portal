@@ -8,19 +8,28 @@ export function useApiData(fetcher, dependencyKey = "") {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(0);
+  // refresh() reloads in the background: no loading state, and a failed refresh keeps the data on screen.
+  const silentRef = useRef(false);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
+    const silent = silentRef.current;
+    silentRef.current = false;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
 
     Promise.resolve()
       .then(() => fetcherRef.current())
       .then((result) => {
-        if (active) setData(result);
+        if (active) {
+          setData(result);
+          if (silent) setError(null);
+        }
       })
       .catch((err) => {
-        if (active) setError(err);
+        if (active && !silent) setError(err);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -35,5 +44,10 @@ export function useApiData(fetcher, dependencyKey = "") {
     setVersion((current) => current + 1);
   }, []);
 
-  return { data, loading, error, reload };
+  const refresh = useCallback(() => {
+    silentRef.current = true;
+    setVersion((current) => current + 1);
+  }, []);
+
+  return { data, loading, error, reload, refresh };
 }

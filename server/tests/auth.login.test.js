@@ -117,7 +117,7 @@ describe('successful login', () => {
     const text = JSON.stringify(res.body);
     expect(text).not.toMatch(/passwordHash|aadhaarHash|aadhaarLast4|mobile|\$2[aby]\$/);
     expect(text).not.toContain(PASSWORD);
-    expect(Object.keys(res.body.data.user).sort()).toEqual(['departmentId', 'email', 'fullName', 'id', 'mustChangePassword', 'role']);
+    expect(Object.keys(res.body.data.user).sort()).toEqual(['academicSection', 'departmentId', 'email', 'fullName', 'id', 'mustChangePassword', 'role']);
   });
 
   test('updates lastLoginAt', async () => {

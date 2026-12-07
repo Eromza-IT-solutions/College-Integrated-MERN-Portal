@@ -6,6 +6,10 @@ import Program from '../../models/Program.js';
 import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope } from '../../utils/scope.js';
+import { isProgramInSection } from '../../utils/sectionScope.js';
+
+// The program's department is in the caller's scope, and (U.G. / P.G. HOD) its level is in their section.
+const programInScope = async (req, program) => isInScope(req, { departmentId: program.departmentId }) && isProgramInSection(req, program);
 import { auditSafe } from '../../services/auditService.js';
 import { EXAM_FORM_STATUS, HALL_TICKET_STATUS } from '../../utils/constants.js';
 import { isStudent, studentOfActor } from '../academics/academics.helpers.js';
@@ -14,7 +18,7 @@ async function examOrThrow(req, examId) {
   const exam = await Exam.findById(examId);
   if (!exam) throw new AppError('Exam not found', 404);
   const program = await Program.findById(exam.programId);
-  if (!program || !isInScope(req, { departmentId: program.departmentId })) throw new AppError('Exam not found', 404);
+  if (!program || !(await programInScope(req, program))) throw new AppError('Exam not found', 404);
   return exam;
 }
 
@@ -28,7 +32,7 @@ async function loadTicket(req, id) {
     if (String(ticket.studentId) === String(student._id)) return ticket;
   } else {
     const program = await Program.findById(ticket.programId);
-    if (program && isInScope(req, { departmentId: program.departmentId })) return ticket;
+    if (program && (await programInScope(req, program))) return ticket;
   }
   throw new AppError('Hall ticket not found', 404);
 }

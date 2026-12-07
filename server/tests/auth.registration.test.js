@@ -38,7 +38,7 @@ const tokenFrom = (message) => message.text.match(/token=([0-9a-f]{64})/)[1];
 
 let mongod;
 let sequence = 0;
-const email = () => `applicant${++sequence}@demo.example`;
+const email = () => `applicant${++sequence}@student-mail.in`; // real address: goes through the (fake) SMTP transport
 
 beforeAll(async () => {
   mongod = await createTestMongo();

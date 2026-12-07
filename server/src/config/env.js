@@ -258,6 +258,14 @@ export default {
     from: process.env.EMAIL_FROM || '',
   },
 
+  // Demo accounts never get real email: their links are printed in the server console instead.
+  // DEMO_EMAIL_DOMAINS: the domain the demo seed scripts use (and any subdomain of it). Comma-separated.
+  // DEMO_EMAIL_ADDRESSES: individual extra addresses to treat as demo accounts. Comma-separated.
+  demoEmail: {
+    domains: (process.env.DEMO_EMAIL_DOMAINS ?? 'demo.example').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+    addresses: (process.env.DEMO_EMAIL_ADDRESSES ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  },
+
   payment: {
     gateway: config.PAYMENT_GATEWAY,
     keyId: config.PAYMENT_KEY_ID,
@@ -272,5 +280,7 @@ export default {
     paymentReconciliationIntervalMs: config.PAYMENT_RECONCILIATION_INTERVAL_MS,
     paymentReconciliationMinAgeMs: config.PAYMENT_RECONCILIATION_MIN_AGE_MS,
     batchSize: positiveNumber(process.env.JOB_BATCH_SIZE, 100),
+    // absence emails stuck in "pending" (server stopped while sending) are marked failed so the teacher can retry
+    absenceEmailRecoveryIntervalMs: positiveNumber(process.env.ABSENCE_EMAIL_RECOVERY_INTERVAL_MS, 10 * 60 * 1000),
   },
 };

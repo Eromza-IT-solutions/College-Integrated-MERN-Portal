@@ -23,7 +23,7 @@ const slotBody = z.object({
   division: z.string().trim().min(1).max(TEACHING_RULES.maxDivisionLength).default('A'),
   subjectId: objectId('subjectId'),
   teacherUserId: objectId('teacherUserId'),
-  dayOfWeek: z.number({ required_error: 'dayOfWeek is required' }).int().min(1, 'dayOfWeek must be 1 (Monday) to 7 (Sunday)').max(7, 'dayOfWeek must be 1 (Monday) to 7 (Sunday)'),
+  dayOfWeek: z.number({ required_error: 'dayOfWeek is required' }).int().min(1, 'dayOfWeek must be 1 (Monday) to 6 (Saturday)').max(6, 'Sunday is a holiday: dayOfWeek must be 1 (Monday) to 6 (Saturday)'),
   period: z.number({ required_error: 'period is required' }).int().min(1).max(TEACHING_RULES.maxPeriod),
   startTime: hhmm.optional(),
   endTime: hhmm.optional(),
@@ -32,7 +32,7 @@ const slotBody = z.object({
 
 const slotUpdateBody = z.object({
   teacherUserId: objectId('teacherUserId').optional(),
-  dayOfWeek: z.number().int().min(1).max(7).optional(),
+  dayOfWeek: z.number().int().min(1, 'dayOfWeek must be 1 (Monday) to 6 (Saturday)').max(6, 'Sunday is a holiday: dayOfWeek must be 1 (Monday) to 6 (Saturday)').optional(),
   period: z.number().int().min(1).max(TEACHING_RULES.maxPeriod).optional(),
   startTime: hhmm.optional(),
   endTime: hhmm.optional(),
@@ -61,6 +61,9 @@ const markBody = z.object({
     studentId: objectId('studentId'),
     status: z.enum(ATTENDANCE_STATUS_VALUES, { errorMap: () => ({ message: `status must be one of: ${ATTENDANCE_STATUS_VALUES.join(', ')}` }) }),
   }).strict()).max(500),
+  // "create": the page thinks this lecture has no attendance yet -> 409 if someone saved it meanwhile.
+  // "update": correcting a saved register. Left out: create or correct (the original behaviour).
+  mode: z.enum(['create', 'update']).optional(),
 }).strict();
 
 const registerQuery = z.object({

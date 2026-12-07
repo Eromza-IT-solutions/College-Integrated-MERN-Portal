@@ -16,8 +16,6 @@ const PAGE_TITLES = {
   "/reports": "Reports & Analytics",
   "/audit-logs": "Audit Logs",
   "/academic-data": "Academic Data",
-  "/refunds": "Refunds",
-  "/timetable": "Manage Timetable",
 };
 
 // "Live" follows the real API + database status (GET /health), checked every minute.

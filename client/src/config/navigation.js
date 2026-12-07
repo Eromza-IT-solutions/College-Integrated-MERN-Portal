@@ -36,8 +36,6 @@ export const navigationByRole = Object.freeze({
     { label: "Reports & Analytics", to: "/super-admin/reports", icon: BarChart3 },
     { label: "Audit Logs", to: "/super-admin/audit-logs", icon: ScrollText },
     { label: "Academic Data", to: "/super-admin/academic-data", icon: BookOpen },
-    { label: "Refunds", to: "/super-admin/refunds", icon: RotateCcw },
-    { label: "Timetable", to: "/super-admin/timetable", icon: CalendarClock },
     { label: "System Settings", to: "/super-admin/settings", icon: Settings },
   ],
   websiteAdmin: [

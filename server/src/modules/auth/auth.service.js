@@ -5,7 +5,7 @@ import { hashPassword, verifyPassword } from '../../utils/password.js';
 import AuthToken from '../../models/AuthToken.js';
 import env from '../../config/env.js';
 import { USER_STATUS, ROLE_VALUES, ROLES, AUTH_TOKEN_PURPOSE, AUTH_TOKEN_TTL_MS } from '../../utils/constants.js';
-import { sendPasswordResetEmail, sendPasswordChangedEmail, sendEmailVerificationEmail } from '../../services/emailService.js';
+import { sendPasswordResetEmail, sendPasswordChangedEmail, sendEmailVerificationEmail, canEmail } from '../../services/emailService.js';
 import * as attempts from '../../services/attemptCounter.js';
 import { fingerprintIdentifier } from '../../utils/identifierFingerprint.js';
 
@@ -105,6 +105,8 @@ export function toSafeUser(user) {
     email: user.email,
     role: user.role,
     departmentId: user.departmentId ? String(user.departmentId) : null,
+    // Teachers and HODs only: ALL / UG / PG (null for other roles and for staff created before sections existed).
+    academicSection: user.academicSection || null,
     mustChangePassword: user.mustChangePassword,
   };
 }
@@ -122,7 +124,10 @@ const isDuplicateKey = (err) => err?.code === 11000;
 
 /**
  * Create a pending applicant account. The account can sign in only after the emailed link is used.
- * Returns { ok: true, user } or { ok: false, field: 'email' | 'mobile' }.
+ * Returns { ok: true, user } or { ok: false, field: 'email' | 'mobile' } or { ok: false, emailUnavailable: true }.
+ * Real addresses: the verification email is sent through SMTP and awaited. If it cannot be sent, the new account
+ * is removed again (so the person can simply retry) and emailUnavailable is returned. Demo addresses: the link
+ * is printed in the server console (see services/emailRouting.js).
  */
 export async function registerApplicant({ fullName, email, mobile, password }) {
   const normalizedEmail = email.trim().toLowerCase();
@@ -133,6 +138,7 @@ export async function registerApplicant({ fullName, email, mobile, password }) {
     : { email: normalizedEmail };
   const existing = await User.findOne(filter).select('email mobile').lean();
   if (existing) return { ok: false, field: existing.email === normalizedEmail ? 'email' : 'mobile' };
+  if (!(await canEmail(normalizedEmail)).ok) return { ok: false, emailUnavailable: true };
 
   let user;
   try {
@@ -151,12 +157,18 @@ export async function registerApplicant({ fullName, email, mobile, password }) {
 
   const rawToken = await AuthToken.issue(user._id, AUTH_TOKEN_PURPOSE.EMAIL_VERIFICATION);
   const link = `${env.clientOrigin}/verify-email?token=${rawToken}`;
-  sendEmailVerificationEmail({
+  const delivery = await sendEmailVerificationEmail({
     to: user.email,
     fullName: user.fullName,
     link,
     validHours: AUTH_TOKEN_TTL_MS[AUTH_TOKEN_PURPOSE.EMAIL_VERIFICATION] / 3600000,
-  }); // intentionally not awaited; sendEmail never throws
+  }); // never throws
+  if (!delivery.sent && delivery.reason !== 'demo') {
+    // No verification email reached the person: undo the account so they can register again later.
+    await AuthToken.deleteMany({ userId: user._id });
+    await User.deleteOne({ _id: user._id });
+    return { ok: false, emailUnavailable: true };
+  }
   return { ok: true, user };
 }
 
@@ -180,8 +192,13 @@ export async function verifyApplicantEmail(rawToken) {
   return { ok: true, userId: user._id, alreadyVerified };
 }
 
-/** Send a fresh verification link. The answer is the same whether or not a pending account exists. */
+/**
+ * Send a fresh verification link. The answer is the same whether or not a pending account exists.
+ * Returns { found, userId? } or { found: false, emailUnavailable: true } when real email cannot be sent right
+ * now. That check runs BEFORE the account lookup and does not depend on it, so it reveals no accounts.
+ */
 export async function resendApplicantVerification(email) {
+  if (!(await canEmail(email.trim().toLowerCase())).ok) return { found: false, emailUnavailable: true };
   const user = await User.findOne({ email: email.trim().toLowerCase(), status: USER_STATUS.PENDING });
   if (!user) return { found: false };
 
@@ -192,7 +209,7 @@ export async function resendApplicantVerification(email) {
     fullName: user.fullName,
     link,
     validHours: AUTH_TOKEN_TTL_MS[AUTH_TOKEN_PURPOSE.EMAIL_VERIFICATION] / 3600000,
-  });
+  }); // not awaited (same response time for every visitor); sendEmail logs its own failures
   return { found: true, userId: user._id };
 }
 
@@ -204,8 +221,12 @@ export async function resendApplicantVerification(email) {
  * the same answer whether or not the email exists.
  * Only ACTIVE accounts get a link. The email is sent in the background (not awaited), so a real account does
  * not take longer to answer than an unknown one: response time must not reveal which emails are registered.
+ * Returns { found: false, emailUnavailable: true } when real email cannot be sent right now (SMTP not configured
+ * or not reachable). That check runs BEFORE the account lookup, so it is the same for every visitor.
+ * Demo addresses never use SMTP: their link is printed in the server console.
  */
 export async function requestPasswordReset(email) {
+  if (!(await canEmail(email.trim().toLowerCase())).ok) return { found: false, emailUnavailable: true };
   const user = await User.findOne({ email: email.trim().toLowerCase(), status: USER_STATUS.ACTIVE });
   if (!user) return { found: false };
 
@@ -216,7 +237,7 @@ export async function requestPasswordReset(email) {
     fullName: user.fullName,
     link,
     validMinutes: AUTH_TOKEN_TTL_MS[AUTH_TOKEN_PURPOSE.PASSWORD_RESET] / 60000,
-  }); // intentionally not awaited; sendEmail never throws
+  }); // intentionally not awaited; sendEmail never throws and logs its own failures
   return { found: true, userId: user._id };
 }
 

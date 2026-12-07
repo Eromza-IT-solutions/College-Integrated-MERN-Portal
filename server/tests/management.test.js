@@ -32,7 +32,6 @@ describe('Super Admin management routes', () => {
   let departmentId;
   let programId;
   let subjectId;
-  let teacherId;
   let feeId;
 
   test('permissions are enforced and a department can be created', async () => {
@@ -107,17 +106,17 @@ describe('Super Admin management routes', () => {
     expect(saved.mustChangePassword).toBe(true);
     expect(saved.emailVerifiedAt).toBeInstanceOf(Date);
 
+    // Teacher and HOD accounts come only from staff registration: direct creation is refused, even by a Super Admin.
     const teacher = await request(superAdmin()).post('/admin/teachers').send({
       fullName: 'Physics Teacher', email: 'physics@test.edu', password: 'Correct-Horse-Battery-9',
       role: 'teacher', departmentId, employeeNumber: 'EMP-100', designation: 'Assistant Professor',
     });
-    expect(teacher.status).toBe(201);
-    teacherId = teacher.body.data._id;
-    expect((await User.findOne({ email: 'physics@test.edu' })).mustChangePassword).toBe(true);
-
-    const moved = await request(superAdmin()).patch(`/admin/teachers/${teacherId}`).send({ designation: 'Associate Professor' });
-    expect(moved.status).toBe(200);
-    expect(moved.body.data.designation).toBe('Associate Professor');
+    expect(teacher.status).toBe(403);
+    expect(teacher.body.error.code).toBe('STAFF_CREATION_DISABLED');
+    expect(await User.countDocuments({ email: 'physics@test.edu' })).toBe(0);
+    for (const role of ['teacher', 'hod']) {
+      expect((await request(superAdmin()).post('/admin/users').send({ fullName: 'Sneaky', email: `${role}@test.edu`, password: 'Correct-Horse-Battery-9', role })).status).toBe(400);
+    }
   });
 
   test('a Super Admin cannot change their own role or deactivate the last Super Admin', async () => {
@@ -174,10 +173,13 @@ describe('department-scoped staff management', () => {
     expect((await request(teacher1()).patch(`/admin/teachers/${teacher2Id}`).send({ phone: '1234567890' })).status).toBe(404);
   });
 
-  test('moving a teacher department keeps the User and Teacher records in sync', async () => {
-    const res = await request(superAdmin()).patch(`/admin/teachers/${teacher1Id}`).send({ departmentId: String(w.deptB._id) });
-    expect(res.status).toBe(200);
-    expect(String((await User.findById(w.teacher1._id)).departmentId)).toBe(String(w.deptB._id));
-    expect(String((await Teacher.findById(teacher1Id)).departmentId)).toBe(String(w.deptB._id));
+  test('nobody can move a teacher to another department or change their role, not even a Super Admin', async () => {
+    const moved = await request(superAdmin()).patch(`/admin/teachers/${teacher1Id}`).send({ departmentId: String(w.deptB._id) });
+    expect(moved.status).toBe(403);
+    expect((await request(superAdmin()).patch(`/admin/teachers/${teacher1Id}`).send({ role: 'hod' })).status).toBe(403);
+    expect(String((await User.findById(w.teacher1._id)).departmentId)).toBe(String(w.deptA._id));
+    expect(String((await Teacher.findById(teacher1Id)).departmentId)).toBe(String(w.deptA._id));
+    // Other profile details can still be corrected by the Super Admin.
+    expect((await request(superAdmin()).patch(`/admin/teachers/${teacher1Id}`).send({ designation: 'Associate Professor' })).status).toBe(200);
   });
 });

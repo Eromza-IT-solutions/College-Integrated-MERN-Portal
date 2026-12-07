@@ -6,6 +6,10 @@ import AcademicYear from '../../models/AcademicYear.js';
 import Subject from '../../models/Subject.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope } from '../../utils/scope.js';
+import { isProgramInSection, programLevelFilter } from '../../utils/sectionScope.js';
+
+// The program's department is in the caller's scope, and (U.G. / P.G. HOD) its level is in their section.
+const programInScope = async (req, program) => isInScope(req, { departmentId: program.departmentId }) && isProgramInSection(req, program);
 import { auditSafe } from '../../services/auditService.js';
 import { EXAM_STATUS } from '../../utils/constants.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from '../academics/academics.helpers.js';
@@ -21,13 +25,13 @@ async function programOrThrow(programId) {
 
 async function assertExamScope(req, exam) {
   const program = await Program.findById(exam.programId);
-  if (!program || !isInScope(req, { departmentId: program.departmentId })) throw new AppError('Exam not found', 404);
+  if (!program || !(await programInScope(req, program))) throw new AppError('Exam not found', 404);
 }
 
 async function examScopeFilter(req) {
   if (req.permission?.scope === 'all') return {};
   if (req.permission?.scope === 'department' && getActor(req).departmentId) {
-    const programs = await Program.find({ departmentId: getActor(req).departmentId }).select('_id').lean();
+    const programs = await Program.find({ departmentId: getActor(req).departmentId, ...programLevelFilter(req) }).select('_id').lean();
     return { programId: { $in: programs.map((program) => program._id) } };
   }
   return { _id: { $in: [] } };
@@ -36,7 +40,7 @@ async function examScopeFilter(req) {
 async function programScopeFilter(req) {
   if (req.permission?.scope === 'all') return {};
   if (req.permission?.scope === 'department' && getActor(req).departmentId) {
-    return { departmentId: getActor(req).departmentId };
+    return { departmentId: getActor(req).departmentId, ...programLevelFilter(req) };
   }
   return { _id: { $in: [] } };
 }
@@ -77,7 +81,7 @@ async function createExam(req, body) {
     programOrThrow(body.programId),
   ]);
   if (!year) throw new AppError('Academic year not found', 404);
-  if (!isInScope(req, { departmentId: program.departmentId })) throw new AppError('This program belongs to another department', 403);
+  if (!(await programInScope(req, program))) throw new AppError('This program belongs to another department', 403);
   await assertScheduleSubjects(body.programId, body.semester, body.schedule);
 
   const exam = await Exam.create(body);
@@ -208,7 +212,7 @@ async function loadForm(req, id) {
   } else {
     const exam = await Exam.findById(form.examId);
     const program = exam && (await Program.findById(exam.programId));
-    if (program && isInScope(req, { departmentId: program.departmentId })) return form;
+    if (program && (await programInScope(req, program))) return form;
   }
   throw new AppError('Exam form not found', 404);
 }

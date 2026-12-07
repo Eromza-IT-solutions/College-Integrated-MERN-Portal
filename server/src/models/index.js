@@ -6,6 +6,7 @@ import './AcademicYear.js';
 import './AdmissionDocument.js';
 import './Application.js';
 import './Attendance.js';
+import './AttendanceNotification.js';
 import './AuditLog.js';
 import './AuthToken.js';
 import './Counter.js';

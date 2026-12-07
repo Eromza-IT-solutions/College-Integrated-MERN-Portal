@@ -3,6 +3,7 @@ import AppError from '../../../utils/AppError.js';
 import {
   ROLE_VALUES,
   ROLES,
+  STAFF_SECTION_VALUES,
   USER_STATUS_VALUES,
   PROGRAM_LEVELS,
   PROGRAM_FACULTIES,
@@ -64,6 +65,7 @@ const userUpdateBody = z.object({
   mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile number must be 10 digits').optional().or(z.literal('')),
   role: z.enum(staffRoles).optional(),
   status: z.enum(USER_STATUS_VALUES).optional(),
+  academicSection: z.enum(STAFF_SECTION_VALUES).optional(), // Teachers and HODs; Super Admin only
 }).strict().refine(atLeastOne, 'Send at least one field to change');
 
 const departmentBody = z.object({

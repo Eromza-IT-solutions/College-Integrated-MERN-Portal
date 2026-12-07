@@ -1,5 +1,6 @@
 import http from "./http";
 import { decideMarks } from "./marksService";
+import { listStaffRegistrations, approveStaffRegistration, rejectStaffRegistration } from "./staffRegistrationService";
 import {
   fetchAllPages,
   listFacultyAttendance,
@@ -58,7 +59,10 @@ async function departmentSummary() {
 
 // ---------------------------------------------------------------- Manage Teachers
 export async function fetchHodTeachers() {
-  const [teachers, users, slots] = await Promise.all([fetchAllPages("/admin/teachers"), departmentUsers(), timetableSlots()]);
+  const [teachers, users, slots, registrations] = await Promise.all([
+    fetchAllPages("/admin/teachers"), departmentUsers(), timetableSlots(),
+    listStaffRegistrations(), // teacher registrations of this department (pending / approved / rejected)
+  ]);
   const hours = new Map();
   slots.forEach((slot) => {
     const key = idOf(slot.teacherUserId);
@@ -76,7 +80,23 @@ export async function fetchHodTeachers() {
       hours: round1(hours.get(String(t.userId)) || 0),
       status: t.status === "active" && user.status !== "inactive" ? "Active" : "Inactive",
     };
-  });
+  }).concat(
+    // Registrations still waiting for this HOD, or rejected. Approved ones are already teachers above.
+    (registrations || [])
+      .filter((r) => r.state === "awaitingApproval" || r.state === "rejected")
+      .map((r) => ({
+        _id: `REG-${String(r._id).slice(-6).toUpperCase()}`,
+        registrationId: r._id,
+        userId: r._id,
+        name: r.fullName,
+        employeeId: "—",
+        designation: r.designation || "—",
+        email: r.email,
+        hours: 0,
+        status: r.state === "rejected" ? "Rejected" : "Pending",
+        rejectionReason: r.rejectionReason || "",
+      }))
+  );
 }
 
 export async function fetchHodAllocations() {
@@ -292,7 +312,14 @@ const cycle = (list, current) => list[(list.indexOf(current) + 1) % list.length]
 
 export const HOD_ACTIONS = {
   ManageTeachers: {
-    teachers: { info: "Teacher accounts are created and updated by the Super Admin. The HOD can view the department's teachers here." },
+    teachers: {
+      info: "Teachers cannot be added here. They join through Teacher Registration, and their requests appear on this page for your approval. Assign subjects and classes from the Timetable page.",
+      // Approve / reject a pending teacher registration of this department (server checks the department).
+      review: {
+        approve: (record) => approveStaffRegistration(record.registrationId),
+        reject: (record, reason) => rejectStaffRegistration(record.registrationId, reason),
+      },
+    },
     allocations: { info: "Subject allocations come from the department timetable. Use the Timetable page to change who teaches a subject." },
   },
   ManageStudents: {
