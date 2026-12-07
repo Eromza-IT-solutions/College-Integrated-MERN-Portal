@@ -6,6 +6,7 @@ import {
   ArrowLeft, CheckCircle2, AlertCircle, Loader2, GraduationCap, Clock, RotateCcw, LogIn,
   KeyRound, Check, X, Smartphone, MailCheck, ListChecks,
 } from "lucide-react";
+import PublicBackButton from "../public-website/components/PublicBackButton";
 
 /* ---------- content ---------- */
 const INSTRUCTIONS = [
@@ -48,8 +49,8 @@ function validate(v, code) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = "Enter a valid email address.";
   if (!/^[6-9]\d{9}$/.test(v.mobile)) e.mobile = "Enter a valid 10-digit mobile number.";
   if (!validDob(v.dob)) e.dob = "Enter a valid birth date as DD/MM/YYYY.";
-  if (v.password.length < 8 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password) || FORBIDDEN.test(v.password))
-    e.password = "Use 8+ characters with letters and numbers, and no special symbols.";
+ if (v.password.length < 12 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password) || FORBIDDEN.test(v.password))
+  e.password = "Use at least 12 characters with letters and numbers, and no special symbols.";
   if (v.captcha.trim() !== code) e.captcha = "Captcha does not match the image.";
   return e;
 }
@@ -171,12 +172,12 @@ export default function StudentRegistration({
   const refresh = useCallback(() => { setCode(genCode()); setV((p) => ({ ...p, captcha: "" })); }, []);
 
   const pw = v.password;
-  const rules = [
-    { ok: pw.length >= 8, text: "At least 8 characters" },
-    { ok: /[A-Za-z]/.test(pw) && /\d/.test(pw), text: "Letters and numbers" },
-    { ok: pw.length > 0 && !FORBIDDEN.test(pw), text: "No special symbols (# ! $ & * . , ^ ( ))" },
-  ];
-  const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 0) : 0;
+const rules = [
+  { ok: pw.length >= 12, text: "At least 12 characters" },
+  { ok: /[A-Za-z]/.test(pw) && /\d/.test(pw), text: "Letters and numbers" },
+  { ok: pw.length > 0 && !FORBIDDEN.test(pw), text: "No special symbols (# ! $ & * . , ^ ( ))" },
+];
+const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 0) : 0;
 
   /* OTP countdown */
   useEffect(() => {
@@ -225,9 +226,7 @@ export default function StudentRegistration({
       <style>{CSS}</style>
       <span className="sr-orb sr-o1" /><span className="sr-orb sr-o2" />
 
-     <button className="sr-back" onClick={() => navigate("/")}>
-  <ArrowLeft size={16} /> Back to Home
-</button>
+     <PublicBackButton />
 
       <main className="sr-card">
         {/* ---------- left: branding + instructions ---------- */}

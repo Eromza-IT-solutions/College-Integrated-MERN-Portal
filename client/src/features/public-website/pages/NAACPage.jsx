@@ -41,7 +41,7 @@ const TABS = [
   { id: "survey", label: "Student Satisfaction Survey", sections: [] },
 ];
 
-export default function NAACPage({ onBack }) {
+export default function NAACPage() {
   const [active, setActive] = useState("composition");
   const [doc, openDoc, closeDoc] = useOpenDoc();
   const tab = TABS.find((t) => t.id === active);
@@ -66,7 +66,7 @@ export default function NAACPage({ onBack }) {
   );
 
   return (
-    <IQACLayout title="IQAC/NAAC" onBack={onBack} side={side}>
+    <IQACLayout title="IQAC/NAAC" side={side}>
       {doc ? (
         <PdfViewer doc={doc} onClose={closeDoc} />
       ) : tab.sections.length ? (

@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
   Menu,
   ChevronDown,
   UserRound,
@@ -87,7 +88,22 @@ export default function CHeader({ onMenuClick }) {
         </div>
 
         {/* Notifications */}
-        <NotificationBell />
+        <NotificationBell
+          renderTrigger={({ unreadCount, buttonProps }) => (
+            <button
+              {...buttonProps}
+              className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#E5D9D9] bg-white text-[#142448] shadow-sm transition hover:text-[#84233D] hover:shadow-md"
+            >
+              <Bell size={20} />
+
+              {unreadCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#84233D] px-1 text-[10px] font-semibold text-white ring-2 ring-white">
+                  {unreadCount}
+                </span>
+              ) : null}
+            </button>
+          )}
+        />
 
         {/* Profile Dropdown */}
         <div ref={menuRef} className="relative shrink-0">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, X, ChevronLeft, ChevronRight, Play, ZoomIn, ExternalLink, ImageOff } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Play, ZoomIn, ExternalLink, ImageOff } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here. Images come from the college site; to host them   */
@@ -120,7 +120,7 @@ function Lightbox({ items, index, onClose, onIndex }) {
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
-export default function GalleryPage({ onBack }) {
+export default function GalleryPage() {
   const [filter, setFilter] = useState("all");
   const [open, setOpen] = useState(null); // index inside the filtered list
   const [broken, setBroken] = useState(() => new Set());
@@ -132,19 +132,11 @@ export default function GalleryPage({ onBack }) {
     video: ITEMS.filter((i) => i.type === "video" && !broken.has(i.id)).length,
   }), [broken]);
 
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
-
   return (
     <div className="gal">
       <style>{css}</style>
 
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}><ArrowLeft size={14} /> Back to Home</a>
         <h1>Gallery</h1>
         <p>Moments from Abeda Inamdar Senior College</p>
       </header>

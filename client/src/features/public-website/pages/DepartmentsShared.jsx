@@ -338,9 +338,6 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
   return (
     <article className="dept-view">
       <header className="dept-hero" style={heroStyle}>
-        <button type="button" className="hero-back" onClick={onBack}>
-          <ArrowLeft size={15} /> Back
-        </button>
         <div className="dept-hero-inner">
           <nav className="crumbs" aria-label="Breadcrumb">
             <Link to="/">Home</Link>
@@ -585,7 +582,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
 /**
  * faculty = { title, departments: [{ id, name }], details: { [id]: {...} } }
  */
-export default function DepartmentsPage({ faculty, initialDept = null, onBack }) {
+export default function DepartmentsPage({ faculty, initialDept = null }) {
   const fac = faculty;
   const navigate = useNavigate();
   const location = useLocation();
@@ -599,13 +596,6 @@ export default function DepartmentsPage({ faculty, initialDept = null, onBack })
       : "/departments/arts";
 
   useEffect(() => setActiveId(initialDept), [fac.title, initialDept]);
-
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
 
   const openDept = (id) => {
     navigate(`${basePath}/${id}`);
@@ -629,7 +619,6 @@ export default function DepartmentsPage({ faculty, initialDept = null, onBack })
 
       {(!active || !hasDetail) && (
         <header className="banner">
-          <a href="/" className="back" onClick={goHome}><ArrowLeft size={14} /> Back to Home</a>
           <h1>Departments List</h1>
           <p>{fac.title}</p>
         </header>

@@ -8,11 +8,11 @@ const NIRF_DOCS = [
   { label: "Submitted Institute Data for NIRF '2026'", file: `${PDF_BASE}/NIRF26.pdf` },
 ];
 
-export default function NIRFPage({ onBack }) {
+export default function NIRFPage() {
   const [doc, openDoc, closeDoc] = useOpenDoc();
 
   return (
-    <IQACLayout title="IQAC/NIRF" onBack={onBack}>
+    <IQACLayout title="IQAC/NIRF">
       {doc ? (
         <PdfViewer doc={doc} onClose={closeDoc} />
       ) : (

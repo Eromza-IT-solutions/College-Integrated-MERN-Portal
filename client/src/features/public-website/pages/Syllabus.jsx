@@ -10,31 +10,11 @@ import { SYLLABUS_SETS } from "./syllabusData";
  *   gold          #fbd760   |  gold deep  #e8b737
  *   headings      Playfair Display (serif) – falls back to Georgia
  *
- * Props
- *  - homePath : where the top-left button goes (default "/home")
- *
- * Using react-router? Swap the <a href={homePath}> in <BackButton /> for
- * <Link to={homePath}> to avoid a full page reload.
  */
 
 const serif = { fontFamily: "'Playfair Display', Georgia, 'Times New Roman', serif" };
 
 /* ---------- small pieces ---------- */
-
-function BackButton({ homePath }) {
-  return (
-    <a
-      href={homePath}
-      className="inline-flex items-center gap-2 rounded-md bg-[#8f0014] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#b60f24] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#fbd760]"
-      aria-label="Back to home page"
-    >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M15 18l-6-6 6-6" />
-      </svg>
-      Home
-    </a>
-  );
-}
 
 function Chevron({ open }) {
   return (
@@ -134,7 +114,7 @@ function FacultyPanel({ faculty, programmes, open, onToggle, id }) {
 
 /* ---------- page ---------- */
 
-export default function Syllabus({ homePath = "/" }) {
+export default function Syllabus() {
   const [activeSet, setActiveSet] = useState(SYLLABUS_SETS[0].id);
   const [query, setQuery] = useState("");
   const [openMap, setOpenMap] = useState({}); // keyed "<set>:<faculty>"
@@ -166,21 +146,8 @@ export default function Syllabus({ homePath = "/" }) {
 
   return (
     <div className="min-h-screen bg-[#f3f5fa] text-slate-800">
-      {/* top bar – back button on the left */}
-      <header className="sticky top-0 z-20 bg-[#0d1733] shadow-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6">
-          <BackButton homePath={homePath} />
-          <p className="hidden min-w-0 truncate text-sm font-medium text-white/80 sm:block">
-            M.C.E. Society’s Abeda Inamdar Senior College, Pune
-          </p>
-          <span className="ml-auto hidden rounded-full bg-[#fbd760] px-3 py-1 text-xs font-semibold text-[#0d1733] md:inline">
-            Admissions Open for Academic Year 2026–27
-          </span>
-        </div>
-      </header>
-
       {/* title banner, same navy gradient as the home hero */}
-      <div className="bg-gradient-to-br from-[#131e43] via-[#1e2c4d] to-[#253f83] pb-16 pt-10 text-white">
+      <div className="relative bg-gradient-to-br from-[#131e43] via-[#1e2c4d] to-[#253f83] pb-16 pt-10 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <h1 className="text-4xl font-bold sm:text-5xl" style={serif}>
             <span className="text-[#fbd760]">Syllabus</span>
@@ -192,7 +159,7 @@ export default function Syllabus({ homePath = "/" }) {
         </div>
       </div>
 
-      <main className="mx-auto -mt-8 max-w-6xl px-4 pb-16 sm:px-6">
+      <main className="relative z-10 mx-auto -mt-8 max-w-6xl px-4 pb-16 sm:px-6">
         {/* controls */}
         <div className="flex flex-col gap-4 rounded-lg border border-[#d9deec] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div role="tablist" aria-label="Syllabus year" className="inline-flex rounded-md bg-[#eef1f8] p-1">

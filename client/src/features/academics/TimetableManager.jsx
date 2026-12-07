@@ -36,7 +36,7 @@ const blankForm = (day = "1", period = "1") => ({
  * Weekly timetable of one class division: add a lecture, change it, or take it off the timetable.
  * The server limits a HOD to their own department; a Super Admin can manage every department.
  */
-export default function TimetableManager({ eyebrow = "Timetable", className = "" }) {
+export default function TimetableManager({ eyebrow = "Timetable", className = "", showHeader = true }) {
   const [yearId, setYearId] = useState("");
   const [programId, setProgramId] = useState("");
   const [semester, setSemester] = useState("1");
@@ -164,11 +164,13 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
 
   return (
     <div className={`space-y-6 ${className}`}>
-      <PageHeader
-        eyebrow={eyebrow}
-        title="Manage Timetable"
-        description="Choose a class and division, then add or change its weekly lectures."
-      />
+      {showHeader ? (
+        <PageHeader
+          eyebrow={eyebrow}
+          title="Manage Timetable"
+          description="Choose a class and division, then add or change its weekly lectures."
+        />
+      ) : null}
 
       <Card>
         <CardHeader title="Class" description="The timetable of one division of one class" />

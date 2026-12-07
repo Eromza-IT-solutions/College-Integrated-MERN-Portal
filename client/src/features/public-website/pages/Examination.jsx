@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Download, Mail, Phone, MapPin, FileText } from "lucide-react";
+import { Download, Mail, Phone, MapPin, FileText } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here, the layout below does not need to change          */
@@ -233,24 +233,14 @@ function Panel({ id }) {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-export default function ExaminationPage({ onBack }) {
+export default function ExaminationPage() {
   const [active, setActive] = useState("handbook");
-
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
 
   return (
     <div className="exam">
       <style>{css}</style>
 
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}>
-          <ArrowLeft size={14} /> Back to Home
-        </a>
         <h1>Examination</h1>
       </header>
 

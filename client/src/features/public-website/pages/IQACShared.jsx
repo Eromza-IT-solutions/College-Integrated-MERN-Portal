@@ -5,19 +5,12 @@ import { ArrowLeft, ExternalLink, Download, FileText, Info } from "lucide-react"
 // /public/pdf folder and change this to "/pdf".
 export const PDF_BASE = "https://abedainamdarcollege.org.in/assets/pdf";
 
-/* Banner with the "Back to Home" button + page title */
-export function IQACLayout({ title, onBack, wide = false, side = null, children }) {
-  const goHome = (e) => {
-    if (onBack) {
-      e.preventDefault();
-      onBack();
-    }
-  };
+/* Banner with the page title */
+export function IQACLayout({ title, wide = false, side = null, children }) {
   return (
     <div className="iqac">
       <style>{css}</style>
       <header className="banner">
-        <a href="/" className="back" onClick={goHome}><ArrowLeft size={14} /> Back to Home</a>
         <h1>{title}</h1>
       </header>
       <div className={"layout" + (side ? " has-side" : "") + (wide ? " wide" : "")}>
