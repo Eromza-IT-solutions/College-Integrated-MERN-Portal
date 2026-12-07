@@ -116,11 +116,11 @@ function SectionHeading({ kicker, title, light = false }) {
   return (
     <div className="mb-10 text-center">
       <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#c9162c]">{kicker}</p>
-      <h2
-        className={`mt-2 font-['Playfair_Display',serif] text-3xl font-bold sm:text-4xl ${
-          light ? "text-white" : "text-[#14234b]"
-        }`}
-      >
+    <h2
+  className={`mt-2 font-['Playfair_Display',serif] text-4xl font-bold leading-tight sm:text-5xl lg:text-5xl ${
+    light ? "text-white" : "text-[#14234b]"
+  }`}
+>
         {title}
       </h2>
       <div className="mx-auto mt-4 h-1 w-16 rounded-full bg-[#8f0014]" />
@@ -420,7 +420,7 @@ export default function CollegeHome() {
         <Container className="grid items-center gap-12 lg:grid-cols-2">
           <div>
             <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#c9162c]">About our institution</p>
-            <h2 className="mt-2 font-['Playfair_Display',serif] text-3xl font-bold leading-tight text-[#14234b] sm:text-4xl">
+           <h2 className="mt-2 font-['Playfair_Display',serif] text-4xl font-bold leading-tight text-[#14234b] sm:text-5xl">
               Welcome to Abeda Inamdar Senior College
             </h2>
             <div className="mt-4 h-1 w-16 rounded-full bg-[#8f0014]" />
