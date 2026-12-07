@@ -1,257 +1,293 @@
-import { useState } from "react";
-import { sendEnquiry } from "../../../services/staffApi";
-import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, ExternalLink } from "lucide-react";
+import { useState } from 'react';
+import { CheckCircle2, AlertCircle, Loader2, MessageCircle, Phone } from 'lucide-react';
 
-/* ------------------------------------------------------------------ */
-/* DATA — edit here                                                    */
-/* ------------------------------------------------------------------ */
+/* ------------------------------ Page content ------------------------------ */
+const IGNOU_CONTACT = { name: 'Dr Ibrahim Jahagirdar', phone: '9209194303' };
+const ADMISSION_HOURS = '10:00 AM to 05:00 PM';
+const WHATSAPP_NUMBER = '919209194303'; // country code + number, no "+" (change if needed)
 
-const MAP_EMBED =
-  "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d30266.72907381085!2d73.83818006112234!3d18.513480214864344!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2c039c3502135%3A0xf10067d6406e4db0!2sAbeda+Inamdar+Senior+College!5e0!3m2!1sen!2sin!4v1543909293843";
-const MAP_LINK = "https://www.google.com/maps/search/?api=1&query=Abeda+Inamdar+Senior+College+Pune";
+const COURSES = {
+  undergraduate: [
+    { id: 1, course: 'B.A.', incharge: ['Ms. Shaikh Shabana', 'Mr Ajaj Bagwan'], contact: ['9881024133', '8379927383'] },
+    { id: 2, course: 'B.Com.', incharge: ['Ms. Nazia Maldar'], contact: ['9405954806'] },
+    { id: 3, course: 'B.Sc.', incharge: ['Dr. Naseem Deshpande'], contact: ['9420496820', '9881325707'] },
+    {
+      id: 4,
+      course: 'B.Sc. CA (Formerly BCA)',
+      incharge: ['Mr Mohsin Tamboli', 'Ms. Summaiya Tamboli', 'Ms. Farzaan Nadaf'],
+      contact: ['9096777860', '9096636862', '8087611469'],
+    },
+    { id: 5, course: 'B.Sc. CS', incharge: ['Ms. Sana Shaikh'], contact: ['8446451754', '9403190799'] },
+    {
+      id: 6,
+      course: 'B.Com. (CA) (Formerly BBACA)',
+      incharge: ['Ms. Sameena Jamadar', 'Ms. Huma Sayyed', 'Ms. Ashwini Thopte'],
+      contact: ['9175360687', '9096450132', '9850912493'],
+    },
+    {
+      id: 7,
+      course: 'B.Com. BM (Formerly BBA)',
+      incharge: ['Ms. Ameena Sabooni', 'Dr. Yaseen Shaikh'],
+      contact: ['9561644370', '9021346007'],
+    },
+  ],
+  postgraduate: [
+    { id: 1, course: 'M.Com', incharge: ['Dr Sadia Merchant', 'Dr Aqueel Ahmed'], contact: ['9850814515', '8483977084'] },
+    { id: 2, course: 'M.Sc Maths', incharge: ['Yashwant Madke'], contact: ['8830726741'] },
+    { id: 3, course: 'M.Sc Chemistry', incharge: ['Siraj Shaikh'], contact: ['9922570014'] },
+    { id: 4, course: 'M.Sc Microbiology', incharge: ['Ms Shilpa Tambe'], contact: ['8446128170'] },
+    { id: 5, course: 'M.Sc Comp Sc', incharge: ['Saba Shaikh', 'Soleha Sayyed'], contact: ['8329882257', '7768027958'] },
+    { id: 6, course: 'M.A English', incharge: ['Dr Mukul Joshi'], contact: ['9822966161'] },
+    { id: 7, course: 'M.A Economics', incharge: ['Dr. Aftab Alam'], contact: ['9011261591'] },
+    { id: 8, course: 'M.A Urdu', incharge: ['Mehjabeen Shaikh'], contact: ['7263044987'] },
+    { id: 9, course: 'M.A Sociology', incharge: ['Shafia Shaikh'], contact: ['9503676576'] },
+    { id: 10, course: 'M.A Pol. Sci.', incharge: ['Ali Malegaonkar'], contact: ['9049741447'] },
+  ],
+};
 
-const VIDEOS = ["SrlJRVh8hVY", "9YPTo19zkQU", "qA0jiAKohmE", "9yRqfdUhlcw"];
+const TABS = [
+  { key: 'undergraduate', label: 'Undergraduate' },
+  { key: 'postgraduate', label: 'Post Graduate' },
+];
 
-// Subjects shown in the enquiry form. Change to match your college's departments.
-const SUBJECTS = ["Admission", "Examination", "Fees / Payment", "Scholarship", "IGNOU", "Anti Ragging", "Other"];
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const EMPTY_FORM = { name: '', email: '', phone: '', subject: '', query: '' };
 
-/* ------------------------------------------------------------------ */
-
-function Contact({ icon: Icon, children }) {
+/* ------------------------------ Course table ------------------------------ */
+function CourseTable({ rows }) {
+  if (rows.length === 0) {
+    return <p className="py-10 text-center text-sm text-slate-500">Contact details will be available soon.</p>;
+  }
   return (
-    <p className="line">
-      <Icon size={15} />
-      <span>{children}</span>
-    </p>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[520px] border-collapse text-left text-sm text-slate-600">
+        <thead>
+          <tr className="bg-[#14234b] text-white">
+            <th className="w-16 border border-white/20 px-3 py-2.5 font-semibold">Sr. No.</th>
+            <th className="border border-white/20 px-3 py-2.5 font-semibold">Course Name</th>
+            <th className="border border-white/20 px-3 py-2.5 font-semibold">In-charge</th>
+            <th className="border border-white/20 px-3 py-2.5 font-semibold">Contact</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.id} className={i % 2 === 0 ? 'bg-slate-50' : 'bg-[#14234b]/[0.05]'}>
+              <td className="border border-slate-200 px-3 py-2.5 align-top">{r.id}</td>
+              <td className="border border-slate-200 px-3 py-2.5 align-top">{r.course}</td>
+              <td className="border border-slate-200 px-3 py-2.5 align-top">
+                {r.incharge.map((n) => (
+                  <div key={n}>{n}</div>
+                ))}
+              </td>
+              <td className="border border-slate-200 px-3 py-2.5 align-top">
+                {r.contact.map((c) => (
+                  <div key={c}>
+                    <a href={`tel:+91${c}`} className="hover:text-[#a8212f] hover:underline">
+                      {c}
+                    </a>
+                  </div>
+                ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-function EnquiryForm({ onSubmit }) {
-  const [values, setValues] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
+/* ------------------------------ Enquiry form ------------------------------ */
+function EnquiryForm({ subjects }) {
+  const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
-  const [sent, setSent] = useState(false);
+  const [status, setStatus] = useState({ type: 'idle', message: '' });
 
-  const set = (k) => (e) => {
-    setValues({ ...values, [k]: e.target.value });
-    if (errors[k]) setErrors({ ...errors, [k]: undefined });
+  const onChange = (e) => {
+    const { name, value } = e.target;
+    setForm((f) => ({ ...f, [name]: value }));
+    setErrors((er) => ({ ...er, [name]: undefined }));
   };
 
   const validate = () => {
-    const er = {};
-    if (!values.name.trim()) er.name = "Please enter your name";
-    if (!/^\S+@\S+\.\S+$/.test(values.email)) er.email = "Enter a valid email address";
-    if (!/^[6-9]\d{9}$/.test(values.phone.replace(/\s/g, ""))) er.phone = "Enter a valid 10-digit mobile number";
-    if (!values.subject) er.subject = "Please select a subject";
-    if (!values.message.trim()) er.message = "Please write your message";
-    return er;
+    const e = {};
+    if (!form.name.trim()) e.name = 'Enter your name.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Enter a valid email address.';
+    if (!/^[6-9]\d{9}$/.test(form.phone.replace(/\s|-/g, ''))) e.phone = 'Enter a valid 10-digit mobile number.';
+    if (!form.subject) e.subject = 'Select a subject.';
+    if (!form.query.trim()) e.query = 'Tell us your issue or query.';
+    return e;
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
-    const er = validate();
-    setErrors(er);
-    if (Object.keys(er).length) return;
-    // Saved as a contact enquiry on the server (POST /enquiries, rate limited).
+  const onSubmit = async (ev) => {
+    ev.preventDefault();
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
+    setStatus({ type: 'loading', message: '' });
     try {
-      if (onSubmit) await onSubmit(values);
-    } catch (err) {
-      setErrors({ message: err?.message || "Your message could not be sent. Please try again." });
-      return;
+      const res = await fetch(`${API_BASE}/enquiries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, phone: form.phone.replace(/\s|-/g, '') }),
+      });
+      if (!res.ok) throw new Error();
+      setForm(EMPTY_FORM);
+      setStatus({ type: 'success', message: 'Thank you! Your enquiry has been submitted. We will contact you soon.' });
+    } catch {
+      setStatus({ type: 'error', message: 'Could not submit your enquiry. Please try again or call us directly.' });
     }
-    setSent(true);
-    setValues({ name: "", email: "", phone: "", subject: "", message: "" });
   };
 
-  if (sent) {
-    return (
-      <div className="sent" role="status">
-        <CheckCircle2 size={34} />
-        <h4>Thank you!</h4>
-        <p>Your enquiry has been received. The college will get back to you soon.</p>
-        <button type="button" className="btn ghost" onClick={() => setSent(false)}>Send another enquiry</button>
-      </div>
-    );
-  }
+  const field = (name) =>
+    `w-full rounded-md border bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/15 ${
+      errors[name] ? 'border-[#a8212f]' : 'border-slate-300'
+    }`;
 
-  const field = (k, label, props = {}) => (
-    <div className={"f" + (errors[k] ? " bad" : "")}>
-      <label htmlFor={`c-${k}`}>{label} <b>*</b></label>
-      <input id={`c-${k}`} value={values[k]} onChange={set(k)} aria-invalid={!!errors[k]} {...props} />
-      {errors[k] && <small>{errors[k]}</small>}
-    </div>
-  );
+  const Err = ({ name }) =>
+    errors[name] ? (
+      <p id={`${name}-error`} className="mt-1 text-xs text-[#a8212f]">
+        {errors[name]}
+      </p>
+    ) : null;
 
   return (
-    <form onSubmit={submit} noValidate className="form">
-      <div className="row">
-        {field("name", "Name", { autoComplete: "name", placeholder: "Your full name" })}
-        {field("email", "Email", { type: "email", autoComplete: "email", placeholder: "you@example.com" })}
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <div>
+        <input name="name" value={form.name} onChange={onChange} placeholder="Enter Your Name" aria-label="Your name" aria-describedby="name-error" className={field('name')} />
+        <Err name="name" />
       </div>
-      <div className="row">
-        {field("phone", "Mobile Number", { type: "tel", inputMode: "numeric", autoComplete: "tel", placeholder: "10-digit mobile number" })}
-        <div className={"f" + (errors.subject ? " bad" : "")}>
-          <label htmlFor="c-subject">Select Subject <b>*</b></label>
-          <select id="c-subject" value={values.subject} onChange={set("subject")} aria-invalid={!!errors.subject}>
-            <option value="">Select Subject</option>
-            {SUBJECTS.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          {errors.subject && <small>{errors.subject}</small>}
-        </div>
+      <div>
+        <input name="email" type="email" value={form.email} onChange={onChange} placeholder="Enter Your Email" aria-label="Your email" aria-describedby="email-error" className={field('email')} />
+        <Err name="email" />
       </div>
-      <div className={"f" + (errors.message ? " bad" : "")}>
-        <label htmlFor="c-message">Message <b>*</b></label>
-        <textarea id="c-message" rows={4} value={values.message} onChange={set("message")} placeholder="Write your enquiry…" aria-invalid={!!errors.message} />
-        {errors.message && <small>{errors.message}</small>}
+      <div>
+        <input name="phone" type="tel" inputMode="numeric" value={form.phone} onChange={onChange} placeholder="Enter Your Phone no." aria-label="Your phone number" aria-describedby="phone-error" className={field('phone')} />
+        <Err name="phone" />
       </div>
-      <button type="submit" className="btn">Submit <Send size={15} /></button>
+      <div>
+        <select name="subject" value={form.subject} onChange={onChange} aria-label="Subject" aria-describedby="subject-error" className={field('subject')}>
+          <option value="">Select Subject</option>
+          {subjects.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+          <option value="Other">Other</option>
+        </select>
+        <Err name="subject" />
+      </div>
+      <div>
+        <textarea name="query" rows={5} value={form.query} onChange={onChange} placeholder="Enter your Issues/query" aria-label="Your issue or query" aria-describedby="query-error" className={field('query')} />
+        <Err name="query" />
+      </div>
+
+      {status.type === 'success' && (
+        <p role="status" className="flex items-start gap-2 rounded-md bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          {status.message}
+        </p>
+      )}
+      {status.type === 'error' && (
+        <p role="alert" className="flex items-start gap-2 rounded-md bg-[#a8212f]/10 px-3 py-2.5 text-sm text-[#a8212f]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          {status.message}
+        </p>
+      )}
+
+      <div className="text-center">
+        <button
+          type="submit"
+          disabled={status.type === 'loading'}
+          className="inline-flex min-w-[110px] items-center justify-center gap-2 rounded-md bg-green-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600/40 focus-visible:ring-offset-2 disabled:opacity-70"
+        >
+          {status.type === 'loading' && <Loader2 className="h-4 w-4 animate-spin" />}
+          {status.type === 'loading' ? 'Submitting…' : 'Submit'}
+        </button>
+      </div>
     </form>
   );
 }
 
-export default function ContactPage({ onSubmit = sendEnquiry }) {
+/* ---------------------------------- Page ---------------------------------- */
+export default function AdmissionEnquiry() {
+  const [tab, setTab] = useState('undergraduate');
+  const subjects = [...COURSES.undergraduate, ...COURSES.postgraduate].map((c) => c.course);
+
   return (
-    <div className="contact">
-      <style>{css}</style>
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        {/* Left: contacts + course table */}
+        <section aria-label="Admission contacts">
+          <p className="text-lg font-bold uppercase leading-snug text-red-600 sm:text-xl">
+            For IGNOU related queries contact only: {IGNOU_CONTACT.name} :{' '}
+            <a href={`tel:+91${IGNOU_CONTACT.phone}`} className="hover:underline">
+              {IGNOU_CONTACT.phone}
+            </a>
+          </p>
+          <p className="mt-3 text-lg font-bold uppercase leading-snug text-slate-800 sm:text-xl">
+            For admission enquiry contact ({ADMISSION_HOURS})
+          </p>
 
-      <header className="banner">
-        <h1>CONTACT US</h1>
-      </header>
+          <div className="mt-6" role="tablist" aria-label="Course level">
+            <div className="flex">
+              {TABS.map((t) => {
+                const active = tab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    id={`tab-${t.key}`}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    aria-controls={`panel-${t.key}`}
+                    onClick={() => setTab(t.key)}
+                    className={`border border-b-0 px-5 py-3 text-xs font-medium uppercase tracking-wide transition ${
+                      active
+                        ? 'border-slate-200 bg-slate-50 text-[#14234b]'
+                        : 'border-transparent text-slate-500 hover:text-[#14234b]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              id={`panel-${tab}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${tab}`}
+              className="border border-slate-200 bg-slate-50/60 p-3 sm:p-5"
+            >
+              <CourseTable rows={COURSES[tab]} />
+            </div>
+          </div>
+        </section>
 
-      <div className="map">
-        <iframe title="Abeda Inamdar Senior College on Google Maps" src={MAP_EMBED} loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" />
-        <a className="map-link" href={MAP_LINK} target="_blank" rel="noopener noreferrer">
-          Open in Maps <ExternalLink size={13} />
-        </a>
+        {/* Right: enquiry form */}
+        <section aria-labelledby="enquiry-title" className="lg:max-w-[555px]">
+          <h1 id="enquiry-title" className="mb-5 text-center text-xl font-bold text-slate-800">
+            Enquiry form
+          </h1>
+          <EnquiryForm subjects={subjects} />
+        </section>
       </div>
 
-      <main className="wrap">
-        <h2 className="title">Address and Contact Details</h2>
-
-        <div className="cols">
-          <article className="col">
-            <h3>Abeda Inamdar College,</h3>
-            <Contact icon={MapPin}>
-              2390-B, K.B. Hidayatullah Road,<br />Azam Campus, Camp,<br />Pune 411001<br />Maharashtra, India.
-            </Contact>
-          </article>
-
-          <article className="col">
-            <div className="person">
-              <h3>Dr. Shaila Bootwala</h3>
-              <p className="role">Principal</p>
-              <Contact icon={Mail}><a href="mailto:prin-aisc@azamcampus.org">prin-aisc@azamcampus.org</a></Contact>
-            </div>
-            <div className="person">
-              <h3>Ms. Vaisahli Prabhune,</h3>
-              <p className="role">Convenor, Anti Ragging Cell</p>
-              <Contact icon={Phone}><a href="tel:+919850093225">9850093225</a></Contact>
-              <Contact icon={Mail}><a href="mailto:vaishaliprabhune@azamcampus.org">vaishaliprabhune@azamcampus.org</a></Contact>
-            </div>
-            <div className="person">
-              <h3>Prof. Gauri Devasthale</h3>
-              <p className="role">Nodal Officer</p>
-              <Contact icon={Phone}><a href="tel:+919822418705">+91-9822418705</a></Contact>
-              <Contact icon={Mail}><a href="mailto:dgauri1972@yahoo.co.in">dgauri1972@yahoo.co.in</a></Contact>
-            </div>
-          </article>
-
-          <article className="col">
-            <h3>IGNOU CENTER</h3>
-            <p className="role">Office</p>
-            <p className="alert">FOR IGNOU RELATED QUERIES CONTACT ONLY : DR IBRAHIM JAHAGIRDAR : <a href="tel:+919209194303">9209194303</a></p>
-            <Contact icon={Phone}><a href="tel:+912026441644">020-26441644</a></Contact>
-            <Contact icon={Clock}>Contact between : 12:00 Noon to 03:00 PM</Contact>
-          </article>
-        </div>
-
-        <section className="enquiry">
-          <h2 className="title sm">Enquiry form</h2>
-          <EnquiryForm onSubmit={onSubmit} />
-        </section>
-
-        <section className="videos" aria-label="College videos">
-          {VIDEOS.map((id, i) => (
-            <div className="video" key={id}>
-              <iframe
-                title={`College video ${i + 1}`}
-                src={`https://www.youtube-nocookie.com/embed/${id}`}
-                loading="lazy"
-                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          ))}
-        </section>
-      </main>
-    </div>
+      {/* Floating WhatsApp button */}
+      <a
+        href={`https://wa.me/${WHATSAPP_NUMBER}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Message us on WhatsApp"
+        className="fixed bottom-6 right-5 z-40 flex items-center gap-3"
+      >
+        <span className="hidden rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-md sm:block">
+          Message us
+        </span>
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white shadow-lg transition hover:scale-105 hover:bg-green-600">
+          <MessageCircle className="h-7 w-7" />
+        </span>
+      </a>
+    </main>
   );
 }
-
-const css = `
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap');
-.contact{--navy:#1d3567;--red:#e11d48;--ink:#2a2f40;--mut:#5f6578;--line:#e3e6ef;
-  font-family:'Open Sans',system-ui,sans-serif;color:var(--ink);background:#fff;min-height:100vh}
-.contact *{box-sizing:border-box}
-.contact a{color:inherit}
-.contact a:focus-visible,.contact button:focus-visible,.contact input:focus-visible,.contact select:focus-visible,.contact textarea:focus-visible{outline:3px solid #e3b82b;outline-offset:2px}
-
-.banner{position:relative;height:126px;display:grid;place-items:center;
-  background:linear-gradient(rgba(20,25,50,.78),rgba(20,25,50,.78)),linear-gradient(115deg,#5b3a1e,#2b2f3a 45%,#6a4a2a)}
-.banner h1{margin:0;color:#fff;font:700 36px 'Open Sans',sans-serif;letter-spacing:.01em}
-.back{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;
-  color:#fff!important;text-decoration:none;font:600 12px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);
-  border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(4px);transition:background .15s}
-.back:hover{background:rgba(255,255,255,.24)}
-
-.map{position:relative;height:250px;background:#e8ecf5}
-.map iframe{width:100%;height:100%;border:0;display:block}
-.map-link{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;
-  box-shadow:0 2px 8px rgba(0,0,0,.25);font:600 12.5px 'Open Sans',sans-serif;color:#1a5fd0!important;text-decoration:none;border-radius:2px}
-
-.wrap{width:min(1180px,100%);margin:0 auto;padding:34px 20px 72px}
-.title{margin:0 0 24px;font:700 31px 'Open Sans',sans-serif;color:#2a2f40}
-.title.sm{font-size:24px;padding-bottom:10px;border-bottom:3px solid var(--red);display:inline-block}
-
-.cols{display:grid;grid-template-columns:1fr 1.15fr 1.2fr;gap:36px;padding-bottom:40px;border-bottom:1px solid var(--line)}
-.col h3{margin:0 0 4px;font-size:14.5px;font-weight:700;color:#3a3f4f}
-.role{margin:0 0 4px;font-size:14px;font-weight:700;color:#3a3f4f}
-.col .person{margin-bottom:18px}
-.line{display:flex;gap:9px;align-items:flex-start;margin:2px 0;font-size:14px;line-height:1.7;color:var(--mut);overflow-wrap:anywhere}
-.line svg{flex-shrink:0;margin-top:5px;color:var(--navy)}
-.line a:hover{color:var(--navy);text-decoration:underline}
-.alert{margin:8px 0;font-size:14px;font-weight:700;line-height:1.6;color:#e00000}
-.alert a{text-decoration:underline}
-
-.enquiry{margin-top:40px;max-width:760px}
-.form{display:grid;gap:16px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.f{display:flex;flex-direction:column;gap:6px}
-.f label{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#3a3f4f}
-.f label b{color:var(--red)}
-.f input,.f select,.f textarea{width:100%;padding:11px 14px;border:1px solid #cfd5e6;background:#f6f8fe;border-radius:8px;
-  font:400 14px 'Open Sans',sans-serif;color:var(--ink)}
-.f textarea{resize:vertical}
-.f.bad input,.f.bad select,.f.bad textarea{border-color:#d92d20;background:#fff6f5}
-.f small{font-size:12px;color:#d92d20}
-
-.btn{display:inline-flex;align-items:center;gap:8px;justify-self:start;padding:12px 26px;border:0;border-radius:8px;cursor:pointer;
-  background:linear-gradient(180deg,#b01836,#9b1230);color:#fff;font:600 14px 'Open Sans',sans-serif;box-shadow:0 8px 18px rgba(155,18,48,.3);transition:transform .15s}
-.btn:hover{transform:translateY(-1px)}
-.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--navy);box-shadow:none}
-.sent{max-width:520px;padding:26px;text-align:center;background:#f0f9f3;border:1px solid #bfe3cb;border-radius:12px;color:#1b5e36}
-.sent h4{margin:8px 0 4px;font-size:20px}
-.sent p{margin:0 0 14px;font-size:14px}
-
-.videos{margin-top:48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-.video{position:relative;aspect-ratio:16/9;background:#111;border-radius:8px;overflow:hidden}
-.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-
-@media(max-width:900px){
-  .cols{grid-template-columns:1fr;gap:26px}
-  .row{grid-template-columns:1fr}
-  .banner h1{font-size:28px;margin-top:24px}
-  .map{height:220px}
-  .title{font-size:25px}
-}
-@media(prefers-reduced-motion:reduce){.btn,.back{transition:none}}
-`;

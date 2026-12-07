@@ -47,25 +47,22 @@ const NAV_MENU = [
     ],
   },
   {
-    label: "Departments",
-    items: [
-      {
-        label: "Faculty of Arts",
-        href: "/departments/arts",
-        hint: "English, Political Science, Sociology, Psychology, Economics, Marathi, Hindi, Urdu, Arabic, History",
-      },
-      {
-        label: "Faculty of Commerce",
-        href: "/departments/commerce",
-        hint: "B.Com., BBA, BBA (CA), M.Com.",
-      },
-      {
-        label: "Faculty of Science",
-        href: "/departments/science",
-        hint: "Computer Science, Chemistry, Microbiology, Statistics, Electronics, Physics, Zoology, Biotechnology, Mathematics, Botany, Environmental Science",
-      },
-    ],
+  label: "Departments",
+items: [
+  {
+    label: "Faculty of Arts",
+    href: "/departments/arts",
   },
+  {
+    label: "Faculty of Commerce",
+    href: "/departments/commerce",
+  },
+  {
+    label: "Faculty of Science",
+    href: "/departments/science",
+  },
+],
+},
   {
     label: "Admissions",
     items: [
@@ -99,7 +96,7 @@ const NAV_MENU = [
     ],
   },
   { label: "Gallery", href: "/gallery" },
-  { label: "Contact", href: "/contact", pos: "right", contact: true },
+ { label: "Contact/Enquiry", href: "/contact", pos: "right" },
 ];
 
 const hasDropdown = (n) => Boolean(n.items || n.groups || n.contact);
@@ -346,8 +343,8 @@ export default function PublicLayout() {
         />
         <GraduationCap className="pointer-events-none absolute -right-8 top-1/2 hidden h-60 w-60 -translate-y-1/2 -rotate-12 text-[#8f0014]/[0.06] lg:block" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-[#8f0014]" aria-hidden="true" />
-        <Container className="relative flex items-center justify-between gap-4 py-5">
-          <Link to="/" onClick={closeMenus} className="flex items-center gap-4">
+        <Container className="relative flex items-center justify-between gap-2 py-5">
+         <Link to="/" onClick={closeMenus} className="flex min-w-0 flex-1 items-center gap-5">
             <img
               src={logo}
               alt="M.C.E. Society’s Abeda Inamdar Senior College crest"
@@ -355,7 +352,7 @@ export default function PublicLayout() {
             />
             <div className="leading-tight">
               <p className="text-[11px] font-bold tracking-[0.18em] text-[#8f0014]">M.C.E. SOCIETY’S</p>
-              <h1 className="font-['Playfair_Display',serif] text-2xl font-bold text-[#14234b] sm:text-[30px]">
+            <h1 className="font-['Playfair_Display',serif] text-2xl font-bold text-[#14234b] sm:text-[36px] lg:text-[42px]">
                 Abeda Inamdar Senior College
               </h1>
               <p className="hidden text-[13px] font-medium text-slate-600 sm:block">Of Arts, Science and Commerce (Autonomous)</p>
@@ -366,7 +363,7 @@ export default function PublicLayout() {
             </div>
           </Link>
 
-          <div className="hidden items-center gap-6 lg:flex">
+          <div className="hidden shrink-0 items-center gap-5 lg:flex">
             <div className="hidden border-l-2 border-[#f2c200] pl-5 xl:block">
               <p className="font-['Playfair_Display',serif] text-2xl font-bold italic text-[#8f0014]">Read to Lead</p>
               <p className="mt-0.5 text-[11px] font-medium tracking-[0.22em] text-slate-500 uppercase">
