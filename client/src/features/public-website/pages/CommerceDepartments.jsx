@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import DepartmentsPage from "./DepartmentsShared";
+import { useDepartmentContent } from "./useDepartmentContent";
 
 const LOCATION = "Abeda Inamdar Senior College, Camp, Pune";
 
@@ -343,6 +344,7 @@ const FACULTY = {
 
 export default function CommerceDepartments({ initialDept }) {
   const { deptId } = useParams();
-  const resolved = initialDept ?? (deptId ? Number(deptId) : null);
-  return <DepartmentsPage faculty={FACULTY} initialDept={resolved} />;
+  const faculty = useDepartmentContent("Commerce", FACULTY);
+  const resolved = initialDept ?? deptId ?? null;
+  return <DepartmentsPage faculty={faculty} initialDept={resolved} />;
 }

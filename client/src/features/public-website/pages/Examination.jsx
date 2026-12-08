@@ -288,9 +288,9 @@ const css = `
     linear-gradient(rgba(20,25,50,.78),rgba(20,25,50,.78)),
     linear-gradient(115deg,#5b3a1e,#2b2f3a 45%,#6a4a2a);
   background-size:cover;background-position:center}
-.banner h1{margin:0;color:#fff;font:700 38px 'Open Sans',sans-serif;letter-spacing:.01em}
+.banner h1{margin:0;color:#fff;font:700 45px 'Open Sans',sans-serif;letter-spacing:.01em}
 .back{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;
-  color:#fff;text-decoration:none;font:600 12px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);
+  color:#fff;text-decoration:none;font:600 14px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);
   border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(4px);transition:background .15s}
 .back:hover{background:rgba(255,255,255,.24)}
 .back:focus-visible,.tab:focus-visible{outline:3px solid #e3b82b;outline-offset:2px}
@@ -299,21 +299,21 @@ const css = `
 
 .side ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .tab{display:flex;align-items:center;width:100%;min-height:43px;padding:10px 18px;text-align:left;cursor:pointer;text-decoration:none;
-  background:var(--navy);color:#fff;border:0;border-right:6px solid var(--red);font:400 14px/1.5 'Open Sans',sans-serif;
+  background:var(--navy);color:#fff;border:0;border-right:6px solid var(--red);font:400 16.5px/1.5 'Open Sans',sans-serif;
   transition:background .15s,transform .15s}
 .tab:hover{background:#27447f}
 .tab.active{background:#14264f;font-weight:700;transform:translateX(4px)}
 
 .content{min-width:0;animation:fade .25s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.content h2{margin:0 0 18px;font-size:22px;font-weight:700;color:var(--navy);padding-bottom:10px;border-bottom:3px solid var(--red);display:inline-block}
-.content p{margin:0 0 14px;font-size:14.5px;line-height:1.75;color:#444a5e;text-align:justify}
+.content h2{margin:0 0 18px;font-size:25.5px;font-weight:700;color:var(--navy);padding-bottom:10px;border-bottom:3px solid var(--red);display:inline-block}
+.content p{margin:0 0 14px;font-size:17px;line-height:1.75;color:#444a5e;text-align:justify}
 .content a{color:var(--navy)}
 .callout{padding:14px 18px;background:#f4f6fc;border-left:4px solid var(--navy);text-align:left!important}
 .callout svg{vertical-align:-2px;margin-right:6px;color:var(--navy)}
 
 .tbl-wrap{overflow-x:auto;margin-top:6px}
-table{width:100%;border-collapse:collapse;border:1px solid var(--line);font-size:14px}
+table{width:100%;border-collapse:collapse;border:1px solid var(--line);font-size:16.5px}
 th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:700;color:#111;border-bottom:2px solid #222;white-space:nowrap}
 th:first-child,td:first-child{width:78px;padding-left:8px}
@@ -322,17 +322,17 @@ tbody tr:hover td{background:#f8f9fd}
 tr.band td{background:#eef1fa;font-weight:700;color:var(--navy)}
 .dl{display:inline-flex;align-items:center;gap:6px;color:#6b7080;text-decoration:none}
 .dl:hover{color:var(--red);text-decoration:underline}
-.na{color:#a3a8b8;font-size:13px;font-style:italic}
+.na{color:#a3a8b8;font-size:15.5px;font-style:italic}
 
 .empty{display:flex;align-items:center;gap:10px;padding:18px;background:#f4f6fc;border:1px dashed #c4cbe3;text-align:left!important}
 .more{margin-top:18px!important}
 .contact{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:14px}
-.contact li{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;background:#f4f6fc;border-left:4px solid var(--red);line-height:1.6;font-size:14.5px}
+.contact li{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;background:#f4f6fc;border-left:4px solid var(--red);line-height:1.6;font-size:17px}
 .contact svg{color:var(--navy);margin-top:3px;flex-shrink:0}
 
 @media(max-width:860px){
   .layout{grid-template-columns:1fr;gap:28px;padding:32px 16px 56px}
-  .banner{height:130px}.banner h1{font-size:30px;margin-top:26px}
+  .banner{height:130px}.banner h1{font-size:35.5px;margin-top:26px}
   .tab.active{transform:none}
 }
 @media(prefers-reduced-motion:reduce){.content{animation:none}.tab,.back{transition:none}}

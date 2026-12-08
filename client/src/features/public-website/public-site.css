@@ -1,0 +1,32 @@
+/*
+  Readability scale for the public website only.
+
+  Tailwind text utilities read their size from the nearest --text-* variable,
+  so overriding those variables inside .public-site enlarges every rem-based
+  size in the public content without touching the admin, student, teacher or
+  HOD portals. The page stylesheets that still use px are scaled alongside this
+  so the whole public site grows by the same ~18%.
+*/
+.public-site {
+  font-size: 1.18rem;
+  line-height: 1.65;
+
+  --text-xs: 0.885rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1.0325rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1.18rem;
+  --text-base--line-height: 1.65;
+  --text-lg: 1.3275rem;
+  --text-lg--line-height: 1.6;
+  --text-xl: 1.475rem;
+  --text-xl--line-height: 1.45;
+  --text-2xl: 1.77rem;
+  --text-2xl--line-height: 1.4;
+  --text-3xl: 2.2125rem;
+  --text-3xl--line-height: 1.3;
+  --text-4xl: 2.655rem;
+  --text-4xl--line-height: 1.2;
+  --text-5xl: 3.54rem;
+  --text-5xl--line-height: 1.1;
+}

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { logo } from "./brandAssets";
+import "./public-site.css";
 
 /*
   Persistent public-site chrome: utility bar, college heading and the main
@@ -516,7 +517,9 @@ export default function PublicLayout() {
       </nav>
 
       {/* Page content */}
-      <Outlet />
+      <div className="public-site">
+        <Outlet />
+      </div>
     </div>
   );
 }

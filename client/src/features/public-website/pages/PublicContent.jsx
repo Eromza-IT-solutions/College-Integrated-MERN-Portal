@@ -80,7 +80,7 @@ export function NoticeBoardPage() {
         {!loading && !error
           ? items.map((item) => (
               <article key={item.id} className="rounded-xl border border-eromza-border bg-white p-4">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-eromza-subtle">
+                <div className="flex flex-wrap items-center gap-2 text-[13px] text-eromza-subtle">
                   {item.isPinned ? (
                     <Badge variant="accent"><Pin size={11} /> Pinned</Badge>
                   ) : null}
@@ -131,7 +131,7 @@ export function ContentDetailPage({ fixedType }) {
 
       {item ? (
         <article className="rounded-xl border border-eromza-border bg-white p-6">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-eromza-subtle">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-eromza-subtle">
             {item.category ? <Badge variant="neutral">{item.category}</Badge> : null}
             {item.type !== "page" ? (
               <span>{formatDate(item.type === "event" ? item.startsAt : item.publishedAt)}</span>
@@ -164,7 +164,7 @@ export function ContentDetailPage({ fixedType }) {
                 <figure key={image.url}>
                   <img src={image.url} alt={image.caption || ""} className="w-full rounded-lg object-cover" />
                   {image.caption ? (
-                    <figcaption className="mt-1 text-[11px] text-eromza-subtle">{image.caption}</figcaption>
+                    <figcaption className="mt-1 text-[13px] text-eromza-subtle">{image.caption}</figcaption>
                   ) : null}
                 </figure>
               ))}
