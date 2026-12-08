@@ -170,7 +170,8 @@ function AddPanelModal({ onClose, onCreate }) {
 /* ---------- page ---------- */
 export default function ManageAdminPanels({ onManage: onManageProp }) {
   const navigate = useNavigate();
-  const onManage = onManageProp || (() => navigate("/super-admin/users"));
+  // Manage opens Manage Users filtered to this panel's role, so a panel never shows every account in the portal.
+  const onManage = onManageProp || ((panel) => navigate(`/super-admin/users?role=${encodeURIComponent(panel.id)}`));
   const [panels, setPanels] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [version, setVersion] = useState(0);

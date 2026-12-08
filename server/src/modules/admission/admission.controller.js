@@ -56,8 +56,13 @@ const get = asyncHandler(async (req, res) => {
 
 const getPdf = asyncHandler(async (req, res) => {
   const id = parse(idParam, req.params.id);
-  const application = await service.getApplication(req, id);
-  sendPdf(res, applicationPdf(application), pdfFilename(`application-${application.applicationNumber || application._id}`));
+  const data = await service.applicationPdfData(req, id);
+  const application = data.application;
+  sendPdf(
+    res,
+    applicationPdf(application, { program: data.program, academicYear: data.academicYear, documents: data.documents }),
+    pdfFilename(`application-${application.applicationNumber || application._id}`),
+  );
 });
 
 const update = asyncHandler(async (req, res) => {

@@ -1,7 +1,5 @@
 
-import { useEffect, useState } from "react";
 import { Bell, ChevronDown } from "lucide-react";
-import http from "../../../services/http";
 import { useLocation } from "react-router-dom";
 import ProfileDropdown from "../../../components/common/ProfileDropdown";
 import NotificationBell from "../../../components/common/NotificationBell";
@@ -18,21 +16,6 @@ const PAGE_TITLES = {
   "/academic-data": "Academic Data",
 };
 
-// "Live" follows the real API + database status (GET /health), checked every minute.
-function useApiHealth() {
-  const [live, setLive] = useState(true);
-  useEffect(() => {
-    let active = true;
-    const check = () => http.get("/health")
-      .then((res) => active && setLive(res.data?.data?.database === "connected"))
-      .catch(() => active && setLive(false));
-    check();
-    const id = setInterval(check, 60000);
-    return () => { active = false; clearInterval(id); };
-  }, []);
-  return live;
-}
-
 export default function SuperAdmin_Topbar({
   titleOverride,
 }) {
@@ -40,7 +23,6 @@ export default function SuperAdmin_Topbar({
   // The pill shows the signed-in user's real role (this topbar is shared by Super Admin, Exam Admin and HOD).
   const { user } = useAuth();
   const roleLabel = ROLES[user?.role]?.shortLabel || ROLES[user?.role]?.label || "Super Admin";
-  const live = useApiHealth();
   const roleInitials = roleLabel.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
  const pageTitle =
@@ -70,14 +52,6 @@ export default function SuperAdmin_Topbar({
 
       {/* Right Section */}
       <div className="flex items-center gap-3">
-
-        {/* Live Status */}
-        <div className="flex items-center gap-2 px-4 py-2 rounded-full border border-green-200 bg-green-50">
-          <span className="w-2 h-2 rounded-full bg-green-600"></span>
-          <span className="text-sm font-semibold text-green-700">
-            {live ? "Live" : "Offline"}
-          </span>
-        </div>
 
         {/* Notifications (original bell design; click opens the notifications panel) */}
         <NotificationBell

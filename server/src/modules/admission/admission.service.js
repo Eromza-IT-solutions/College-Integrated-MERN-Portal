@@ -463,6 +463,26 @@ async function getApplication(req, id) {
   return detail(await loadApplication(req, id));
 }
 
+/**
+ * Everything the PDF needs: the full stored application, its uploaded documents and the
+ * programme / academic-year names (the application only stores their ids).
+ */
+async function applicationPdfData(req, id) {
+  const application = await loadApplication(req, id);
+  const [documents, required, program, academicYear] = await Promise.all([
+    AdmissionDocument.find({ applicationId: application._id }).sort({ type: 1 }),
+    AdmissionDocument.requiredFor(application._id),
+    Program.findById(application.programId).select('name code').lean(),
+    AcademicYear.findById(application.academicYearId).select('label').lean(),
+  ]);
+  return {
+    application: detail(application),
+    documents: { required, documents: documents.map(documentView) },
+    program,
+    academicYear,
+  };
+}
+
 async function submitApplication(req, id) {
   const application = await loadApplication(req, id);
   const updated = await application.submit();
@@ -836,6 +856,7 @@ export {
   stats,
   feeSummary,
   getApplication,
+  applicationPdfData,
   submitApplication,
   getSubjects,
   chooseSubjects,

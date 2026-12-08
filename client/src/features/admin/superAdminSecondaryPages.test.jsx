@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ManageAdminPanels from "./super/ManageAdminPanels";
 import AuditLogs from "./super/AuditLogs";
@@ -29,6 +29,11 @@ function renderPage(page) {
   render(<MemoryRouter>{page}</MemoryRouter>);
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return <p>{`${location.pathname}${location.search}`}</p>;
+}
+
 describe("super admin secondary pages", () => {
   it("renders user management", async () => {
     renderPage(<ManageUsers />);
@@ -46,6 +51,20 @@ describe("super admin secondary pages", () => {
     expect(await screen.findByText("Examination Admin Panel")).toBeInTheDocument();
     expect(screen.queryByText("College Admin")).not.toBeInTheDocument();
     expect(screen.getByText("Create new panel")).toBeInTheDocument();
+  });
+
+  it("scopes a panel's Manage action to that panel's role", async () => {
+    render(
+      <MemoryRouter initialEntries={["/super-admin/admin-panels"]}>
+        <Routes>
+          <Route path="/super-admin/admin-panels" element={<ManageAdminPanels />} />
+          <Route path="/super-admin/users" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const card = (await screen.findByText("Examination Admin Panel")).closest("article");
+    fireEvent.click(within(card).getByRole("button", { name: /manage/i }));
+    expect(await screen.findByText("/super-admin/users?role=examAdmin")).toBeInTheDocument();
   });
 
   it("renders reports and analytics", () => {

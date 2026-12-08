@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
-import Badge from "../ui/Badge";
 import { useNotifications } from "../../hooks/useNotifications";
 
 
@@ -48,11 +47,11 @@ export default function NotificationBell({ renderTrigger }) {
         aria-label="Notifications"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="relative grid h-10 w-10 place-items-center rounded-lg text-eromza-muted transition hover:bg-eromza-bg hover:text-eromza-text"
+        className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-eromza-border bg-white text-eromza-muted shadow-sm transition hover:text-eromza-accent hover:shadow-md"
       >
         <Bell size={19} />
         {unreadCount > 0 ? (
-          <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-eromza-accent px-1 text-[9px] font-semibold text-white ring-2 ring-white">
+          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-eromza-accent px-1 text-[10px] font-semibold text-white ring-2 ring-white">
             {unreadCount}
           </span>
         ) : null}
@@ -61,14 +60,11 @@ export default function NotificationBell({ renderTrigger }) {
 
       {open ? (
         <div className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-card border border-eromza-border bg-white shadow-card">
-          <div className="flex items-center justify-between gap-3 border-b border-eromza-border px-4 py-3">
-            <div>
-              <p className="text-sm font-semibold text-eromza-text">Notifications</p>
-              <p className="text-[11px] text-eromza-subtle">
-                {unreadCount} unread updates
-              </p>
-            </div>
-            <Badge variant="accent">Live</Badge>
+          <div className="border-b border-eromza-border px-4 py-3">
+            <p className="text-sm font-semibold text-eromza-text">Notifications</p>
+            <p className="text-[11px] text-eromza-subtle">
+              {unreadCount} unread updates
+            </p>
           </div>
 
           <div className="max-h-80 overflow-y-auto">

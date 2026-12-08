@@ -38,6 +38,20 @@ const renderPage = async () => {
 };
 const details = () => screen.getByRole("heading", { level: 3 }).parentElement;
 
+describe("Manage Users: panel filter", () => {
+  it("starts filtered to the role passed by a panel's Manage action", async () => {
+    render(
+      <MemoryRouter initialEntries={["/super-admin/users?role=websiteAdmin"]}>
+        <ManageUsers />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByLabelText("View Web Admin")).toBeTruthy();
+    expect(screen.getByLabelText("Filter by role").value).toBe("Website Admin");
+    expect(screen.queryByLabelText("View Commerce Hod")).toBeNull();
+    expect(screen.queryByLabelText("View Science Teacher")).toBeNull();
+  });
+});
+
 describe("Manage Users: academic section", () => {
   it("shows the saved section and department in User Details; no section without one = All Sections; none for admins", async () => {
     await renderPage();
