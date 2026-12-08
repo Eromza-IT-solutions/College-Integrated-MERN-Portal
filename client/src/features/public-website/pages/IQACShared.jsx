@@ -88,9 +88,9 @@ const css = `
 
 .banner{position:relative;height:150px;display:grid;place-items:center;
   background:linear-gradient(rgba(20,25,50,.78),rgba(20,25,50,.78)),linear-gradient(115deg,#5b3a1e,#2b2f3a 45%,#6a4a2a)}
-.banner h1{margin:0;color:#fff;font:700 38px 'Open Sans',sans-serif}
+.banner h1{margin:0;color:#fff;font:700 45px 'Open Sans',sans-serif}
 .back{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;
-  color:#fff;text-decoration:none;font:600 12px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);
+  color:#fff;text-decoration:none;font:600 14px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);
   border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(4px);transition:background .15s}
 .back:hover{background:rgba(255,255,255,.24)}
 .iqac button:focus-visible,.iqac a:focus-visible{outline:3px solid #e3b82b;outline-offset:2px}
@@ -103,13 +103,13 @@ const css = `
 
 .side ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .tab{display:flex;align-items:center;width:100%;min-height:43px;padding:10px 20px;text-align:left;cursor:pointer;
-  background:var(--navy);color:#fff;border:0;border-right:6px solid var(--red);font:400 14px/1.4 'Open Sans',sans-serif;
+  background:var(--navy);color:#fff;border:0;border-right:6px solid var(--red);font:400 16.5px/1.4 'Open Sans',sans-serif;
   transition:background .15s,transform .15s}
 .tab:hover{background:#27447f}
 .tab.active{background:#14264f;font-weight:700;transform:translateX(4px)}
 
 .doc-sec{margin-bottom:24px;border:1px solid var(--line)}
-.doc-sec h2{margin:0;padding:22px 10px 18px;background:#d9ecf5;border-bottom:2px solid #222;font-size:18px;font-weight:700;color:#23283a}
+.doc-sec h2{margin:0;padding:22px 10px 18px;background:#d9ecf5;border-bottom:2px solid #222;font-size:21.5px;font-weight:700;color:#23283a}
 .doc-sec h2.bar{padding:0}
 .doc-sec h2.bar button{width:100%;padding:22px 10px 18px;text-align:left;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .doc-sec h2.bar button:hover{color:var(--navy);text-decoration:underline}
@@ -117,28 +117,28 @@ const css = `
 .doc-sec li{border-bottom:1px solid var(--line)}
 .doc-sec li:last-child{border-bottom:0}
 .doc-sec li button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;background:none;text-align:left;
-  font:400 14px 'Open Sans',sans-serif;color:#767b8c;cursor:pointer}
+  font:400 16.5px 'Open Sans',sans-serif;color:#767b8c;cursor:pointer}
 .doc-sec li button svg{color:#a3a8b8;flex-shrink:0}
 .doc-sec li button:hover{background:#f4f7fc;color:var(--navy)}
 .doc-sec li button:hover svg{color:var(--red)}
 
 .viewer-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.close,.viewer-actions a{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font:600 13px 'Open Sans',sans-serif;
+.close,.viewer-actions a{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font:600 15.5px 'Open Sans',sans-serif;
   color:var(--navy);text-decoration:none;background:#fff;border:1px solid var(--navy);border-radius:6px;cursor:pointer}
 .close:hover,.viewer-actions a:hover{background:var(--navy);color:#fff}
 .viewer-actions{display:flex;gap:10px}
-.viewer h3{margin:16px 0 12px;font-size:18px;color:var(--navy)}
+.viewer h3{margin:16px 0 12px;font-size:21.5px;color:var(--navy)}
 .viewer iframe{width:100%;height:76vh;min-height:460px;border:1px solid var(--line);background:#f6f7fb}
-.viewer-note{margin:10px 0 0;font-size:12.5px;color:#6b7080}
+.viewer-note{margin:10px 0 0;font-size:15px;color:#6b7080}
 .viewer-note a{color:var(--navy)}
 
-.panel-title{margin:0 0 18px;font-size:20px;font-weight:700;color:var(--navy)}
-.empty{display:flex;align-items:center;gap:10px;margin:0;padding:18px;background:#f4f6fc;border:1px dashed #c4cbe3;font-size:14px;color:#555b70}
+.panel-title{margin:0 0 18px;font-size:23.5px;font-weight:700;color:var(--navy)}
+.empty{display:flex;align-items:center;gap:10px;margin:0;padding:18px;background:#f4f6fc;border:1px dashed #c4cbe3;font-size:16.5px;color:#555b70}
 
 @media(max-width:900px){
   .layout{padding:32px 16px 56px}
   .layout.has-side{grid-template-columns:1fr}
-  .banner{height:130px}.banner h1{font-size:28px;margin-top:26px}
+  .banner{height:130px}.banner h1{font-size:33.5px;margin-top:26px}
   .content{padding:20px 16px}
   .tab.active{transform:none}
   .viewer iframe{height:62vh}

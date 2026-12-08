@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { logo } from "./brandAssets";
+import "./public-site.css";
 
 /*
   Persistent public-site chrome: utility bar, college heading and the main
@@ -52,17 +53,14 @@ const NAV_MENU = [
       {
         label: "Faculty of Arts",
         href: "/departments/arts",
-        hint: "English, Political Science, Sociology, Psychology, Economics, Marathi, Hindi, Urdu, Arabic, History",
       },
       {
         label: "Faculty of Commerce",
         href: "/departments/commerce",
-        hint: "B.Com., BBA, BBA (CA), M.Com.",
       },
       {
         label: "Faculty of Science",
         href: "/departments/science",
-        hint: "Computer Science, Chemistry, Microbiology, Statistics, Electronics, Physics, Zoology, Biotechnology, Mathematics, Botany, Environmental Science",
       },
     ],
   },
@@ -519,7 +517,9 @@ export default function PublicLayout() {
       </nav>
 
       {/* Page content */}
-      <Outlet />
+      <div className="public-site">
+        <Outlet />
+      </div>
     </div>
   );
 }

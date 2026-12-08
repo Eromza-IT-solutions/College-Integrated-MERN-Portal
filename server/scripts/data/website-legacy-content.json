@@ -1,0 +1,2446 @@
+{
+ "source": "Existing public website content extracted from the college React pages (departments, courses, faculty, department events, gallery).",
+ "streams": {
+  "Arts": {
+   "title": "Faculty of Arts",
+   "departments": [
+    {
+     "legacyId": "101",
+     "code": "ENG",
+     "name": "English",
+     "title": "DEPARTMENT OF ENGLISH",
+     "tagline": "Language, literature and confident communication.",
+     "profile": "The Department of English has come into its own in the last fifteen years. It has grown from an undergraduate centre to a thriving postgraduate department from 2003–04, and the Research Centre in English was added in 2011–12. The centre is affiliated to Savitribai Phule Pune University and has 2 in-house guides, 6 associated guides and 27 registered students; 2 research scholars have been awarded Ph.D. by SPPU. The department has 5 well-qualified faculty members and is focused on the promotion and teaching of English using conventional as well as modern methods. Students are enabled to acquire linguistic skills and become effective, fluent users of the language. The staff conducts Wordsmith's Nook, the Talk Club, the Book Club and Litt Fest, creating an eclectic mix of academics and co-curricular activity. Seminars are held regularly for postgraduate students, and the department maintains its own specialised library. Its university rankers include 10 students: four first ranks, four second ranks and one third rank at postgraduate level, plus one sixth rank in B.A. English.",
+     "summary": "Language, literature and confident communication.",
+     "imageUrl": "https://abedainamdarcollege.org.in/assets/images/event/Webp_net-compress-image1.jpg",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "jomukul@rediffmail.com",
+      "phone": "9822966161",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "UG, PG & Ph.D."
+      },
+      {
+       "label": "5 Faculty Members"
+      },
+      {
+       "label": "27 Research Scholars"
+      },
+      {
+       "label": "SPPU Research Centre"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. English",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Language and literature foundation"
+      },
+      {
+       "name": "M.A. English",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Advanced literary studies"
+      },
+      {
+       "name": "Ph.D. English",
+       "level": "Research",
+       "duration": "As per SPPU norms",
+       "note": "Research centre affiliated to SPPU"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Dr. Munira Lokhandwala",
+       "education": "MA, PhD, SET",
+       "experience": "27 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Wordsmiths Nook",
+       "date": "2020-09-01",
+       "venue": "",
+       "incharge": "Dr. Shaheen Patel",
+       "details": "The second issue of the wall magazine was displayed on 1 September 2019. Titled “In Memoriam”, it commemorated the life and works of Girish Karnad, noted Indian playwright, writer, actor and film director.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/event/IMG-20190901-WA0006.jpg"
+      },
+      {
+       "name": "Women's Day Celebrations",
+       "date": "2020-03-07",
+       "venue": "",
+       "incharge": "Dr. Munira Lokhandwala",
+       "details": "The department celebrated International Women's Day on Saturday, 7 March 2020 with activities centred on the theme #EachforEqual.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/event/IMG-20200307-WA0077_(1).jpg"
+      },
+      {
+       "name": "Litt Fest",
+       "date": "2020-01-13",
+       "venue": "Green Auditorium",
+       "incharge": "Department of English",
+       "details": "The annual literary fest Litt Fest was held on 13 January 2020. The day-long intra-college event featured literary contests and vocabulary games.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/event/IMG-20200113-WA0021.jpg"
+      },
+      {
+       "name": "Felicitation of Gold Medallist",
+       "date": "2020-01-13",
+       "venue": "Green Auditorium",
+       "incharge": "Department of English",
+       "details": "The department felicitated Ms. Valerie Fernandes, M.A. English II (2017–18), for winning the Alegaonkar Bandu Smruti Suvarna Padak (Gold Medal) awarded by SPPU for the highest marks at the M.A. English Examination, May 2018.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/event/IMG-20200113-WA0017.jpg"
+      },
+      {
+       "name": "Guest Lecture",
+       "date": "2019-11-08",
+       "venue": "Room No. 1",
+       "incharge": "Ms. Jovia D'Souza",
+       "details": "A guest lecture for M.A. English Part I students, with Dr. Misbah Ansari as the invited guest faculty.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/event/WhatsApp_Image_2019-11-21_at_20_54_12_(1).jpeg"
+      }
+     ]
+    },
+    {
+     "legacyId": "102",
+     "code": "POL",
+     "name": "Political Science",
+     "title": "DEPARTMENT OF POLITICAL SCIENCE",
+     "tagline": "Critical thinking for local and global political life.",
+     "profile": "Established in 1992 along with the college, the Department of Political Science offers B.A. Political Science as a specialization and started its M.A. programme in 2014–15. The department focuses on critical thinking, local and global political ideas and practices, preparation for careers in government and related fields, and participation in multifarious and intercollegiate competitions.",
+     "summary": "Critical thinking for local and global political life.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "wahida123shaikh@hotmail.com",
+      "phone": "9527786197",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1992"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "3 Faculty Members"
+      },
+      {
+       "label": "1 Achiever"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Political Science",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General and special subject in Political Science"
+      },
+      {
+       "name": "M.A. Political Science",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Started in 2014–15"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Malegaonkar Md. Alisab Nizamuddin",
+       "education": "MA, SET",
+       "experience": "9 years"
+      },
+      {
+       "name": "Shabana M. Shaikh",
+       "education": "MA, B.Ed.",
+       "experience": "18 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Inter Collegiate Mock Parliament",
+       "date": "2020-02-22",
+       "venue": "H. V. Desai College, Pune",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Intercollegiate mock parliament competition held on 22 February 2020.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Celebration of Human Rights Day",
+       "date": "2020-12-10",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Students prepared a collage on human-rights violations across the world.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Constitution Tree",
+       "date": "2020-01-26",
+       "venue": "Azam Campus, Pune",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "70th Republic Day celebration featuring a Constitution Tree on Indian constitutional values.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Freshers' Party Celebration",
+       "date": "2020-09-29",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Freshers' party celebrated by M.A. students.",
+       "imageUrl": ""
+      },
+      {
+       "name": "National Voters Day",
+       "date": "2021-01-25",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "A rally from Arora Towers to Azam Campus with the Pune Cantonment constituency on Accessible India, flagged off by Deputy Collector Shri Shailendra Suryawanshi with 50 students, 20 NCC cadets and 6 staff.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Independence Day Celebration",
+       "date": "2017-08-15",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "71st Independence Day programme with models of leaders, a 1857–1947 tricolour booklet board and a poster competition with 86 entries.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Street Play",
+       "date": "2017-09-20",
+       "venue": "Azam Campus, Pune",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Intercollegiate Street Play Mega Competition by the District Legal Services Authority Pune, Pune Bar Association and SPPU NSS Unit; students performed on domestic violence on 22 September 2017.",
+       "imageUrl": ""
+      },
+      {
+       "name": "National Unity Day",
+       "date": "2020-10-31",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Celebrated every year on Sardar Vallabhbhai Patel's birth anniversary.",
+       "imageUrl": ""
+      },
+      {
+       "name": "The Constitution Day",
+       "date": "2019-11-26",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Celebrated annually on 26 November with constitutional discussions, games, Preamble reading and a collage of major constitutional amendments.",
+       "imageUrl": ""
+      },
+      {
+       "name": "International Women's Day Celebration",
+       "date": "2020-03-08",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Wahida Shaikh",
+       "details": "Celebrated every year on 8 March.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "103",
+     "code": "SOC",
+     "name": "Sociology",
+     "title": "DEPARTMENT OF SOCIOLOGY",
+     "tagline": "Understanding society through inquiry, discussion and field exposure.",
+     "profile": "Established in 1992, the Department of Sociology offers B.A. Sociology as a specialization and a two-year M.A. Sociology programme under SPPU. Faculty contribute to undergraduate and postgraduate syllabus design and organise quizzes, poster contests, paper presentations, documentary and movie screenings, debates, street plays, group discussions, study tours and expert guest lectures on social issues.",
+     "summary": "Understanding society through inquiry, discussion and field exposure.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "shafiya.shaikh@azamcampus.org",
+      "phone": "9503676576",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1992"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "2 Faculty Members"
+      },
+      {
+       "label": "13 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Sociology",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Sociology as a specialization subject"
+      },
+      {
+       "name": "M.A. Sociology",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Two-year postgraduate programme under SPPU"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Shaikh Hina Kausar",
+       "education": "M.A., B.Ed., SET",
+       "experience": "15 years"
+      }
+     ],
+     "events": []
+    },
+    {
+     "legacyId": "104",
+     "code": "PSY",
+     "name": "Psychology",
+     "title": "DEPARTMENT OF PSYCHOLOGY",
+     "tagline": "Discipline without stress, punishment or rewards.",
+     "profile": "Established in 1994 with the motto Discipline without stress, punishment or rewards, the Department of Psychology serves around 250 students across F.Y., S.Y. and T.Y.B.A. in both general and special streams. Teaching integrates modern methods and computer technology with class tests, paper and case presentations, study tours, role plays, movie shows, workshops, seminars, NGO work and a student-run wall magazine.",
+     "summary": "Discipline without stress, punishment or rewards.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "AnjaliKedari@azamcampus.org",
+      "phone": "9850857407",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1994"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "2 Faculty Members"
+      },
+      {
+       "label": "2 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Psychology",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General and special Psychology across F.Y., S.Y. and T.Y.B.A."
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Ms. Bilqis Mazhar Sayyed",
+       "education": "M.A. (Industrial and Organizational Psychology)",
+       "experience": "6 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Autonomous Certificate Course",
+       "date": "2020-02-05",
+       "venue": "Department of Psychology",
+       "incharge": "Dr. Anjali Kedari",
+       "details": "Counselling Skills: An Integrated Approach, taught by Ms. Nida Shaikh and Ms. Mugdha Shivapurkar from December 2019 to February 2020, with 45 students enrolled.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Psyched-Up Students' Fest",
+       "date": "2019-10-01",
+       "venue": "Department of Psychology",
+       "incharge": "Dr. Anjali Kedari",
+       "details": "Posters, games and psychology models with around 58 student participants and 117 visitors.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture",
+       "date": "2019-09-17",
+       "venue": "Multimedia Room",
+       "incharge": "Dr. Anjali Kedari",
+       "details": "Ms. Nida Shaikh spoke to F.Y.B.A. students on professionals in psychology; 66 students attended.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "105",
+     "code": "ECO",
+     "name": "Economics",
+     "title": "DEPARTMENT OF ECONOMICS",
+     "tagline": "Economics for analysis, research and real-world decisions.",
+     "profile": "Economics has been offered as a general subject since the college began, became a special subject in 2007–08 and added an M.A. programme in 2014–15. The department conducts industrial and institutional visits, conference paper presentations and research projects, and hosts ARTHOTSAV, a three-day fest with group discussions, Quizonomics, paper presentations, poster and stock-market contests. Certificate courses in Banking and Finance, Insurance and Quantitative Techniques for Economics extend the curriculum. Faculty have completed six research projects, and the department publishes through its blog at aisceconomics.wordpress.com.",
+     "summary": "Economics for analysis, research and real-world decisions.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "aftabalam@azamcampus.org",
+      "phone": "9011261591",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Special subject since 2007"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "5 Faculty Members"
+      },
+      {
+       "label": "8 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Economics (General)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Economics offered since the college's inception"
+      },
+      {
+       "name": "B.A. Economics (Special)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Special subject introduced in 2007–08"
+      },
+      {
+       "name": "M.A. Economics",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Postgraduate programme started in 2014–15"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Dr. Mohammad Shareef",
+       "education": "M.A. Economics, Ph.D. (Quantitative Techniques)",
+       "experience": "3 years"
+      },
+      {
+       "name": "Mr. Anees Ahmed",
+       "education": "MA Economics, SET, NET Qualified",
+       "experience": "3 years"
+      },
+      {
+       "name": "Mr. Saquib Ali Khan",
+       "education": "M.A., SET Qualified, Ph.D. Pursuing (Micro Economics)",
+       "experience": "5 years"
+      },
+      {
+       "name": "Mr. Syed Nayeem Syed Yusuf",
+       "education": "M.A., SET, NET, Ph.D. Pursuing; University Topper and Gold Medallist",
+       "experience": "6 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Budgetopedia 2020: Budget Exhibition",
+       "date": "2020-02-07",
+       "venue": "Near Anglo Urdu Girls High School, Azam Campus",
+       "incharge": "Ms. Snehal Bhosale",
+       "details": "Budget exhibition held on 7 February 2020 from 9:00 AM to 1:00 PM.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Budgetopedia 2020",
+       "date": "2020-02-07",
+       "venue": "ASIC",
+       "incharge": "Department of Economics",
+       "details": "Three-part annual Union Budget event with a guest lecture, live budget demonstration and poster exhibition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Short-Term Course on Application of Scientific Tools for Data Analysis",
+       "date": "2020-01-20",
+       "venue": "Antique Building, Azam Campus",
+       "incharge": "Dr. Rahul More",
+       "details": "Six-day course on economic-research applications, data-analysis tools and student research interests.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on the Role of RBI in the Indian Banking System",
+       "date": "2020-09-24",
+       "venue": "Auditorium, College of Agricultural Banking, RBI, Shivajinagar, Pune",
+       "incharge": "Ms. Snehal Bhosale",
+       "details": "Session for 37 students and 3 teachers covering NPAs and bank frauds, Bitcoin, monetary management and open-market operations, demonetisation, and NABARD/agricultural finance.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Institutional Visit to the College of Agricultural Banking, Shivajinagar",
+       "date": "2020-09-24",
+       "venue": "College of Agricultural Banking, RBI, Shivajinagar, Pune",
+       "incharge": "Ms. Snehal Bhosale",
+       "details": "Institutional visit to RBI's College of Agricultural Banking.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Budgetopedia 2020: Guest Lecture",
+       "date": "2020-01-22",
+       "venue": "Room A-3, Antique Building, Azam Campus",
+       "incharge": "Ms. Nivedita Nair",
+       "details": "Lecture on Budget 2020 for undergraduate and postgraduate Economics students.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Budgetopedia 2020: Live Demonstration of the Union Budget",
+       "date": "2020-02-01",
+       "venue": "Seminar Hall, 2nd Floor, New Law Academy, Azam Campus",
+       "incharge": "Dr. Rahul More",
+       "details": "Live demonstration of the Union Budget for UG and PG Economics students.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "106",
+     "code": "MAR",
+     "name": "Marathi",
+     "title": "DEPARTMENT OF MARATHI",
+     "tagline": "Marathi language, literature and communication for every stream.",
+     "profile": "Established in 1995, the Department of Marathi teaches the language as a general subject at F.Y., S.Y. and T.Y. Arts levels and as an optional subject for F.Y.B.Com. and S.Y.B.Sc. Students take part in Shuddha Lekhan Spardha, Marathi essay writing, Kavyavachan, Prashna Manjusha quiz, paper presentations, poster and elocution competitions, rangoli and intercollegiate essay competitions. The department celebrates Marathi Saptah from 21 to 27 February and guides students for MPSC and UPSC as well as careers in advertising, journalism, mass communication, translation, anchoring and typing.",
+     "summary": "Marathi language, literature and communication for every stream.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1995"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "Marathi Saptah"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Marathi",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General Marathi at F.Y., S.Y. and T.Y.B.A."
+      },
+      {
+       "name": "Marathi (Optional)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Optional subject for F.Y.B.Com. and S.Y.B.Sc."
+      }
+     ],
+     "teachers": [],
+     "events": []
+    },
+    {
+     "legacyId": "107",
+     "code": "HIN",
+     "name": "Hindi",
+     "title": "DEPARTMENT OF HINDI",
+     "tagline": "Hindi language and literature with a competitive edge.",
+     "profile": "Established in 1992 with the college, the Department of Hindi teaches Hindi as a general subject at F.Y., S.Y. and T.Y. Arts levels and as an optional subject at F.Y.B.Com. The department organises Hindi Day and competitions in Hindi Sulekhan, essay writing, quiz and elocution, and co-organises the Lady Taherrunnisa State Level Trilingual Elocution Competition with the Marathi and Urdu departments. Guest lectures and workshops highlight careers as Hindi Officers and translators, and in journalism, advertising, mass communication and tourism.",
+     "summary": "Hindi language and literature with a competitive edge.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "mullashakila@gmail.com",
+      "phone": "9403136439",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1992"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "Trilingual Elocution"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Hindi",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General Hindi at F.Y., S.Y. and T.Y.B.A."
+      },
+      {
+       "name": "Hindi (Optional)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Optional subject at F.Y.B.Com."
+      }
+     ],
+     "teachers": [],
+     "events": []
+    },
+    {
+     "legacyId": "108",
+     "code": "URD",
+     "name": "Urdu",
+     "title": "DEPARTMENT OF URDU",
+     "tagline": "Urdu language and literature from undergraduate to postgraduate study.",
+     "profile": "Established in 1993, the Department of Urdu offers the subject as a special subject at UG and PG levels and as an additional subject at F.Y.B.Com.; the M.A. Urdu programme began in 2010–11. The department supports Urdu-medium students through quizzes, essay writing, student seminars, poster contests, intercollegiate Bait Bazi and the Urdu Literary Week Nairang-e-Adab and Talashe Gauhre Nayab. It co-organises the All Maharashtra Lady Taherunnisa Intercollegiate Trilingual Elocution Competition, coordinates the All India Mushaira and holds national seminars with partner organisations.",
+     "summary": "Urdu language and literature from undergraduate to postgraduate study.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "Azmat.dalal@azamcampus.org",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1993"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "2 Faculty Members"
+      },
+      {
+       "label": "2 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Urdu",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Special subject at UG level and additional subject at F.Y.B.Com."
+      },
+      {
+       "name": "M.A. Urdu",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Postgraduate programme started in 2010–11"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Mrs. Shaikh Mehjabeen Mohammad Yusuf",
+       "education": "M.A., NET",
+       "experience": "16 years"
+      }
+     ],
+     "events": []
+    },
+    {
+     "legacyId": "109",
+     "code": "ARA",
+     "name": "Arabic",
+     "title": "DEPARTMENT OF ARABIC",
+     "tagline": "Arabic language learning for a diverse, international student body.",
+     "profile": "Arabic was established in 1991 at F.Y.B.A., extended to Commerce in 1992, taught as a general subject at S.Y.B.A. and T.Y.B.A., and introduced as an optional subject at S.Y.B.Sc. in 2011–12. The department enrols students from Saudi Arabia, Oman, Dubai, Kuwait, Afghanistan and Africa, conducts student programmes and promotes faculty research through seminars and journal publications.",
+     "summary": "Arabic language learning for a diverse, international student body.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "tadviirfan@rediffmail.com",
+      "phone": "9028180637",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "International Students"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. Arabic",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General Arabic at F.Y., S.Y. and T.Y.B.A."
+      },
+      {
+       "name": "Arabic (Optional)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Optional subject at S.Y.B.Sc. since 2011–12"
+      }
+     ],
+     "teachers": [],
+     "events": []
+    },
+    {
+     "legacyId": "110",
+     "code": "HIS",
+     "name": "History",
+     "title": "DEPARTMENT OF HISTORY",
+     "tagline": "History, heritage and competitive-exam preparation.",
+     "profile": "Established in 1992, the Department of History teaches History at the general level for B.A. undergraduate students through classroom teaching, seminars and paper presentations. It offers a Certificate Course in Modi Script, conducts study tours to the Pune Archives, museums and historical forts covering numismatics, archaeology and epigraphy, and guides students for UPSC, MPSC, Bank P.O., Railways, LIC, SSC, RRB and BSRB examinations. The department also runs a blog at aisc-history.blogspot.com.",
+     "summary": "History, heritage and competitive-exam preparation.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "snzkhan15@gmail.com",
+      "phone": "9923898429",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1992"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "Modi Script Course"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.A. History",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General History through classroom teaching, seminars and paper presentations"
+      },
+      {
+       "name": "Certificate Course in Modi Script",
+       "level": "Certificate",
+       "duration": "Short course",
+       "note": "Practical training in reading and writing Modi script"
+      }
+     ],
+     "teachers": [],
+     "events": []
+    }
+   ]
+  },
+  "Commerce": {
+   "title": "Faculty of Commerce",
+   "departments": [
+    {
+     "legacyId": "201",
+     "code": "COM",
+     "name": "B.Com.",
+     "title": "DEPARTMENT OF COMMERCE",
+     "tagline": "Commerce education with specialisations, skills and career readiness.",
+     "profile": "Established in 1991, the Department of Commerce is the largest department in the college. It offers B.Com. with specialisations in Banking and Finance, Marketing Management, Cost and Works Accounting, and Business Entrepreneurship. The department emphasises skill-oriented education, IT-enabled learning, and holistic personality development. Its annual CommFest brings together cultural, literary, sports and management events, while career counselling, competitive-exam guidance, guest lectures and industrial visits connect classroom learning with professional practice.",
+     "summary": "Commerce education with specialisations, skills and career readiness.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "shailabootwala@azamcampus.org",
+      "phone": "9823045612",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "7 Faculty Members"
+      },
+      {
+       "label": "4 Specialisations"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Com.",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Banking & Finance · Marketing Management · Cost & Works Accounting · Business Entrepreneurship"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Dr. Shabana Shaikh",
+       "education": "M.Com, SET, Ph.D",
+       "experience": "18 years"
+      },
+      {
+       "name": "Mr. Imran Qureshi",
+       "education": "M.Com, NET, GDC&A",
+       "experience": "12 years"
+      },
+      {
+       "name": "Ms. Farheen Shaikh",
+       "education": "M.Com, SET",
+       "experience": "9 years"
+      },
+      {
+       "name": "Mr. Tarique Aziz",
+       "education": "M.Com, M.Phil",
+       "experience": "14 years"
+      },
+      {
+       "name": "Ms. Uzma Sayyed",
+       "education": "M.Com, NET",
+       "experience": "7 years"
+      },
+      {
+       "name": "Mr. Salman Mujawar",
+       "education": "M.Com",
+       "experience": "6 years"
+      }
+     ],
+     "events": []
+    },
+    {
+     "legacyId": "202",
+     "code": "BBA",
+     "name": "BBA",
+     "title": "DEPARTMENT OF BUSINESS ADMINISTRATION",
+     "tagline": "Management fundamentals, leadership and industry readiness.",
+     "profile": "The Bachelor of Business Administration programme builds a foundation in management, leadership, communication and industry readiness. Students choose specialisations in Finance, Marketing or Human Resource Management. The department supplements classroom teaching with management fests, workshops, seminars and practical learning initiatives that develop confidence and professional judgement.",
+     "summary": "Management fundamentals, leadership and industry readiness.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "afreenmunir@azamcampus.org",
+      "phone": "9850123478",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "3 Faculty Members"
+      },
+      {
+       "label": "Finance · Marketing · HR"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.B.A.",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Specialisations in Finance, Marketing and Human Resource Management"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Ms. Sana Shaikh",
+       "education": "MBA",
+       "experience": "6 years"
+      },
+      {
+       "name": "Mr. Danish Pathan",
+       "education": "MBA, NET",
+       "experience": "8 years"
+      }
+     ],
+     "events": []
+    },
+    {
+     "legacyId": "203",
+     "code": "BBACA",
+     "name": "BBA (CA)",
+     "title": "DEPARTMENT OF BUSINESS ADMINISTRATION (COMPUTER APPLICATIONS)",
+     "tagline": "Business administration with a strong computer-applications core.",
+     "profile": "Established in 2005, the BBA (Computer Applications) department combines management education with modern computer laboratories, ICT-enabled classrooms and placement support in IT companies. Its calendar includes a fresher's party, lecture series, industry-expert seminars, sports competitions, Computer Week and industrial visits. B.C.A. Fiesta, theme days, orphanage visits and the farewell party give students regular opportunities to organise, perform and work as a team.",
+     "summary": "Business administration with a strong computer-applications core.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "rosealif@gmail.com",
+      "phone": "9730073971",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 2005"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "6 Faculty Members"
+      },
+      {
+       "label": "Computer Applications"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.B.A. (C.A.)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Business administration integrated with computer applications and IT skills"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Huma Mannan Sayyad",
+       "education": "M.Sc. Computer Science",
+       "experience": "19 years"
+      },
+      {
+       "name": "Mrs. Sameena Ashraf Jamadar",
+       "education": "M.C.A",
+       "experience": "9 years"
+      },
+      {
+       "name": "Ms. Insha Meerabaksh Shaikh",
+       "education": "M.C.A (Management)",
+       "experience": "9 years"
+      },
+      {
+       "name": "Shaikh Fatima Rafique",
+       "education": "M.Sc. (Computer Science)",
+       "experience": "11 years"
+      },
+      {
+       "name": "Mrs. Ashwini Paresh Thopte",
+       "education": "M.C.S",
+       "experience": "8 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Poster and Model Competition",
+       "date": "2019-12-23",
+       "venue": "B.C.A. Department",
+       "incharge": "Asst. Prof. Fatima Rafique Shaikh, Asst. Prof. Fatima M. Shaikh, Asst. Prof. Sameena Jamadar",
+       "details": "Aimed to spark student interest, self-expression and active learning through poster and model making.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Computer Networking Working Models Activity",
+       "date": "2020-03-03",
+       "venue": "Lab 10",
+       "incharge": "Asst. Prof. Ashwini Thopte",
+       "details": "Hands-on working-model activity to identify and nurture students' strengths and technical potential.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Street Play on Technology",
+       "date": "2019-12-24",
+       "venue": "Near Canteen & Dental College, Azam Campus",
+       "incharge": "Asst. Prof. Ashwini Thopte",
+       "details": "Awareness street play highlighting over-reliance on technology and the importance of living in real moments.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Welcome Meet of F.Y.B.B.A. (C.A.) 2019 Students",
+       "date": "2019-08-03",
+       "venue": "Assembly Hall",
+       "incharge": "Asst. Prof. Khalid Arshad",
+       "details": "Fresher's welcome event fostering a friendly environment, creativity, confidence and senior-junior bonding.",
+       "imageUrl": ""
+      },
+      {
+       "name": "PTA Meet for Parents of F.Y.B.B.A. (C.A.) 2019–20",
+       "date": "2019-09-14",
+       "venue": "Hi-Tech Hall",
+       "incharge": "Asst. Prof. Ashwini Thopte, Asst. Prof. Alfiya Shahbad",
+       "details": "Parent-Teacher Association session focusing on student progress, strengths and areas for improvement.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Career Guidance 2018–19",
+       "date": "2019-07-20",
+       "venue": "Pavilion 13",
+       "incharge": "Asst. Prof. Ashwini Thopte",
+       "details": "Career guidance session aimed at identifying students' areas of excellence and supporting future pathways.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "204",
+     "code": "MCOM",
+     "name": "M.Com.",
+     "title": "DEPARTMENT OF COMMERCE (POSTGRADUATE)",
+     "tagline": "Advanced commerce, research and professional specialisation.",
+     "profile": "Started in 2013, the M.Com. department offers a two-year postgraduate programme under the SPPU Choice-Based Credit System. Students engage with modern commerce and trade trends, communication and presentation skills, personality development and competitive-exam preparation for Banking, Navy, Railways, UPSC and MPSC. The department runs SPPU skill-based courses with academics and industry experts, and organises workshops, industrial visits, seminars, guest lectures, minor research competitions, surveys, startup-ideation activities and awareness drives on sexual harassment and ragging.",
+     "summary": "Advanced commerce, research and professional specialisation.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "shirinnaz.shaikh@azamcampus.org",
+      "phone": "9637817755",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 2013"
+      },
+      {
+       "label": "Postgraduate"
+      },
+      {
+       "label": "3 Faculty Members"
+      },
+      {
+       "label": "8 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "M.Com.",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Four-semester SPPU CBCS programme; Advanced Cost Accounting & Cost System specialisation"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Asiya Pathan",
+       "education": "M.Com",
+       "experience": "5 years"
+      },
+      {
+       "name": "Dr. Sadia Merchant",
+       "education": "M.Com, M.Phil, Ph.D, SET",
+       "experience": "9 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Human Values and Professional Ethics",
+       "date": "2020-01-10",
+       "venue": "Antique Building (A7)",
+       "incharge": "Prof. Shirin Naz Shaikh",
+       "details": "A 40-hour certificate course with Advocate Nasir Inamdar and Associates on professional ethics, human values and developmental skills; 40 students participated.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Footwear Donation Drive with Barefoot Foundation",
+       "date": "2019-08-06",
+       "venue": "Green Auditorium",
+       "incharge": "Dr. Sadia Merchant",
+       "details": "Students and staff donated more than 500 pairs of footwear to the Barefoot Foundation for underprivileged communities as part of Teacher's Day celebrations.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Research Report on Industrial Visit",
+       "date": "2019-09-11",
+       "venue": "Industries in Pune",
+       "incharge": "Prof. Ruksar Faizal Sharif",
+       "details": "M.Com I and II students studied costing and cost audit in Pune companies and presented their findings through reports and presentations.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Fresher's Party and Teacher's Day Celebration",
+       "date": "2019-09-21",
+       "venue": "Assembly Hall",
+       "incharge": "M.Com Students",
+       "details": "Second-year M.Com students hosted fresher activities and Teacher's Day celebrations.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Cyber Security",
+       "date": "2020-01-25",
+       "venue": "Antique Building (A-7)",
+       "incharge": "Prof. Ruksar Faizal Sharif",
+       "details": "Mr. Tanveer Mohammed Ilyas from the IT Department, Azam Campus, spoke on network and application safety, social media and mobile security.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Basics of Stock Market",
+       "date": "2020-01-30",
+       "venue": "E-Library",
+       "incharge": "Prof. Amreen Siddiqui",
+       "details": "Mr. Anand Jain, Director of Global Institute, covered capital markets, share-market investing and an online trading demonstration for M.Com I and II.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Commerce PG Orientation Programme",
+       "date": "2019-08-01",
+       "venue": "Hi-Tech Hall",
+       "incharge": "Prof. Shirin Naz Shaikh",
+       "details": "Orientation covering CBCS specialisations and skill/value-added certificate courses, with remarks by In-charge Principal Dr. Shaila Bootwala.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Swachhata Hi Sewa: Plastic Waste Collection and Recycling Drive",
+       "date": "2019-09-11",
+       "venue": "Green Auditorium",
+       "incharge": "Dr. Sadia Merchant",
+       "details": "23 staff and 150 students collected over 30 kg of plastic waste, handed to Rudra Plastic Recycling Unit for poly fuel and road tarring.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Certificate Course on Marketing Skills in Real Estate",
+       "date": "2020-02-05",
+       "venue": "Hi-Tech Hall",
+       "incharge": "Prof. Ruksar Faizal Sharif",
+       "details": "A 30-hour course with Shree Bal Developers for 40 participants, including Best Sales Deal awards and internships for ten students.",
+       "imageUrl": ""
+      }
+     ]
+    }
+   ]
+  },
+  "Science": {
+   "title": "Faculty of Science",
+   "departments": [
+    {
+     "legacyId": "301",
+     "code": "BCA",
+     "name": "BCA (Science)",
+     "title": "DEPARTMENT OF BCA (SCIENCE)",
+     "tagline": "Programming, analytics and industry-ready computing.",
+     "profile": "Established in 2017, the BCA (Science) department offers a three-year undergraduate programme covering Python, R, Advanced Java, data analytics, network security, Android programming and the Internet of Things. A first-year induction introduces the credit system, while BCA Fiesta, poster competitions, blind coding, quizzes and seminars build technical confidence. Industry-expert lectures, intercollegiate participation, orphanage and old-age-home visits, and Spoken Tutorials with IIT Bombay connect the curriculum to professional and social realities.",
+     "summary": "Programming, analytics and industry-ready computing.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "veenagandhi@azamcampus.org",
+      "phone": "9834628676",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 2017"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "7 Faculty Members"
+      },
+      {
+       "label": "9 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.C.A. (Science)",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Python, R, Advanced Java, data analytics, network security, Android and IoT"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Ms. Alfiya Bagwan",
+       "education": "MCA",
+       "experience": "2 years"
+      },
+      {
+       "name": "Mr. Mohsin Tamboli",
+       "education": "M.Sc. Computer Science, MCA, Diploma in STQA",
+       "experience": "15 years"
+      },
+      {
+       "name": "Mrs. Summaiya Tamboli",
+       "education": "M.Sc. Computer Science",
+       "experience": "14 years"
+      },
+      {
+       "name": "Farzana Azeem Sheikh",
+       "education": "M.Sc. Computer Science",
+       "experience": "10 years"
+      },
+      {
+       "name": "Mr. Kamil Khan",
+       "education": "M.Sc. Computer Science, MCA, Ph.D. Pursuing",
+       "experience": "10 years"
+      },
+      {
+       "name": "Mr. Sohail Sayyed",
+       "education": "MCA",
+       "experience": "4 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "One Week Online FDP on Effective Teaching and Learning using ICT Tools",
+       "date": "2020-05-16",
+       "venue": "Online",
+       "incharge": "Mrs. Veena Gandhi, Dr. Alifiya Jahagirdar",
+       "details": "Seven-day online faculty development programme organised with the BBA (CA) department to build skills in online teaching tools and aids.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Orphanage Visit",
+       "date": "2020-01-25",
+       "venue": "Rehmaniya Orphanage",
+       "incharge": "Ms. Shriprada Chaturbhuj",
+       "details": "Outreach visit supporting 40 children aged 6–16 with food, clothing, shelter and medical care.",
+       "imageUrl": ""
+      },
+      {
+       "name": "One Week FDP on Python 3.4.3",
+       "date": "2020-05-01",
+       "venue": "Google Meet",
+       "incharge": "Mrs. Veena Gandhi",
+       "details": "Conducted with Spoken Tutorials, IIT Bombay, with 305 registered participants.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Cyber Security Guest Lecture",
+       "date": "2020-02-10",
+       "venue": "D.Ed. Building 04",
+       "incharge": "Mr. Kamil Khan",
+       "details": "Session for T.Y.B.C.A. students by Mr. Sumit Debnath on emerging cyber-security trends and career opportunities.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Blind Coding Competition",
+       "date": "2019-12-24",
+       "venue": "Lab 10",
+       "incharge": "Mrs. Ayesha Sayyad, Mr. Kamil Khan",
+       "details": "Programming contest aimed at strengthening coding proficiency.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Model and Poster Competition",
+       "date": "2019-12-23",
+       "venue": "B.C.A. Department",
+       "incharge": "Ms. Shriprada Chaturbhuj, Mrs. Ayesha Sayyad",
+       "details": "Organised under Technospark to build awareness of recent IT trends, confidence, critical thinking and presentation skills.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Food Fiesta",
+       "date": "2020-01-11",
+       "venue": "B.C.A. Department",
+       "incharge": "All Teachers",
+       "details": "Student-organised carnival with food stalls and games fostering bonding, entrepreneurship and participation.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Career Opportunities in Java",
+       "date": "2020-06-21",
+       "venue": "Pavilion Building, Room PV-10",
+       "incharge": "Mr. Kamil Khan",
+       "details": "Guest lecture for T.Y.B.C.A. (Science) students by Mr. Rashid Husain, Senior Java Developer at Barclays, on roles in the Java ecosystem.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Freshers Party",
+       "date": "2019-08-26",
+       "venue": "PV-11 (Seminar Hall)",
+       "incharge": "Mr. Kamil Khan, Mr. Mohsin Tamboli, Mrs. Summaiya Tamboli",
+       "details": "Welcome event for the 2019–20 batch featuring games, group dance, singing, snacks and Mr. & Ms. Freshers.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Adios 2K20 Farewell: First Batch of B.C.A. Science",
+       "date": "2020-02-29",
+       "venue": "Mountain High Restaurant, Mohammadwadi, Pune",
+       "incharge": "Ms. Sneha Chavan",
+       "details": "Farewell hosted by S.Y.B.C.A. and F.Y.B.C.A. students with faculty support for the first T.Y.B.C.A. batch.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "302",
+     "code": "CSC",
+     "name": "Computer Science",
+     "title": "DEPARTMENT OF COMPUTER SCIENCE",
+     "tagline": "Core computing, research, consultancy and placements.",
+     "profile": "The Department of Computer Science began its B.Sc. programme in 1998 and added M.Sc. Computer Science in 2001. It maintains five well-equipped laboratories with high-speed internet, digitally enabled classrooms and a UG/PG-accessible library. Teaching focuses on core computing domains, programming languages, industry-institute interaction, research, consultancy and placements. Seminars on fuzzy and mobile networks, personality-development workshops, parents' meets, induction programmes, sports, mehndi competitions, street plays and community service complete the student experience.",
+     "summary": "Core computing, research, consultancy and placements.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "shakilas@azamcampus.org",
+      "phone": "8446451754",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1998"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "7 Faculty Members"
+      },
+      {
+       "label": "05 Laboratories"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Computer Science",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Core computing, programming languages and industry-institute interaction"
+      },
+      {
+       "name": "M.Sc. Computer Science",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Advanced computing, research, consultancy and placements"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Ms. Pradnya Ravindra Gajengi",
+       "education": "M.Sc. (Statistics)",
+       "experience": "6 years"
+      },
+      {
+       "name": "Mrs. Namita Amrutkar",
+       "education": "M.Sc. (Computer Science), SET",
+       "experience": "18 years"
+      },
+      {
+       "name": "Mrs. Sana Kashif Shaikh",
+       "education": "M.Sc. (Computer Science)",
+       "experience": "15 years"
+      },
+      {
+       "name": "Mrs. Madhuri Mukul Modak",
+       "education": "M.Sc. (Maths), M.Phil, SET",
+       "experience": "10 years"
+      },
+      {
+       "name": "Ms. Sadiya Dilawar Inamdar",
+       "education": "M.Sc. (Computer Science)",
+       "experience": "5 years"
+      },
+      {
+       "name": "Mrs. Saba Vahid Shaikh",
+       "education": "M.Sc. (Maths)",
+       "experience": "10 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Induction Program",
+       "date": "2022-07-16",
+       "venue": "Assembly Hall",
+       "incharge": "Mrs. Madhuri Modak",
+       "details": "Orientation for incoming F.Y.B.Sc. Computer Science students with remarks by the Dean and Head, Mrs. Shakila Siddavatam.",
+       "imageUrl": ""
+      },
+      {
+       "name": "National Workshop on Content Creation and Delivery of MOOCs through SWAYAM",
+       "date": "2023-02-03",
+       "venue": "Conference Hall and Computer Lab",
+       "incharge": "Mrs. Shakila Siddavatam",
+       "details": "SPPU QIP-sponsored two-day national workshop on SWAYAM MOOC content creation, delivery and implementation of NEP 2020.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Information Security",
+       "date": "2022-12-10",
+       "venue": "Mathematics Building, Hall M1",
+       "incharge": "Mrs. Shakila Siddavatam",
+       "details": "Delivered by Dr. Pathan Mohd. Shafi of MITSOE, MIT ADT University, Pune, for T.Y.B.Sc. and M.Sc. II Computer Science students.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Tech Tonic 2023",
+       "date": "2023-03-03",
+       "venue": "Assembly Hall and Green Auditorium",
+       "incharge": "Mrs. Shakila Siddavatam",
+       "details": "Two-day departmental fest featuring quiz, seminar, mehndi, rangoli, hairstyle, football, three-legged race and tug of war.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Orphanage Visit",
+       "date": "2022-12-24",
+       "venue": "Rashidiya Orphanage, Kondhwa, Pune",
+       "incharge": "Mrs. Namita Amrutkar",
+       "details": "Outreach visit by the department to Rashidiya Orphanage.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "303",
+     "code": "CHE",
+     "name": "Chemistry",
+     "title": "DEPARTMENT OF CHEMISTRY",
+     "tagline": "Chemistry teaching and research from UG to Ph.D.",
+     "profile": "Chemistry has been taught at the college since 1992, with postgraduate teaching and a Ph.D. research centre established in 2004. The department has published more than 100 research papers in national and international journals, received research grants from UGC and BCUD (SPPU), and secured a DST-FIST 0-Level grant of Rs. 92,50,000 from the Government of India. Its Advanced Scientific Research Laboratory supports cell-culture studies for drug discovery, cancer treatment and antibiotic/anti-cancer research. Chem-quiz, chem-fest, Science Day, industrial visits, social rallies, orphanage visits, blood-donation camps and lecture competitions keep the department active beyond the classroom.",
+     "summary": "Chemistry teaching and research from UG to Ph.D.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "khursheed92@rediffmail.com",
+      "phone": "9922073720",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1992"
+      },
+      {
+       "label": "UG, PG & Ph.D."
+      },
+      {
+       "label": "DST-FIST Grant"
+      },
+      {
+       "label": "11 Faculty Members"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Chemistry",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Inorganic, organic, physical and analytical chemistry"
+      },
+      {
+       "name": "M.Sc. Chemistry",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Analytical and organic chemistry specialisations"
+      },
+      {
+       "name": "Ph.D. in Chemistry",
+       "level": "Research",
+       "duration": "As per SPPU norms",
+       "note": "Research centre with UGC and BCUD-sponsored projects"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Mr. Amin Shaikh",
+       "education": "M.Sc. (Physical Chemistry), SET, NET, GATE, Ph.D. Pursuing",
+       "experience": "7 years"
+      },
+      {
+       "name": "Dr. Doke Kailas Mahadeo",
+       "education": "M.Sc. (Physical Chemistry), SET, Ph.D.",
+       "experience": "28 years"
+      },
+      {
+       "name": "Dr. Yusufi Mujahid",
+       "education": "M.Sc. (Organic Chemistry), SET, Ph.D.",
+       "experience": "28 years"
+      },
+      {
+       "name": "Ms. Nazneen Shaikh",
+       "education": "M.Sc. (Analytical Chemistry), M.Phil",
+       "experience": "27 years"
+      },
+      {
+       "name": "Dr. Sayyed Nazia",
+       "education": "M.Sc. (Organic Chemistry), SET, Ph.D.",
+       "experience": "15 years"
+      },
+      {
+       "name": "Dr. Anees Pangal",
+       "education": "M.Sc. (Organic Chemistry), SET, NET, GATE, Ph.D.",
+       "experience": "16 years"
+      },
+      {
+       "name": "Dr. Javed Shaikh",
+       "education": "M.Sc. (Organic Chemistry), NET, Ph.D.",
+       "experience": "14 years"
+      },
+      {
+       "name": "Dr. Siraj B. Shaikh",
+       "education": "M.Sc. (Organic Chemistry), SET, NET, Ph.D.",
+       "experience": "17 years"
+      },
+      {
+       "name": "Ms. Darakhsha Ansari",
+       "education": "M.Sc. (Physical Chemistry), SET, NET",
+       "experience": "8 years"
+      },
+      {
+       "name": "Dr. Yaseen I. Shaikh",
+       "education": "M.Sc. (Organic Chemistry), NET, M.Phil, Ph.D.",
+       "experience": "9 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Demo on Chemistry Behind Superstitions",
+       "date": "2024-01-12",
+       "venue": "Ahirwade, Kanhe village, Lonavala",
+       "incharge": "Dr. Khursheed Ahmed",
+       "details": "Held during the NSS special winter camp at Zila Parishad School for around 100 students, school pupils and villagers.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Collage Competition",
+       "date": "2024-12-26",
+       "venue": "Department of Chemistry",
+       "incharge": "Dr. Anees Pangal",
+       "details": "Conducted across 18 UG and PG groups on four topics covering education, current affairs and development.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Computer Aided Drug Design and Discovery (CADDD-2024)",
+       "date": "2024-01-20",
+       "venue": "e-Library",
+       "incharge": "Mr. Amin Shaikh",
+       "details": "Two-day workshop on in-silico screening and QSAR property prediction with 48 PG Chemistry and 32 external participants.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Health Education and Awareness",
+       "date": "2023-08-07",
+       "venue": "L-1 Lecture Hall",
+       "incharge": "Ms. Nisha Shaikh",
+       "details": "Delivered by Dr. Shehbaz Shaikh (MBBS, DGO) for around 80 UG and PG Chemistry students on female health and personal hygiene.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Why Study Abroad",
+       "date": "2023-09-14",
+       "venue": "L-1 Lecture Hall",
+       "incharge": "Dr. Khursheed Ahmed",
+       "details": "Delivered by Mr. Izhar Khan, Founder and Director of NTI Academy, for around 80 final-year UG/PG Chemistry students and faculty.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Students Research Paper Presentation",
+       "date": "2023-09-25",
+       "venue": "L-1 Lecture Hall",
+       "incharge": "Dr. Naziya Sayyed",
+       "details": "PG session on research methodology, journal and topic selection, presentation skills and career planning.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Parent Teacher Meeting",
+       "date": "2023-09-27",
+       "venue": "L-1 Lecture Hall",
+       "incharge": "Ms. Naznin Shaikh",
+       "details": "Meeting for F.Y., S.Y. and T.Y. B.Sc. parents and guardians covering attendance, mid-semester results and academics.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Boys Sports Competition 2023",
+       "date": "2023-12-29",
+       "venue": "Badminton Court",
+       "incharge": "Dr. Yusufi Mujahid",
+       "details": "Two-day tournament in cricket, badminton doubles and table tennis with 140 UG and PG Chemistry participants.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Online Guest Lecture on Metal Organic Coordination Polymers and Opportunities in Research",
+       "date": "2024-09-30",
+       "venue": "L1 Classroom (via Google Meet)",
+       "incharge": "Mr. Amin Shaikh",
+       "details": "Delivered by Dr. Ming-Hsi Chiang of Academia Sinica, Taiwan, for 86 science UG/PG attendees.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Scholarships and Mentoring for Women in Chemistry and Allied Areas",
+       "date": "2024-08-13",
+       "venue": "308, Terrace",
+       "incharge": "Dr. Khursheed Ahmed",
+       "details": "Session for 73 science UG/PG students on scholarships and mentoring for women in chemistry and allied fields.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Symptoms, Causes and Treatments of PCOD",
+       "date": "2024-08-08",
+       "venue": "L1 Classroom",
+       "incharge": "Ms. Nisha Shaikh",
+       "details": "Session for around 70 UG and PG (M.Sc. II Analytical and Organic Chemistry) students.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Parent Teacher Meeting 2024–25",
+       "date": "2024-08-24",
+       "venue": "110 Classroom",
+       "incharge": "Ms. Naznin Shaikh",
+       "details": "F.Y., S.Y. and T.Y. B.Sc. parent meeting reviewing attendance and academic progress.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Opportunities for Higher Education and Careers Abroad",
+       "date": "2024-12-10",
+       "venue": "308, Terrace",
+       "incharge": "Mr. Amin Shaikh",
+       "details": "Session for 73 science UG/PG students featuring alumna Ms. Komal Ranpise of University College London.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Science Fest 2023",
+       "date": "2023-12-21",
+       "venue": "Main Building, Second Floor",
+       "incharge": "Dr. Kailas Doke",
+       "details": "National-level science fest for intercollegiate projects and experiments.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Science Quiz",
+       "date": "2023-12-22",
+       "venue": "Assembly Hall",
+       "incharge": "Dr. Yusufi Mujahid",
+       "details": "Kahoot-based 50-question quiz with 143 participants across Physics, Chemistry, Mathematics, Life Sciences and Environmental Science.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "304",
+     "code": "MIC",
+     "name": "Microbiology",
+     "title": "DEPARTMENT OF MICROBIOLOGY",
+     "tagline": "Microbiology with research, industry links and university rankers.",
+     "profile": "Microbiology began at the college in 1991, with the M.Sc. programme added in 2004. Thirteen staff members act as mentors, teachers and counsellors, and the department has secured BCUD- and UGC-sponsored research projects. MoUs, collaborative research and linkages with industry and research institutes give students exposure beyond the syllabus. Over three decades the department has produced 13 SPPU top-ten rank holders, including two gold and three silver medallists.",
+     "summary": "Microbiology with research, industry links and university rankers.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "snehalkulkarni@azamcampus.org",
+      "phone": "9730456516",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "8 Faculty Members"
+      },
+      {
+       "label": "13 SPPU Rankers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Microbiology",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Microbial physiology, genetics, immunology and applied microbiology"
+      },
+      {
+       "name": "M.Sc. Microbiology",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Advanced microbiology with research projects and industry linkages"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Mrs. Shilpa Pranav Tambe",
+       "education": "M.Sc., NET in Life Sciences",
+       "experience": "14 years"
+      },
+      {
+       "name": "Mrs. Nusarat Shaikh",
+       "education": "M.Sc., SET in Life Science",
+       "experience": "27 years"
+      },
+      {
+       "name": "Mrs. Vaishali S. Prabhune",
+       "education": "M.Sc. in Microbiology",
+       "experience": "31 years"
+      },
+      {
+       "name": "Mrs. Gauri Devasthale",
+       "education": "M.Sc. in Microbiology",
+       "experience": "31 years"
+      },
+      {
+       "name": "Dr. Madhavi Deepaji Rane",
+       "education": "M.Sc., Ph.D. in Microbiology",
+       "experience": "16 years"
+      },
+      {
+       "name": "Dr. Jaspal Kaur Oberoi",
+       "education": "M.Sc., Ph.D. in Microbiology",
+       "experience": "19 years"
+      },
+      {
+       "name": "Mrs. Amrita M. Bhatia",
+       "education": "M.Sc., SET in Microbiology",
+       "experience": "23 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Seminar Competition on Tumor Immunology",
+       "date": "2020-10-23",
+       "venue": "Online",
+       "incharge": "Mrs. A. M. Bhatia",
+       "details": "Co-curricular seminar competition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Workshop on Implementation of M.Sc.-I Restructured Syllabus",
+       "date": "2019-07-26",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. Madhavi D. Rane",
+       "details": "Two-day workshop on implementing the M.Sc.-I restructured syllabus.",
+       "imageUrl": ""
+      },
+      {
+       "name": "National Conference on Phage: A Boon in Disguise 2020",
+       "date": "2020-01-17",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. D. R. Majumder",
+       "details": "Two-day national conference on bacteriophage research and applications.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Conference on Ingenious Trends in Life Sciences",
+       "date": "2017-10-06",
+       "venue": "Abeda Inamdar Senior College",
+       "incharge": "Dr. D. R. Majumder",
+       "details": "Two-day national-level conference on emerging trends in life sciences.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on the Role of Microbiologists in Industry",
+       "date": "2020-10-15",
+       "venue": "Online",
+       "incharge": "Mrs. V. S. Prabhune",
+       "details": "Academic session by Mrs. Medha Kulkarni for T.Y.B.Sc. students.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Zara Yaad Karo Kurbani: Patriotic Song Competition",
+       "date": "2020-08-15",
+       "venue": "Online",
+       "incharge": "Mrs. Nusarat Shaikh",
+       "details": "Independence Day extracurricular competition.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "305",
+     "code": "STA",
+     "name": "Statistics",
+     "title": "DEPARTMENT OF STATISTICS",
+     "tagline": "Statistical training, consultancy and student research.",
+     "profile": "Statistics has been taught at the undergraduate level since 1991. The department holds annual student seminars in which every student prepares an individual research paper and presents it, participates in the annual Science Fair with posters and working models, and provides statistical training and consultancy for medical and industrial professionals.",
+     "summary": "Statistical training, consultancy and student research.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "s@gmail.com",
+      "phone": "7894561320",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "1 Faculty Member"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Statistics",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Statistical theory, applications, student seminars and consultancy projects"
+      }
+     ],
+     "teachers": [],
+     "events": [
+      {
+       "name": "Science Exhibition",
+       "date": "2019-12-30",
+       "venue": "Department of Statistics",
+       "incharge": "Dr. Mehmood G. Sayyad",
+       "details": "Posters and working models prepared for the annual Science Exhibition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Student's Seminar",
+       "date": "2019-09-16",
+       "venue": "Multimedia Room (Resource Room)",
+       "incharge": "Dr. Mehmood G. Sayyad",
+       "details": "Student research-paper presentations.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Student's Seminar",
+       "date": "2019-10-08",
+       "venue": "Multimedia Room (Resource Room)",
+       "incharge": "Dr. Mehmood G. Sayyad",
+       "details": "Student research-paper presentations.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "306",
+     "code": "ELE",
+     "name": "Electronics",
+     "title": "DEPARTMENT OF ELECTRONICS",
+     "tagline": "Electronics, embedded systems and hands-on projects.",
+     "profile": "Established in 1991, the Department of Electronics supports B.Sc. and B.Sc. Computer Science programmes. It maintains an Analog and Digital Laboratory, a Computer Laboratory, a Microcontroller Interfacing Laboratory, a departmental library and digital/ICT-enabled classrooms. Science exhibitions, guest lectures, project competitions and study tours give students regular opportunities to design, build and demonstrate working electronic systems.",
+     "summary": "Electronics, embedded systems and hands-on projects.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "faizahmedkurne@gmail.com",
+      "phone": "8668389659",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "3 Faculty Members"
+      },
+      {
+       "label": "3 Laboratories"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Electronic Science",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Analog, digital and microcontroller electronics with project work"
+      },
+      {
+       "name": "B.Sc. (Computer Science) — Electronics",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Electronics support courses for the Computer Science programme"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Prof. Rabia Habib Sayyed",
+       "education": "M.Sc. (Electronic Science), M.Phil (I.T.), ADCSSAA",
+       "experience": "28 years"
+      },
+      {
+       "name": "Prof. Atiya Irfan Shaikh",
+       "education": "M.Sc. (Electronic Science), M.Phil (I.T.), SET",
+       "experience": "27 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Maha Swachata Diwas",
+       "date": "2015-01-03",
+       "venue": "Department of Electronic Science",
+       "incharge": "Department of Electronic Science",
+       "details": "Staff and students cleaned the department and surrounding area as per higher-education directives.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Solar Lamp Making Workshop",
+       "date": "2018-01-18",
+       "venue": "Abeda Inamdar Senior College, Pune",
+       "incharge": "Department of Electronics",
+       "details": "Jointly organised with the Department of Physics for 50 students assembling solar lamp kits, guided by Prof. Atiya Shaikh and Prof. Rabia Sayyed.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Electronic Waste",
+       "date": "2016-12-21",
+       "venue": "Department of Electronic Science",
+       "incharge": "Department of Electronic Science",
+       "details": "Prof. Rishikesh Yeolekar spoke on toxic chemicals and hazards from burning electronic waste.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "307",
+     "code": "PHY",
+     "name": "Physics",
+     "title": "DEPARTMENT OF PHYSICS",
+     "tagline": "Physics foundations with laboratories and outreach.",
+     "profile": "Physics has been taught at the college since 1991 as a general subject up to S.Y.B.Sc. The department has spacious laboratories with a separate dark room, ICT aids, an optical bench, CROs, a furnace and sound meters. Its two teaching staff members bring more than 25 years of experience each, and the department regularly organises workshops, study tours, quizzes and seminars.",
+     "summary": "Physics foundations with laboratories and outreach.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "hodphysics.aisc@gmail.com",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "Up to S.Y.B.Sc."
+      },
+      {
+       "label": "2 Faculty Members"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Physics",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General Physics taught up to S.Y.B.Sc. with laboratory work"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Mr. Sohail Tasir Ahmed Bagwan",
+       "education": "M.Sc., M.Phil",
+       "experience": "31 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Teachers Training Workshop: Wow and How — An Exploration into Physics",
+       "date": "2020-01-06",
+       "venue": "Green Galaxy, Azam Campus",
+       "incharge": "Dr. Naseem Deshpande",
+       "details": "Three-day workshop for 30 school science teachers (Classes I–X) on hands-on demonstrations across mechanics, sound, electricity, magnetism and optics.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Workshop on Assembling a Solar Lamp",
+       "date": "2020-01-18",
+       "venue": "Department of Physics",
+       "incharge": "Dr. Naseem Deshpande",
+       "details": "Fifty students explored climate change and solar energy, then assembled and tested solar lamp kits.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "308",
+     "code": "ZOO",
+     "name": "Zoology",
+     "title": "DEPARTMENT OF ZOOLOGY",
+     "tagline": "Zoology with field visits, museums and competitive success.",
+     "profile": "Established in 1991, the Department of Zoology teaches up to S.Y.B.Sc. and reports results above 90%. Poster, quiz and seminar competitions, socio-cultural events and intercollegiate competitions supplement classroom work. Field visits to aquaculture centres and the SPPU Department of Zoology give students direct exposure to animal diversity, museum collections and conservation practices.",
+     "summary": "Zoology with field visits, museums and competitive success.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "ishratshaikh@azamcampus.org",
+      "phone": "9420322960",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "Up to S.Y.B.Sc."
+      },
+      {
+       "label": "2 Faculty Members"
+      },
+      {
+       "label": "5 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Zoology",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General Zoology taught up to S.Y.B.Sc."
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Dr. Nusrat Perween",
+       "education": "M.Sc., NET-JRF, SET, B.Ed., Ph.D.",
+       "experience": "11 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Visit to Aquaculture Centre: Hadapsar-Manjiri Fish Farm",
+       "date": "2019-07-29",
+       "venue": "Hadapsar-Manjiri Fish Farm",
+       "incharge": "Dr. Ishrat Shaikh",
+       "details": "S.Y.B.Sc. visit covering fish rearing and culturing, fingerling packing, seed collection and preservation, and net demonstration.",
+       "imageUrl": ""
+      },
+      {
+       "name": "F.Y.B.Sc. Zoology Visit to Savitribai Phule Pune University",
+       "date": "2019-08-20",
+       "venue": "Department of Zoology, SPPU",
+       "incharge": "Dr. Nusrat Perween",
+       "details": "Visit to the animal kingdom museum and the animal mummification and conservation unit.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "309",
+     "code": "BIO",
+     "name": "Biotechnology",
+     "title": "DEPARTMENT OF BIOTECHNOLOGY",
+     "tagline": "Biotechnology with genetic engineering and entrepreneurship.",
+     "profile": "Biotechnology has been offered as a vocational undergraduate course since 2002. The curriculum covers genetic engineering; plant, animal, environmental and microbial biotechnology; and entrepreneurship development. Posters, seminars, quizzes, research-paper presentations, guest lectures and study visits build scientific communication, while the department also guides students for the JNU combined M.Sc. Biotechnology entrance, MBA Biotechnology and NIV M.Sc. Virology.",
+     "summary": "Biotechnology with genetic engineering and entrepreneurship.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 2002"
+      },
+      {
+       "label": "Undergraduate"
+      },
+      {
+       "label": "Vocational Course"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Biotechnology",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Vocational course covering genetic engineering, plant/animal/environmental/microbial biotechnology and entrepreneurship"
+      }
+     ],
+     "teachers": [],
+     "events": []
+    },
+    {
+     "legacyId": "310",
+     "code": "MAT",
+     "name": "Mathematics",
+     "title": "DEPARTMENT OF MATHEMATICS",
+     "tagline": "Mathematics from UG to PG with a strong research culture.",
+     "profile": "Mathematics has been part of the college since its inception, with T.Y.B.Sc. Mathematics starting in 2003 and M.Sc. Mathematics in 2005. The department has produced three UG and nineteen PG university rank holders, including two gold medallists, and has supported students through Rs. 8,67,210 in scholarships across 111 students. Its library holds 2,078 books, and partnerships with Bhaskaracharya Pratishthana, IITM Pune, Eagles Tomorrow Education Society (Canada) and Math Yes We Can support research and outreach. The Mathematics Academy of Azam Campus works with school students from Classes I–XII.",
+     "summary": "Mathematics from UG to PG with a strong research culture.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "siamwalla.maths@gmail.com",
+      "phone": "9420249880",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "T.Y.B.Sc. since 2003"
+      },
+      {
+       "label": "UG & PG"
+      },
+      {
+       "label": "4 Faculty Members"
+      },
+      {
+       "label": "M.Sc. Intake 85"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Mathematics",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Mathematics specialization from T.Y.B.Sc."
+      },
+      {
+       "name": "M.Sc. Mathematics",
+       "level": "Postgraduate",
+       "duration": "2 Years",
+       "note": "Postgraduate mathematics with an intake of 85 students"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Mr. Yashwant Madake",
+       "education": "M.Sc., SET, NET in Mathematics",
+       "experience": "10 years"
+      },
+      {
+       "name": "Ms. Ansari Ishrat Jahan",
+       "education": "M.Sc., NET",
+       "experience": "15 years"
+      },
+      {
+       "name": "Ms. Asma D. Kazi",
+       "education": "M.Sc. Mathematics, SET",
+       "experience": "13 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Interactive Session on Math — Yes We Can",
+       "date": "2020-01-22",
+       "venue": "PAI High Tech Hall, Azam Campus, Pune",
+       "incharge": "Mrs. H. J. Siamwalla",
+       "details": "Organised by the Mathematics Academy of Abeda Inamdar Senior College.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Successful Strategies in Teaching and Learning Mathematics",
+       "date": "2019-08-27",
+       "venue": "PAI High Tech Hall",
+       "incharge": "Mrs. H. J. Siamwalla",
+       "details": "Organised by the Mathematics Academy for school mathematics teachers.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "311",
+     "code": "BOT",
+     "name": "Botany",
+     "title": "DEPARTMENT OF BOTANY",
+     "tagline": "Plant science with tissue culture and biodiversity study.",
+     "profile": "Botany has been taught at the college since 1991 as a general subject at F.Y.B.Sc. and S.Y.B.Sc., with T.Y.B.Sc. specialization planned. The department has two spacious laboratories, a herbarium and a plant-tissue-culture facility. Students visit the College of Agriculture, Pune to study floriculture, mushroom production, biocontrol, biofertilizer and biotechnology units, and take part in fruit and vegetable preservation workshops with the Ministry of Women and Child Development, plant-tissue-culture short courses and a UGC-sponsored state-level conference on biodiversity conservation.",
+     "summary": "Plant science with tissue culture and biodiversity study.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "mihzahidg@gmail.com",
+      "phone": "9604742227",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1991"
+      },
+      {
+       "label": "F.Y. & S.Y.B.Sc."
+      },
+      {
+       "label": "2 Faculty Members"
+      },
+      {
+       "label": "Tissue Culture Lab"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Botany",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "General Botany at F.Y.B.Sc. and S.Y.B.Sc., with T.Y.B.Sc. specialization planned"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Prof. Asif Sandu Shaikh",
+       "education": "M.Sc., B.Ed.",
+       "experience": "20 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Two-Day State Level Conference on Conservation of Biodiversity",
+       "date": "2017-02-17",
+       "venue": "Hi-Tech Hall, Abeda Inamdar Senior College, Azam Campus, Pune",
+       "incharge": "Dr. R. D. Joseph",
+       "details": "Organised with BCUD, SPPU for 120 participants, focusing on biodiversity conservation amid infrastructure and industrial growth.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Online Seminar Competition for F.Y.B.Sc.",
+       "date": "2020-12-09",
+       "venue": "Online",
+       "incharge": "Prof. Asif Sandu Shaikh",
+       "details": "Two-day online seminar competition with ten participants presenting PowerPoint presentations.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Online Seminar Competition for S.Y.B.Sc.",
+       "date": "2020-11-28",
+       "venue": "Online",
+       "incharge": "Prof. Asif Sandu Shaikh",
+       "details": "Seminar on the medicinal value and economic importance of plants.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Online Essay Writing Competition for 74th Independence Day",
+       "date": "2020-08-15",
+       "venue": "Online",
+       "incharge": "Prof. Asif Sandu Shaikh",
+       "details": "Essay competition on Green Economy towards Atmanirbhar Bharat.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "312",
+     "code": "ENV",
+     "name": "Environmental Science",
+     "title": "DEPARTMENT OF ENVIRONMENTAL SCIENCE",
+     "tagline": "Environmental science for a sustainable future.",
+     "profile": "Environmental Science was established in 1994 and was the first department to offer the subject as a special subject at the third-year level. It also delivers the compulsory Environmental Awareness course introduced under University Circular No. 286 of 2004. The department maintains a laboratory, departmental library, 24-hour fibre internet and a busy calendar of eco-camps, study tours, sanctuaries and national-park visits. Conferences, film screenings, tree plantation, street plays and guest lectures connect students with conservation practice and green careers.",
+     "summary": "Environmental science for a sustainable future.",
+     "imageUrl": "",
+     "location": "Abeda Inamdar Senior College, Camp, Pune",
+     "contact": {
+      "email": "aiscevsdept@gmail.com",
+      "phone": "9890632120",
+      "location": "Abeda Inamdar Senior College, Camp, Pune"
+     },
+     "stats": [
+      {
+       "label": "Established 1994"
+      },
+      {
+       "label": "T.Y. Special Subject"
+      },
+      {
+       "label": "2 Faculty Members"
+      },
+      {
+       "label": "6 Achievers"
+      }
+     ],
+     "programs": [
+      {
+       "name": "B.Sc. Environmental Science",
+       "level": "Undergraduate",
+       "duration": "3 Years",
+       "note": "Special subject at T.Y.B.Sc., plus the compulsory Environmental Awareness course"
+      }
+     ],
+     "teachers": [
+      {
+       "name": "Erum F. H. Kazi",
+       "education": "M.Sc. Environmental Science, UGC-NET, pursuing Ph.D.",
+       "experience": "13 years"
+      }
+     ],
+     "events": [
+      {
+       "name": "Conference on Carbon Audit and Green Economics",
+       "date": "2020-01-24",
+       "venue": "PAI Hi-Tech Hall",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde, Ms. Erum Kazi, Ms. Shabnam Lakra, Ms. Jannat Kazmi",
+       "details": "Covered carbon auditing, economic impact and pathways toward a sustainable economy.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Eco-Fest",
+       "date": "2020-01-01",
+       "venue": "C.E.S.S.",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde, Ms. Erum Kazi, Ms. Shabnam Lakra, Ms. Jannat Kazmi",
+       "details": "Included mad ads, quiz competition, T-shirt painting, mehndi, treasure hunt, snake and ladder, musical chairs and a healthy-food competition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Film Screening: Water Crisis and Water Conservation",
+       "date": "2020-07-18",
+       "venue": "PAI Hi-Tech Hall",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Screening for Azam Campus students on water scarcity and its near-future impact.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Study Visit to Katraj Dairy",
+       "date": "2020-01-16",
+       "venue": "Katraj Dairy",
+       "incharge": "Ms. Erum Kazi, Ms. Jannat Kazmi",
+       "details": "Covered dairy manufacturing and Effluent Treatment Plant operations.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Study Visit to Rajiv Gandhi Zoological Park, Katraj",
+       "date": "2020-01-16",
+       "venue": "Katraj Zoo",
+       "incharge": "Ms. Erum Kazi, Ms. Jannat Kazmi",
+       "details": "Covered ex-situ conservation techniques and wildlife observation.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Saving Tigers and Human-Wildlife Conflict",
+       "date": "2019-08-21",
+       "venue": "Room No. 222",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Session on tiger species, population decline, human-wildlife conflict and conservation.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Ornithology",
+       "date": "2019-07-26",
+       "venue": "Room No. 222",
+       "incharge": "Ms. Erum Kazi",
+       "details": "Focused on local bird species, avian study and conservation.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Poster Competition on Water Conservation",
+       "date": "2019-09-14",
+       "venue": "Green Auditorium",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde, Ms. Erum Kazi",
+       "details": "Posters on water pollution, conservation and conservation techniques.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Menstruation and Eco-Friendly Products",
+       "date": "2019-08-20",
+       "venue": "Room No. 222",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Covered menstruation, menopause, eco-friendly products and sanitary-waste impact.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Global Warming and Climate Change",
+       "date": "2020-01-08",
+       "venue": "Multimedia Room",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Covered energy balance, greenhouse gases, atmospheric shifts and climate impacts.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Science Exhibition",
+       "date": "2019-12-23",
+       "venue": "Physics Department",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde, Ms. Erum Kazi, Ms. Shabnam Lakra, Ms. Jannat Kazmi",
+       "details": "78 exhibits by nearly 300 students across the Science departments.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Film Screening and Discussion on Manual Scavenging",
+       "date": "2019-08-10",
+       "venue": "Room No. 218",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Addressed manual sewer cleaning and the conditions of sewage workers.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Study Visit to Soil Survey Department, Shivajinagar",
+       "date": "2020-02-10",
+       "venue": "Soil Survey Department, Shivajinagar",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Covered soil analysis, soil health cards and farmer schemes.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Demo Session on the Working of a Solar Cooker",
+       "date": "2019-12-13",
+       "venue": "Azam Campus Ground",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde, Ms. Erum Kazi, Ms. Shabnam Lakra",
+       "details": "Hands-on demonstration of solar-cooker operation and usage.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Street Play on Environmental Conservation",
+       "date": "2019-09-14",
+       "venue": "Azam Campus Ground",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde, Ms. Erum Kazi, Ms. Shabnam Lakra",
+       "details": "Awareness street play on environmental challenges.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Careers in Environmental Science and Sustainability in Daily Life",
+       "date": "2019-07-25",
+       "venue": "Room No. 218",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Covered career paths in Environmental Science and everyday sustainability.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Tree Plantation",
+       "date": "2019-07-28",
+       "venue": "Anandvan, NIBM, Pune",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Organised with LOKAYAT NGO; T.Y.B.Sc. students planted indigenous trees.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Biodiversity",
+       "date": "2020-01-21",
+       "venue": "Room No. 222",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Highlighted the scope of biodiversity amid threats and resource scarcity.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Guest Lecture on Watershed Management",
+       "date": "2019-09-16",
+       "venue": "Room No. 223",
+       "incharge": "Mrs. Vijayalaxmi R. Shinde",
+       "details": "Covered watershed-management techniques and field experiences.",
+       "imageUrl": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "gallery": [
+  {
+   "legacyId": "p1",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/h1.jpg",
+   "caption": "Campus photo 1",
+   "provider": "",
+   "videoId": ""
+  },
+  {
+   "legacyId": "v1",
+   "type": "video",
+   "src": "https://abedainamdarcollege.org.in/assets/images/h2.jpg",
+   "caption": "College video 1",
+   "provider": "vimeo",
+   "videoId": "45830194"
+  },
+  {
+   "legacyId": "p2",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/w2.jpg",
+   "caption": "Campus photo 2",
+   "provider": "",
+   "videoId": ""
+  },
+  {
+   "legacyId": "p3",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/1.jpg",
+   "caption": "Campus photo 3",
+   "provider": "",
+   "videoId": ""
+  },
+  {
+   "legacyId": "v2",
+   "type": "video",
+   "src": "https://abedainamdarcollege.org.in/assets/images/4.jpg",
+   "caption": "College video 2",
+   "provider": "youtube",
+   "videoId": "0O2aH4XLbto"
+  },
+  {
+   "legacyId": "p4",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/2.jpg",
+   "caption": "Campus photo 4",
+   "provider": "",
+   "videoId": ""
+  },
+  {
+   "legacyId": "p5",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/3.jpg",
+   "caption": "Campus photo 5",
+   "provider": "",
+   "videoId": ""
+  },
+  {
+   "legacyId": "p6",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/5.jpg",
+   "caption": "Campus photo 6",
+   "provider": "",
+   "videoId": ""
+  },
+  {
+   "legacyId": "p7",
+   "type": "photo",
+   "src": "https://abedainamdarcollege.org.in/assets/images/6.jpg",
+   "caption": "Campus photo 7",
+   "provider": "",
+   "videoId": ""
+  }
+ ]
+}
