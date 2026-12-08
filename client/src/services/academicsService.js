@@ -12,6 +12,12 @@ export async function listTimetable(params = {}) {
   return data.data;
 }
 
+/** Academic years the signed-in user can open in the timetable: { years: [{ _id, label, status }], currentYearId }. */
+export async function listTimetableYears() {
+  const { data } = await http.get("/timetable/years");
+  return data.data;
+}
+
 export async function getAttendanceSummary() {
   const { data } = await http.get("/attendance/summary");
   return data.data; // { enrollmentNumber, subjects: [{ subject, held, present, leave, percentage }] }
@@ -27,9 +33,22 @@ export async function getRoster(slotId, lectureDate) {
   return data.data; // { alreadyMarked, students: [{ studentId, enrollmentNumber, fullName, status }] }
 }
 
-export async function markAttendance({ slotId, lectureDate, records }) {
-  const { data } = await http.post("/attendance/mark", { slotId, lectureDate, records });
-  return data.data;
+// mode (optional): "create" -> 409 if the lecture already has attendance, "update" -> correct a saved register.
+export async function markAttendance({ slotId, lectureDate, records, mode }) {
+  const { data } = await http.post("/attendance/mark", { slotId, lectureDate, records, ...(mode ? { mode } : {}) });
+  return data.data; // { _id, corrected, counts, records, notifications, emailSummary }
+}
+
+/** The signed-in teacher's own lectures (timetable slots), for the Mark Daily Attendance dropdowns. */
+export async function getAttendanceOptions() {
+  const { data } = await http.get("/attendance/options");
+  return data.data; // { slots: [{ slotId, programName, semester, division, subjectName, dayOfWeek, period, ... }], editDays }
+}
+
+/** Resends the failed absence emails of a saved register. */
+export async function retryAbsenceEmails(attendanceId) {
+  const { data } = await http.post(`/attendance/${attendanceId}/notifications/retry`);
+  return data.data; // { retried, notifications, emailSummary }
 }
 
 // ---- Timetable management (HOD for their department, Super Admin for all) ----

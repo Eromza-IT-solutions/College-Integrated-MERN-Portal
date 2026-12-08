@@ -50,7 +50,7 @@ describe('Timetable', () => {
     beforeEach(() => {
       program = { _id: id(), departmentId: id() };
       subject = { _id: id(), programId: program._id, semester: 1 };
-      teacher = { _id: id(), role: 'teacher', departmentId: program.departmentId };
+      teacher = { _id: id(), role: 'teacher', departmentId: program.departmentId, status: 'active' };
       created = null;
       Program.findById = () => q(program);
       Subject.findById = () => q(subject);
@@ -70,6 +70,9 @@ describe('Timetable', () => {
       await expect(Timetable.addSlot(data())).rejects.toMatchObject({ statusCode: 404 });
       teacher.role = 'hod';
       await expect(Timetable.addSlot(data())).resolves.toBeDefined();
+      teacher.status = 'pending'; // registration not approved yet
+      await expect(Timetable.addSlot(data())).rejects.toMatchObject({ statusCode: 400 });
+      teacher.status = 'active';
       teacher.departmentId = id();
       await expect(Timetable.addSlot(data())).rejects.toMatchObject({ statusCode: 400 });
     });

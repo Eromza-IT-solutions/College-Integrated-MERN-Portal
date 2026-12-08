@@ -3,19 +3,18 @@ import UiCard from "../../components/ui/Card";
 import UiErrorState from "../../components/ui/ErrorState";
 import UiLoader from "../../components/ui/Loader";
 import { useApiData } from "../../hooks/useApiData";
-import { fetchStudentOverview, fetchTimetable } from "../../services/studentApi";
-import { Clock, Coffee, MapPin, Printer, UserRound, CalendarDays, LayoutGrid, List } from "lucide-react";
+import { useAutoRefresh } from "../../hooks/useAutoRefresh";
+import { fetchStudentOverview, fetchTimetable, fetchTimetableYears } from "../../services/studentApi";
+import { slotTimes, timeRows, toMinutes as toMin, to12h as fmt } from "../../utils/periodTimes";
+import { Clock, MapPin, Printer, UserRound, CalendarDays, LayoutGrid, List } from "lucide-react";
 
 /*
-  Content area only - render it inside your student layout (next to the sidebar).
-
-  Pass your own data with these props (same shapes as the sample below):
-    slots:    [{ start: "09:00", end: "10:00" }, { start: "11:00", end: "11:15", label: "Short break", isBreak: true }, ...]
-    schedule: { Mon: { "09:00": { subject, teacher, room, type } }, Tue: {...}, ... }   (keyed by slot start time)
-  Delete the sample data when your API is ready.
+  Content area only - rendered inside the student layout (next to the sidebar).
+    slots:    [{ key: "09:30-10:30", start: "09:30", end: "10:30" }, ...]   one row per distinct lecture time
+    schedule: { Mon: { "09:30-10:30": { subject, teacher, room, type } }, Tue: {...}, ... }   keyed by slot key
+  All data comes from GET /timetable for the signed-in student's own class; nothing is sample data.
 */
 
-/* ----------------------------- SAMPLE DATA ----------------------------- */
 const DAYS = [
   { short: "Mon", full: "Monday" },
   { short: "Tue", full: "Tuesday" },
@@ -25,48 +24,7 @@ const DAYS = [
   { short: "Sat", full: "Saturday" },
 ];
 
-const sampleSlots = [
-  { start: "09:00", end: "10:00" },
-  { start: "10:00", end: "11:00" },
-  { start: "11:00", end: "11:15", label: "Short break", isBreak: true },
-  { start: "11:15", end: "12:15" },
-  { start: "12:15", end: "13:15" },
-  { start: "13:15", end: "14:00", label: "Lunch break", isBreak: true },
-  { start: "14:00", end: "15:00" },
-  { start: "15:00", end: "16:00" },
-];
-
-const SUBJECTS = {
-  DS: { subject: "Data Structures", teacher: "Prof. Sharma", room: "Room 204" },
-  DBMS: { subject: "Database Management", teacher: "Prof. Deshmukh", room: "Room 204" },
-  OS: { subject: "Operating Systems", teacher: "Prof. Kulkarni", room: "Room 110" },
-  WT: { subject: "Web Technologies", teacher: "Prof. Patil", room: "Room 110" },
-  CN: { subject: "Computer Networks", teacher: "Prof. Joshi", room: "Room 204" },
-};
-const L = (k, type = "Lecture") => ({
-  ...SUBJECTS[k],
-  type,
-  room: type === "Practical" ? "Computer Lab" : SUBJECTS[k].room,
-});
-
-const sampleSchedule = {
-  Mon: { "09:00": L("DS"), "10:00": L("DBMS"), "11:15": L("CN"), "12:15": L("OS"), "14:00": L("WT", "Practical"), "15:00": L("WT", "Practical") },
-  Tue: { "09:00": L("OS"), "10:00": L("WT"), "11:15": L("DS"), "12:15": L("DBMS"), "14:00": L("CN") },
-  Wed: { "09:00": L("DBMS"), "10:00": L("CN"), "11:15": L("OS"), "12:15": L("WT"), "14:00": L("DS", "Practical"), "15:00": L("DS", "Practical") },
-  Thu: { "09:00": L("WT"), "10:00": L("DS"), "11:15": L("DBMS"), "12:15": L("CN"), "14:00": L("OS") },
-  Fri: { "09:00": L("OS"), "10:00": L("CN"), "11:15": L("WT"), "12:15": L("DS"), "14:00": L("DBMS", "Practical"), "15:00": L("DBMS", "Practical") },
-  Sat: { "09:00": L("DS"), "10:00": L("OS"), "11:15": L("DBMS"), "12:15": L("CN") },
-};
-
 /* ------------------------------- HELPERS -------------------------------- */
-const toMin = (t) => {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-};
-const fmt = (t) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
-};
 // JS getDay(): 0 = Sunday ... 6 = Saturday  ->  index into DAYS (or -1 for Sunday)
 const dayIndexOf = (date) => (date.getDay() === 0 ? -1 : date.getDay() - 1);
 
@@ -82,9 +40,11 @@ const STYLES = [
 
 /* ------------------------------ COMPONENT ------------------------------- */
 function StudentTimetableView({
-  slots = sampleSlots,
-  schedule = sampleSchedule,
-  termLabel = "Semester 5 · Academic year 2026 - 2027",
+  slots,
+  schedule,
+  termLabel,
+  isCurrentYear = true,
+  yearPicker = null,
   onPrint = () => window.print(),
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -120,35 +80,36 @@ function StudentTimetableView({
 
   /* ---- Happening now / up next ---- */
   const status = useMemo(() => {
-    const lectureSlots = slots.filter((s) => !s.isBreak);
+    if (!isCurrentYear) return null;
+    const lectureSlots = slots;
     if (todayIdx !== -1) {
       const today = schedule[DAYS[todayIdx].short] ?? {};
       const current = lectureSlots.find(
-        (s) => today[s.start] && nowMin >= toMin(s.start) && nowMin < toMin(s.end)
+        (s) => today[s.key] && nowMin >= toMin(s.start) && nowMin < toMin(s.end)
       );
-      if (current) return { kind: "now", slot: current, entry: today[current.start] };
-      const next = lectureSlots.find((s) => today[s.start] && toMin(s.start) > nowMin);
-      if (next) return { kind: "next", slot: next, entry: today[next.start], dayLabel: "Today" };
+      if (current) return { kind: "now", slot: current, entry: today[current.key] };
+      const next = lectureSlots.find((s) => today[s.key] && toMin(s.start) > nowMin);
+      if (next) return { kind: "next", slot: next, entry: today[next.key], dayLabel: "Today" };
     }
     for (let i = 1; i <= 7; i++) {
       const idx = dayIndexOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
       if (idx === -1) continue;
       const d = schedule[DAYS[idx].short] ?? {};
-      const first = lectureSlots.find((s) => d[s.start]);
+      const first = lectureSlots.find((s) => d[s.key]);
       if (first) {
         return {
           kind: "next",
           slot: first,
-          entry: d[first.start],
+          entry: d[first.key],
           dayLabel: i === 1 ? "Tomorrow" : DAYS[idx].full,
         };
       }
     }
     return null;
-  }, [slots, schedule, todayIdx, nowMin, now]);
+  }, [slots, schedule, todayIdx, nowMin, now, isCurrentYear]);
 
   const isCurrent = (dayIdx, slot) =>
-    dayIdx === todayIdx && nowMin >= toMin(slot.start) && nowMin < toMin(slot.end);
+    isCurrentYear && dayIdx === todayIdx && nowMin >= toMin(slot.start) && nowMin < toMin(slot.end);
 
   return (
     <div
@@ -160,6 +121,7 @@ function StudentTimetableView({
         <p className="flex items-center gap-2 text-sm text-slate-600">
           <CalendarDays size={17} className="text-[#8b0f1f]" />
           {termLabel}
+          {yearPicker}
         </p>
         <button
           onClick={onPrint}
@@ -200,7 +162,9 @@ function StudentTimetableView({
             </div>
           </div>
         ) : (
-          <p className="relative text-sm text-slate-300">No classes are scheduled this week.</p>
+          <p className="relative text-sm text-slate-300">
+            {isCurrentYear ? "No classes are scheduled this week." : "This is a past academic year's timetable."}
+          </p>
         )}
       </section>
 
@@ -249,22 +213,15 @@ function StudentTimetableView({
               </div>
             ))}
 
-            {slots.map((slot) =>
-              slot.isBreak ? (
-                <div key={slot.start} className="col-span-7 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-2 text-xs font-medium text-slate-500">
-                  <Coffee size={14} />
-                  {slot.label} · {fmt(slot.start)} - {fmt(slot.end)}
-                </div>
-              ) : (
-                <Row
-                  key={slot.start}
-                  slot={slot}
-                  schedule={schedule}
-                  styleOf={styleOf}
-                  isCurrent={isCurrent}
-                />
-              )
-            )}
+            {slots.map((slot) => (
+              <Row
+                key={slot.key}
+                slot={slot}
+                schedule={schedule}
+                styleOf={styleOf}
+                isCurrent={isCurrent}
+              />
+            ))}
           </div>
         </section>
       )}
@@ -351,7 +308,7 @@ function Row({ slot, schedule, styleOf, isCurrent }) {
         <span className="text-slate-400">to {fmt(slot.end)}</span>
       </div>
       {DAYS.map((d, i) => {
-        const entry = schedule[d.short]?.[slot.start];
+        const entry = schedule[d.short]?.[slot.key];
         if (!entry) {
           return (
             <div key={d.short} className="flex items-center justify-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-300">
@@ -388,7 +345,7 @@ function Row({ slot, schedule, styleOf, isCurrent }) {
 /* ------------------------------ Day list ------------------------------ */
 function DayList({ dayIdx, slots, schedule, styleOf, isCurrent }) {
   const day = schedule[DAYS[dayIdx].short] ?? {};
-  const lastIdx = slots.reduce((acc, s, i) => (day[s.start] ? i : acc), -1);
+  const lastIdx = slots.reduce((acc, s, i) => (day[s.key] ? i : acc), -1);
 
   if (lastIdx === -1) {
     return (
@@ -401,18 +358,10 @@ function DayList({ dayIdx, slots, schedule, styleOf, isCurrent }) {
   return (
     <ul className="mt-2 space-y-3">
       {slots.slice(0, lastIdx + 1).map((slot) => {
-        const entry = day[slot.start];
-        if (slot.isBreak) {
-          return (
-            <li key={slot.start} className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-2 text-xs font-medium text-slate-500">
-              <Coffee size={14} />
-              {slot.label} · {fmt(slot.start)} - {fmt(slot.end)}
-            </li>
-          );
-        }
+        const entry = day[slot.key];
         const current = isCurrent(dayIdx, slot);
         return (
-          <li key={slot.start} className="flex items-stretch gap-3">
+          <li key={slot.key} className="flex items-stretch gap-3">
             <div className="flex w-20 shrink-0 flex-col justify-center text-xs font-medium text-slate-600">
               <span>{fmt(slot.start)}</span>
               <span className="text-slate-400">{fmt(slot.end)}</span>
@@ -453,40 +402,77 @@ function DayList({ dayIdx, slots, schedule, styleOf, isCurrent }) {
 }
 
 /* ----------------------------------------------------------------------------
-   Server connection: GET /timetable (the server returns the signed-in student's own class).
+   Server connection: GET /timetable returns the signed-in student's own class (programme, semester and
+   division) for one academic year: the current year unless another is chosen. Sunday is never shown.
 ---------------------------------------------------------------------------- */
-async function apiLoadTimetable() {
-  const dayKeys = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const pad = (n) => String(n).padStart(2, "0");
-  // A slot saved without times gets a one-hour slot per period, starting at 09:00, so the grid still lines up.
-  const fallbackTimes = (period) => ({ start: `${pad(8 + period)}:00`, end: `${pad(9 + period)}:00` });
+const DAY_KEYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  const [rows, me] = await Promise.all([fetchTimetable(), fetchStudentOverview().catch(() => null)]);
-  const slotMap = new Map();
+function buildStudentSchedule(rows = []) {
   const schedule = { Mon: {}, Tue: {}, Wed: {}, Thu: {}, Fri: {}, Sat: {} };
-  (rows ?? []).forEach((r) => {
-    const day = dayKeys[r.dayOfWeek];
-    if (!day) return; // Sunday is not shown
-    const times = r.startTime && r.endTime ? { start: r.startTime, end: r.endTime } : fallbackTimes(r.period);
-    slotMap.set(times.start, times);
-    schedule[day][times.start] = {
+  const times = [];
+  rows.forEach((r) => {
+    const day = DAY_KEYS[r.dayOfWeek];
+    if (!day) return; // Sunday is a holiday
+    const { start, end } = slotTimes(r); // saved times, or the period's default for a missing one
+    times.push({ start, end });
+    schedule[day][`${start}-${end}`] = {
       subject: r.subjectId?.name || r.subjectId?.code || "Lecture",
       teacher: r.teacherUserId?.fullName || "",
       room: r.room || "",
       type: /lab|practical/i.test(r.subjectId?.name || "") ? "Practical" : "Lecture",
     };
   });
-  const slots = [...slotMap.values()].sort((a, b) => a.start.localeCompare(b.start));
-  return { slots, schedule, termLabel: me?.currentSemester ? `Semester ${me.currentSemester}` : "Timetable" };
+  return { slots: timeRows(times), schedule };
 }
 
+async function apiLoadTimetable(academicYearId) {
+  const [rows, me] = await Promise.all([
+    fetchTimetable(academicYearId ? { academicYearId } : {}),
+    fetchStudentOverview().catch(() => null),
+  ]);
+  return { ...buildStudentSchedule(rows ?? []), semester: me?.currentSemester || null };
+}
+
+const Notice = ({ children }) => (
+  <div className="p-6">
+    <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{children}</p>
+  </div>
+);
+
 export default function StudentTimetable() {
-  const { data, loading, error, reload } = useApiData(apiLoadTimetable);
+  const yearsData = useApiData(fetchTimetableYears);
+  const years = yearsData.data?.years || [];
+  const currentYearId = yearsData.data?.currentYearId || "";
+  const [chosenYearId, setYearId] = useState("");
+  const yearId = chosenYearId || currentYearId;
+  const isCurrentYear = !yearId || yearId === currentYearId;
+
+  // Loaded once the year list is known (a failed year list falls back to the current year).
+  const yearsReady = !yearsData.loading;
+  const { data, loading, error, reload, refresh } = useApiData(
+    () => (yearsReady ? apiLoadTimetable(yearId || undefined) : new Promise(() => {})),
+    yearsReady ? yearId || "current" : "pending",
+  );
+  // Every minute while the tab is open, and when the student comes back to it: picks up the HOD's changes.
+  useAutoRefresh(refresh);
+
+  const yearLabel = years.find((y) => y._id === yearId)?.label;
+  const yearPicker = years.length > 1 ? (
+    <select
+      value={yearId}
+      onChange={(e) => setYearId(e.target.value)}
+      aria-label="Academic year"
+      className="ml-2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-700"
+    >
+      {years.map((y) => <option key={y._id} value={y._id}>{y.label}{y._id === currentYearId ? " (current)" : ""}</option>)}
+    </select>
+  ) : null;
+
   if (loading || error) {
     return (
       <div className="p-6">
         <UiCard>
-          {loading ? <UiLoader label="Loading timetable..." /> : <UiErrorState title="Could not load this page" description={error.message} onRetry={reload} />}
+          {loading ? <UiLoader label="Loading timetable..." /> : <UiErrorState title="Could not load your timetable" description={error.message} onRetry={reload} />}
         </UiCard>
       </div>
     );
@@ -494,12 +480,24 @@ export default function StudentTimetable() {
 
   if (!data.slots.length) {
     return (
-      <div className="p-6">
-        <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Your timetable has not been published yet.
-        </p>
-      </div>
+      <>
+        {yearPicker && <div className="px-6 pt-6 text-sm text-slate-600">Academic year {yearPicker}</div>}
+        <Notice>
+          {isCurrentYear ? "Your timetable has not been published yet." : `No timetable was found for ${yearLabel || "this academic year"}.`}
+        </Notice>
+      </>
     );
   }
-  return <StudentTimetableView slots={data.slots} schedule={data.schedule} termLabel={data.termLabel} />;
+
+  const termLabel = [isCurrentYear && data.semester ? `Semester ${data.semester}` : null, yearLabel ? `Academic year ${yearLabel}` : null]
+    .filter(Boolean).join(" · ") || "Timetable";
+  return (
+    <StudentTimetableView
+      slots={data.slots}
+      schedule={data.schedule}
+      termLabel={termLabel}
+      isCurrentYear={isCurrentYear}
+      yearPicker={yearPicker}
+    />
+  );
 }

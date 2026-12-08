@@ -2,6 +2,7 @@ import http from "./http";
 import { markAttendance } from "./academicsService";
 import { enterMarks, submitMarks } from "./marksService";
 import { fetchMemberNotices } from "./websiteApi";
+import { slotTimes } from "../utils/periodTimes";
 import {
   fetchAllPages,
   listLeaves,
@@ -38,12 +39,63 @@ const idOf = (value) => String(value?._id ?? value ?? "");
 export const classKeyOf = (subjectId, programId, semester, division) =>
   [idOf(subjectId), idOf(programId), semester, String(division || "").toUpperCase()].join("|");
 
-// A period number becomes a clock time when the slot has no explicit start/end time.
-const periodTime = (period, offset = 0) => `${String(8 + Number(period || 1) + offset).padStart(2, "0")}:00`;
 const t12 = (t) => {
   const [h, m] = String(t).split(":").map(Number);
   return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 };
+
+/**
+ * Timetable slots -> the shapes the teacher pages use:
+ *   classes:   distinct (subject, programme, semester, division), one per class taught
+ *   timetable: [{ day (1-6), start, end, classId, slotId, room }], times from the slot or its period's default
+ * Sunday slots are left out (Sunday is a holiday).
+ */
+export function shapeTimetable(slots = []) {
+  const classMap = new Map();
+  const slotClass = new Map();
+  const timetable = [];
+  slots.forEach((slot) => {
+    if (Number(slot.dayOfWeek) === 7) return;
+    const id = classKeyOf(slot.subjectId, slot.programId, slot.semester, slot.division);
+    slotClass.set(idOf(slot._id), id);
+    if (!classMap.has(id)) {
+      classMap.set(id, {
+        id,
+        group: id,
+        name: "",
+        sem: slot.semester,
+        subject: slot.subjectId?.name || slot.subjectId?.code || "Subject",
+        code: slot.subjectId?.code || "",
+        div: slot.division,
+        room: slot.room || "—",
+        subjectId: idOf(slot.subjectId),
+        programId: idOf(slot.programId),
+        semester: slot.semester,
+        division: slot.division,
+        academicYearId: idOf(slot.academicYearId),
+      });
+    }
+    const { start, end } = slotTimes(slot);
+    timetable.push({ day: Number(slot.dayOfWeek), start, end, classId: id, slotId: idOf(slot._id), room: slot.room || "" });
+  });
+  return { classes: [...classMap.values()], slotClass, timetable };
+}
+
+/**
+ * The teacher's own timetable for one academic year (GET /timetable?academicYearId=...).
+ * Class names come from `knownClasses` (the workspace) when the programme is known there.
+ */
+export async function loadTeacherTimetable(academicYearId, knownClasses = []) {
+  const slots = await fetchAllPages("/timetable", academicYearId ? { academicYearId } : {});
+  const { classes, timetable } = shapeTimetable(slots);
+  const nameOf = new Map(knownClasses.filter((c) => c.name).map((c) => [c.programId, c.name]));
+  const byId = new Map(knownClasses.map((c) => [c.id, c]));
+  classes.forEach((c) => {
+    const known = byId.get(c.id);
+    c.name = known?.name || nameOf.get(c.programId) || `Semester ${c.semester}`;
+  });
+  return { classes, timetable };
+}
 
 async function settle(entries) {
   const keys = Object.keys(entries);
@@ -91,30 +143,7 @@ export async function loadTeacherWorkspace(user) {
 
   // Classes = distinct (subject, programme, semester, division) in the teacher's own timetable.
   const slots = out.slots || [];
-  const classMap = new Map();
-  const slotClass = new Map();
-  slots.forEach((slot) => {
-    const id = classKeyOf(slot.subjectId, slot.programId, slot.semester, slot.division);
-    slotClass.set(idOf(slot._id), id);
-    if (!classMap.has(id)) {
-      classMap.set(id, {
-        id,
-        group: id,
-        name: "",
-        sem: slot.semester,
-        subject: slot.subjectId?.name || slot.subjectId?.code || "Subject",
-        code: slot.subjectId?.code || "",
-        div: slot.division,
-        room: slot.room || "—",
-        subjectId: idOf(slot.subjectId),
-        programId: idOf(slot.programId),
-        semester: slot.semester,
-        division: slot.division,
-        academicYearId: idOf(slot.academicYearId),
-      });
-    }
-  });
-  const classes = [...classMap.values()];
+  const { classes, slotClass, timetable } = shapeTimetable(slots);
 
   // Students of each class (teacher scope: own department).
   const studentsByClass = {};
@@ -137,14 +166,6 @@ export async function loadTeacherWorkspace(user) {
       }
     }),
   );
-
-  const timetable = slots.map((slot) => ({
-    day: slot.dayOfWeek === 7 ? 0 : slot.dayOfWeek,
-    start: slot.startTime || periodTime(slot.period),
-    end: slot.endTime || periodTime(slot.period, 1),
-    classId: slotClass.get(idOf(slot._id)),
-    slotId: idOf(slot._id),
-  }));
 
   // Attendance: { classId: { "YYYY-MM-DD": { studentId: "P" | "A" | "L" } } }
   const attendance = {};

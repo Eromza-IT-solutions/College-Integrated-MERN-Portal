@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Search,
-  Plus,
   Eye,
-  Pencil,
-  Trash2,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
@@ -16,7 +13,6 @@ import {
   CheckCircle2,
   SearchX,
   GraduationCap,
-  AlertTriangle,
   CalendarDays,
   Clock,
   CheckCircle,
@@ -24,28 +20,9 @@ import {
   Users,
 } from "lucide-react";
 
-import * as adminApi from "../../services/adminApi";
+import { listLeaves, decideLeave } from "../../services/staffApi";
 import { useApiData } from "../../hooks/useApiData";
 import "../../assets/styles/aisc-premium.css";
-
-/* -------------------------------------------------------
-   DEMO DATA
-------------------------------------------------------- */
-
-const SEED_TEACHERS = [
-  {"_id": "teachers-demo-001", "name": "Demo Faculty 01", "employeeId": "DEMO-T01", "leaveType": "Casual Leave", "fromOn": "2026-12-07", "toOn": "2026-12-08", "reason": "Demo reason", "status": "Pending", "isDemo": true},
-  {"_id": "teachers-demo-002", "name": "Demo Faculty 02", "employeeId": "DEMO-T02", "leaveType": "Medical Leave", "fromOn": "2026-12-01", "toOn": "2026-12-04", "reason": "Demo reason", "status": "Pending", "isDemo": true},
-  {"_id": "teachers-demo-003", "name": "Demo Faculty 03", "employeeId": "DEMO-T03", "leaveType": "Duty Leave", "fromOn": "2026-11-26", "toOn": "2026-11-26", "reason": "Demo reason", "status": "Approved", "isDemo": true},
-  {"_id": "teachers-demo-004", "name": "Demo Faculty 04", "employeeId": "DEMO-T04", "leaveType": "Earned Leave", "fromOn": "2026-12-14", "toOn": "2026-12-18", "reason": "Demo reason", "status": "Rejected", "isDemo": true},
-  {"_id": "teachers-demo-005", "name": "Demo Faculty 05", "employeeId": "DEMO-T05", "leaveType": "Casual Leave", "fromOn": "2026-11-20", "toOn": "2026-11-21", "reason": "Demo reason", "status": "Approved", "isDemo": true},
-];
-
-const SEED_STUDENTS = [
-  {"_id": "students-demo-001", "name": "Demo Student 01", "rollNo": "DEMO-001", "semester": "V", "leaveType": "Medical", "fromOn": "2026-12-02", "toOn": "2026-12-04", "reason": "Demo reason", "status": "Pending", "isDemo": true},
-  {"_id": "students-demo-002", "name": "Demo Student 02", "rollNo": "DEMO-002", "semester": "III", "leaveType": "Family Function", "fromOn": "2026-12-10", "toOn": "2026-12-11", "reason": "Demo reason", "status": "Pending", "isDemo": true},
-  {"_id": "students-demo-003", "name": "Demo Student 03", "rollNo": "DEMO-003", "semester": "I", "leaveType": "Sports or Event", "fromOn": "2026-11-27", "toOn": "2026-11-27", "reason": "Demo reason", "status": "Approved", "isDemo": true},
-  {"_id": "students-demo-004", "name": "Demo Student 04", "rollNo": "DEMO-004", "semester": "V", "leaveType": "Personal", "fromOn": "2026-11-18", "toOn": "2026-11-19", "reason": "Demo reason", "status": "Rejected", "isDemo": true},
-];
 
 /* -------------------------------------------------------
    TAB CONFIGURATION
@@ -60,20 +37,9 @@ const CONFIG = {
     noun: "faculty leave requests",
     icon: CalendarDays,
     idPrefix: "LVT",
-    demoPrefix: "teachers-demo-",
-    derive: (record) => {
-      const from = new Date(`${record.fromOn}T00:00:00`);
-      const to = new Date(`${record.toOn}T00:00:00`);
-      const days = Math.round((to - from) / 86400000) + 1;
-    
-      return { ...record, days: Number.isFinite(days) && days > 0 ? days : "—" };
-    },
-    validate: (form) =>
-      form.fromOn && form.toOn && form.toOn < form.fromOn
-        ? "Leave end date cannot be earlier than the start date."
-        : "",
+    derive: (record) => record,
     subtitle: (record) =>
-      [record.employeeId].filter(Boolean).join(" · "),
+      [record.email].filter(Boolean).join(" · "),
     filterKey: "leaveType",
     filterAll: "All Leave Types",
     filterLabel: "Filter by leave types",
@@ -105,7 +71,7 @@ const CONFIG = {
       {"key": "status", "label": "Status", "options": ["Pending", "Approved", "Rejected"], "full": true},
     ],
     blank: {"name": "", "employeeId": "", "leaveType": "Casual Leave", "fromOn": "", "toOn": "", "reason": "", "status": "Pending"},
-    details: [["Employee Code", "employeeId"], ["Leave Type", "leaveType"], ["From Date", "fromOn"], ["To Date", "toOn"], ["Reason", "reason"], ["Days", "days"], ["Reason", "reason"], ["Status", "status"]],
+    details: [["Email", "email"], ["Leave Type", "leaveType"], ["From Date", "fromOn"], ["To Date", "toOn"], ["Days", "days"], ["Reason", "reason"], ["Status", "status"], ["HOD Remark", "remark"]],
   },
   students: {
     label: "Student Leave",
@@ -113,7 +79,6 @@ const CONFIG = {
     noun: "student leave requests",
     icon: Users,
     idPrefix: "LVS",
-    demoPrefix: "students-demo-",
     derive: (record) => {
       const from = new Date(`${record.fromOn}T00:00:00`);
       const to = new Date(`${record.toOn}T00:00:00`);
@@ -159,7 +124,7 @@ const CONFIG = {
       {"key": "status", "label": "Status", "options": ["Pending", "Approved", "Rejected"], "full": true},
     ],
     blank: {"name": "", "rollNo": "", "semester": "I", "leaveType": "Medical", "fromOn": "", "toOn": "", "reason": "", "status": "Pending"},
-    details: [["Roll Number", "rollNo"], ["Semester", "semester"], ["Leave Type", "leaveType"], ["From Date", "fromOn"], ["To Date", "toOn"], ["Reason", "reason"], ["Days", "days"], ["Reason", "reason"], ["Status", "status"]],
+    details: [["Roll Number", "rollNo"], ["Semester", "semester"], ["Leave Type", "leaveType"], ["From Date", "fromOn"], ["To Date", "toOn"], ["Days", "days"], ["Reason", "reason"], ["Status", "status"]],
   },
 };
 
@@ -167,6 +132,7 @@ const STATUS_STYLE = {
   "Pending": "bg-amber-50 text-amber-700",
   "Approved": "bg-emerald-50 text-emerald-700",
   "Rejected": "bg-rose-50 text-rose-700",
+  "Cancelled": "bg-slate-100 text-slate-600",
   "Draft": "bg-amber-50 text-amber-700",
 };
 
@@ -174,6 +140,7 @@ const STATUS_DOT = {
   "Pending": "bg-amber-500",
   "Approved": "bg-emerald-500",
   "Rejected": "bg-rose-500",
+  "Cancelled": "bg-slate-400",
   "Draft": "bg-amber-500",
 };
 
@@ -222,34 +189,36 @@ const displayValue = (key, value) => {
   return value;
 };
 
-const shortId = (config, id) =>
-  String(id).startsWith(config.demoPrefix)
-    ? `${config.idPrefix}-${String(id).slice(-3)}`
-    : String(id).slice(-8);
+const shortId = (config, id) => `${config.idPrefix}-${String(id).slice(-6).toUpperCase()}`;
 
 const normalizeStatus = (type, value = "") => {
   const status = String(value).toLowerCase();
   const match = CONFIG[type].statuses.find(
     (item) => item.toLowerCase() === status
   );
+  if (status === "cancelled") return "Cancelled";
   return match || "Draft";
 };
 
-const normalizeBackendRecord = (type) => (record, index) => ({
-  ...record,
-  _id: record._id || record.id || `backend-${type}-${index}`,
-  name: record.name || record.title || record.studentName || "Untitled",
-  status: normalizeStatus(type, record.status),
-  isDemo: false,
+const LEAVE_TYPE_LABELS = { casual: "Casual Leave", medical: "Medical Leave", earned: "Earned Leave", duty: "Duty Leave" };
+
+/* A leave request from the database (GET /leaves: the HOD's own department and section) as a table row. */
+const teacherLeaveRow = (leave) => ({
+  _id: String(leave._id),
+  name: leave.userId?.fullName || "Staff member",
+  email: leave.userId?.email || "",
+  leaveType: LEAVE_TYPE_LABELS[leave.type] || leave.type,
+  fromOn: leave.fromDate,
+  toOn: leave.toDate,
+  days: leave.halfDay ? `${leave.days} (half day)` : leave.days,
+  reason: leave.reason,
+  remark: leave.remark || "",
+  status: normalizeStatus("teachers", leave.status),
 });
 
-/* Uses the API function only if it exists in adminApi */
-const optionalFetch = (functionName) => {
-  const api = { ...adminApi };
-  return typeof api[functionName] === "function"
-    ? api[functionName]()
-    : Promise.resolve([]);
-};
+/* Teacher leave comes from the database. Students cannot apply for leave in the portal yet, so that tab is empty. */
+const loadTeacherLeaves = async () => (await listLeaves()).map(teacherLeaveRow);
+const loadStudentLeaves = async () => [];
 
 /* -------------------------------------------------------
    REUSABLE COMPONENTS
@@ -364,175 +333,16 @@ function StatItem({ icon: Icon, label, value, hint, selected, onClick }) {
    ADD / EDIT FORM
 ------------------------------------------------------- */
 
-function RecordForm({ config, initial, onSave, onClose }) {
-  const [form, setForm] = useState(() => {
-    if (!initial) return { ...config.blank };
-
-    return Object.fromEntries(
-      Object.keys(config.blank).map((key) => [key, initial[key] ?? ""])
-    );
-  });
-
-  const [error, setError] = useState("");
-
-  const set = (key, value) => {
-    setForm((current) => ({ ...current, [key]: value }));
-  };
-
-  const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
-
-  const submit = (event) => {
-    event.preventDefault();
-
-    const missing = config.fields.some(
-      (field) => field.required && !String(form[field.key]).trim()
-    );
-
-    if (missing) {
-      setError("Please complete all required fields.");
-      return;
-    }
-
-    const invalidNumber = config.fields.some(
-      (field) =>
-        field.type === "number" &&
-        (Number(form[field.key]) < field.min ||
-          (field.max !== undefined && Number(form[field.key]) > field.max))
-    );
-
-    if (invalidNumber) {
-      setError("Please enter valid numbers.");
-      return;
-    }
-
-    const ruleError = config.validate(form);
-
-    if (ruleError) {
-      setError(ruleError);
-      return;
-    }
-
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-
-    setError("");
-
-    const cleaned = { ...form };
-
-    config.fields.forEach((field) => {
-      if (field.type === "number") {
-        cleaned[field.key] = Number(form[field.key]);
-      } else if (typeof cleaned[field.key] === "string") {
-        cleaned[field.key] = cleaned[field.key].trim();
-      }
-    });
-
-    onSave(cleaned);
-  };
-
-  return (
-    <Modal
-      title={`${initial ? "Edit" : "Add"} ${config.singular}`}
-      onClose={onClose}
-      wide
-    >
-      <form onSubmit={submit} noValidate className="space-y-4 px-6 pb-6 pt-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {config.fields.map((field) => (
-            <label
-              key={field.key}
-              className={`block ${field.full ? "sm:col-span-2" : ""}`}
-            >
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
-                {field.label}
-                {field.required ? " *" : ""}
-              </span>
-
-              {field.options ? (
-                <select
-                  className={inputClass}
-                  value={form[field.key]}
-                  onChange={(event) => set(field.key, event.target.value)}
-                >
-                  {field.options.map((option) => (
-                    <option key={option} value={option}>
-                      {field.key === "semester"
-                        ? `Semester ${option}`
-                        : option}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type={field.type || "text"}
-                  min={field.min}
-                  max={field.max}
-                  className={inputClass}
-                  value={form[field.key]}
-                  placeholder={field.placeholder}
-                  onChange={(event) => set(field.key, event.target.value)}
-                />
-              )}
-            </label>
-          ))}
-        </div>
-
-        {error && (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
-            {error}
-          </p>
-        )}
-
-        <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-          Demo {config.noun} are stored only in this page's local state. They
-          are not saved to the college database.
-        </p>
-
-        <div className="flex justify-end gap-3 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            className="rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/20 transition hover:brightness-110"
-          >
-            {initial ? "Save Changes" : `Add ${config.singular}`}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 /* -------------------------------------------------------
    MAIN COMPONENT
 ------------------------------------------------------- */
 
 export default function LeaveApproval() {
-  const firstResource = useApiData(
-    () => optionalFetch("fetchHodTeacherLeaves"),
-    "hod-LeaveApproval-teachers"
-  );
-
-  const secondResource = useApiData(
-    () => optionalFetch("fetchHodStudentLeaves"),
-    "hod-LeaveApproval-students"
-  );
+  const firstResource = useApiData(loadTeacherLeaves, "hod-LeaveApproval-teachers");
+  const secondResource = useApiData(loadStudentLeaves, "hod-LeaveApproval-students");
+  const [deciding, setDeciding] = useState(false);
 
   const [tab, setTab] = useState("teachers");
-
-  const [demo, setDemo] = useState(() => ({
-    teachers: SEED_TEACHERS.map((item) => ({ ...item })),
-    students: SEED_STUDENTS.map((item) => ({ ...item })),
-  }));
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -545,26 +355,16 @@ export default function LeaveApproval() {
 
   const config = CONFIG[tab];
   const TabIcon = config.icon;
-  const demoRecords = demo[tab];
 
   const resource = tab === "teachers" ? firstResource : secondResource;
   const apiData = resource.data;
   const loading = resource.loading;
 
-  const setDemoRecords = (key, updater) => {
-    setDemo((current) => ({ ...current, [key]: updater(current[key]) }));
-  };
-
-  /* Normalize API records and combine demo records */
+  /* Records from the database only */
 
   const allRecords = useMemo(
-    () => [
-      ...(Array.isArray(apiData) ? apiData : []).map(
-        normalizeBackendRecord(tab)
-      ),
-      ...demoRecords,
-    ].map(config.derive),
-    [apiData, demoRecords, tab, config]
+    () => (Array.isArray(apiData) ? apiData : []).map(config.derive),
+    [apiData, config]
   );
 
   /* Statistics */
@@ -691,87 +491,20 @@ export default function LeaveApproval() {
     );
   };
 
-  /* Add / Edit */
+  /* Approve / reject a pending request (POST /leaves/:id/decision) */
 
-  const saveRecord = (data) => {
-    const target = modal?.record;
-
-    if (!target) {
-      const nextNumber =
-        demoRecords.reduce((max, item) => {
-          const number = Number(
-            String(item._id).match(/\d+$/)?.[0] || 0
-          );
-          return Math.max(max, number);
-        }, 0) + 1;
-
-      const newRecord = {
-        ...data,
-        _id: `${config.demoPrefix}${String(nextNumber).padStart(3, "0")}`,
-        isDemo: true,
-      };
-
-      setDemoRecords(tab, (current) => [...current, newRecord]);
-      toast(`${newRecord.name} was added successfully.`);
+  const decide = async (record, approve) => {
+    setDeciding(true);
+    try {
+      await decideLeave(record._id, { approve });
+      toast(`${record.name}: leave ${approve ? "approved" : "rejected"}.`);
       setModal(null);
-      return;
+      resource.reload();
+    } catch (error) {
+      toast(error?.message || "The decision could not be saved.");
+    } finally {
+      setDeciding(false);
     }
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === target._id ? { ...item, ...data } : item
-      )
-    );
-
-    toast(`${data.name} was updated successfully.`);
-    setModal(null);
-  };
-
-  /* Delete */
-
-  const confirmDelete = () => {
-    const target = modal?.record;
-
-    if (!target?.isDemo) return;
-
-    const key = tab;
-    const index = demoRecords.findIndex((item) => item._id === target._id);
-
-    setDemoRecords(key, (current) =>
-      current.filter((item) => item._id !== target._id)
-    );
-
-    toast(`${target.name} was deleted.`, () => {
-      setDemoRecords(key, (current) => {
-        const next = [...current];
-        next.splice(Math.min(index, next.length), 0, target);
-        return next;
-      });
-    });
-
-    setModal(null);
-  };
-
-  /* Status update for demo records */
-
-  const changeStatus = (record) => {
-    if (!record.isDemo) {
-      toast("Database status changes require the backend update API.");
-      return;
-    }
-
-    const nextStatus =
-      config.statuses[
-        (config.statuses.indexOf(record.status) + 1) % config.statuses.length
-      ];
-
-    setDemoRecords(tab, (current) =>
-      current.map((item) =>
-        item._id === record._id ? { ...item, status: nextStatus } : item
-      )
-    );
-
-    toast(`${record.name}: status changed to ${nextStatus}.`);
   };
 
   /* CSV Export */
@@ -787,15 +520,12 @@ export default function LeaveApproval() {
     ];
 
     const csv = [
-      [...columns.map(([label]) => label), "Record Type"]
+      columns.map(([label]) => label)
         .map(escapeCsv)
         .join(","),
 
       ...filtered.map((item) =>
-        [
-          ...columns.map(([, key]) => item[key]),
-          item.isDemo ? "Demo" : "Database",
-        ]
+        columns.map(([, key]) => item[key])
           .map(escapeCsv)
           .join(",")
       ),
@@ -852,24 +582,7 @@ export default function LeaveApproval() {
     if (key === "status") {
       return (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => changeStatus(record)}
-            title={
-              record.isDemo
-                ? "Click to change demo status"
-                : "Database status"
-            }
-            className="rounded-full transition hover:scale-105"
-          >
-            <StatusBadge status={record.status} />
-          </button>
-
-          {record.isDemo && (
-            <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-              DEMO
-            </span>
-          )}
+          <StatusBadge status={record.status} />
         </div>
       );
     }
@@ -1137,14 +850,6 @@ export default function LeaveApproval() {
                 Export
               </button>
 
-              <button
-                type="button"
-                onClick={() => setModal({ type: "add" })}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110"
-              >
-                <Plus size={16} />
-                Add {config.singular}
-              </button>
             </div>
           </div>
 
@@ -1226,25 +931,6 @@ export default function LeaveApproval() {
                             <Eye size={17} />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => setModal({ type: "edit", record })}
-                            aria-label={`Edit ${record.name}`}
-                            title="Edit"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]"
-                          >
-                            <Pencil size={17} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setModal({ type: "delete", record })}
-                            aria-label={`Delete ${record.name}`}
-                            title="Delete"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 size={17} />
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1361,49 +1047,12 @@ export default function LeaveApproval() {
           </div>
         </section>
 
-        <p className="mt-3 text-center text-[10px] text-slate-400">
-          Demo {config.noun} are sample records for preview only. Database
-          records appear when the matching API function is available.
-        </p>
+        {tab === "students" && (
+          <p className="mt-3 text-center text-[10px] text-slate-400">
+            Students cannot apply for leave in the portal yet, so there are no student leave requests to review.
+          </p>
+        )}
       </main>
-
-      {/* Add / Edit */}
-
-      {(modal?.type === "add" || modal?.type === "edit") &&
-        (modal.type === "edit" && !modal.record.isDemo ? (
-          <Modal title="Database Record" onClose={() => setModal(null)}>
-            <div className="px-6 pb-6 pt-4">
-              <div className="flex gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-600">
-                  <AlertTriangle size={22} />
-                </span>
-
-                <p className="text-sm leading-relaxed text-slate-600">
-                  This record comes from the database. An update API has not
-                  been confirmed in the available frontend service functions,
-                  so it cannot safely be edited from this page yet.
-                </p>
-              </div>
-
-              <div className="mt-6 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setModal(null)}
-                  className="rounded-xl bg-[#14234b] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
-                >
-                  Got it
-                </button>
-              </div>
-            </div>
-          </Modal>
-        ) : (
-          <RecordForm
-            config={config}
-            initial={modal.type === "edit" ? modal.record : null}
-            onSave={saveRecord}
-            onClose={() => setModal(null)}
-          />
-        ))}
 
       {/* View details */}
 
@@ -1431,11 +1080,6 @@ export default function LeaveApproval() {
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge status={modal.record.status} />
 
-                  {modal.record.isDemo && (
-                    <span className="rounded-full bg-[#f2c200]/20 px-2 py-1 text-[10px] font-bold text-[#946500]">
-                      DEMO RECORD
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -1456,13 +1100,6 @@ export default function LeaveApproval() {
               )}
             </div>
 
-            {modal.record.isDemo && (
-              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-                This is a sample demo record. It is not stored in the college
-                database.
-              </p>
-            )}
-
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
@@ -1472,70 +1109,27 @@ export default function LeaveApproval() {
                 Close
               </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setModal({ type: "edit", record: modal.record })
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
-              >
-                <Pencil size={15} />
-                Edit
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Delete confirmation */}
-
-      {modal?.type === "delete" && (
-        <Modal
-          title={`Delete ${config.singular.toLowerCase()}?`}
-          onClose={() => setModal(null)}
-        >
-          <div className="px-6 pb-6 pt-4">
-            <div className="flex gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600">
-                <Trash2 size={22} />
-              </span>
-
-              <p className="text-sm leading-relaxed text-slate-600">
-                {modal.record.isDemo ? (
-                  <>
-                    You are about to delete the demo record{" "}
-                    <strong className="text-[#14234b]">
-                      {modal.record.name}
-                    </strong>
-                    . You can undo this action immediately.
-                  </>
-                ) : (
-                  <>
-                    This record is stored in the college database. A delete
-                    API has not been confirmed, so it cannot be deleted from
-                    the database through this page.
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Cancel
-              </button>
-
-              {modal.record.isDemo && (
-                <button
-                  type="button"
-                  onClick={confirmDelete}
-                  className="rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 hover:bg-rose-700"
-                >
-                  Delete {config.singular}
-                </button>
+              {tab === "teachers" && modal.record.status === "Pending" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={deciding}
+                    onClick={() => decide(modal.record, false)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    <Ban size={15} />
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deciding}
+                    onClick={() => decide(modal.record, true)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  >
+                    <CheckCircle2 size={15} />
+                    Approve
+                  </button>
+                </>
               )}
             </div>
           </div>

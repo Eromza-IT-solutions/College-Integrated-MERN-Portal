@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X, ChevronLeft, ChevronRight, Play, ZoomIn, ExternalLink, ImageOff } from "lucide-react";
+import { useApiData } from "../../../hooks/useApiData";
+import { fetchAllPublic } from "../publicContent";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here. Images come from the college site; to host them   */
@@ -20,6 +22,33 @@ const ITEMS = [
 ];
 
 const FILTERS = [["all", "All"], ["photo", "Photos"], ["video", "Videos"]];
+
+// What the Website Admin has published ("Gallery & Documents") as gallery items.
+const fromStoredGallery = (records) =>
+  records.flatMap((item) => {
+    const meta = item.meta || {};
+    if (meta.mediaType === "video" || meta.videoId) {
+      return [{
+        id: `stored-${item.id}`,
+        type: "video",
+        src: item.imageUrl || item.images?.[0]?.url || "",
+        provider: meta.provider || "youtube",
+        videoId: meta.videoId || "",
+        caption: item.title,
+      }];
+    }
+    const images = item.images?.length
+      ? item.images
+      : item.imageUrl
+        ? [{ url: item.imageUrl, caption: item.title }]
+        : [];
+    return images.map((image, index) => ({
+      id: `stored-${item.id}-${index}`,
+      type: "photo",
+      src: image.url,
+      caption: image.caption || item.title,
+    }));
+  });
 
 const embedUrl = (it) =>
   it.provider === "youtube"
@@ -124,13 +153,24 @@ export default function GalleryPage() {
   const [filter, setFilter] = useState("all");
   const [open, setOpen] = useState(null); // index inside the filtered list
   const [broken, setBroken] = useState(() => new Set());
+  const { data: storedGallery } = useApiData(() =>
+    fetchAllPublic("gallery").then(fromStoredGallery).catch(() => []),
+  );
 
-  const items = useMemo(() => ITEMS.filter((i) => !broken.has(i.id) && (filter === "all" || i.type === filter)), [filter, broken]);
+  // Use the published gallery as soon as there is one; until then the built-in photos.
+  const allItems = useMemo(
+    () => (storedGallery?.length ? storedGallery : ITEMS),
+    [storedGallery],
+  );
+  const items = useMemo(
+    () => allItems.filter((i) => !broken.has(i.id) && (filter === "all" || i.type === filter)),
+    [allItems, filter, broken],
+  );
   const counts = useMemo(() => ({
-    all: ITEMS.filter((i) => !broken.has(i.id)).length,
-    photo: ITEMS.filter((i) => i.type === "photo" && !broken.has(i.id)).length,
-    video: ITEMS.filter((i) => i.type === "video" && !broken.has(i.id)).length,
-  }), [broken]);
+    all: allItems.filter((i) => !broken.has(i.id)).length,
+    photo: allItems.filter((i) => i.type === "photo" && !broken.has(i.id)).length,
+    video: allItems.filter((i) => i.type === "video" && !broken.has(i.id)).length,
+  }), [allItems, broken]);
 
   return (
     <div className="gal">
@@ -190,18 +230,18 @@ const css = `
 .gal button:focus-visible,.gal a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
 .banner{position:relative;height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 16px}
-.banner h1{margin:0;color:#fff;font:700 42px 'Open Sans',sans-serif;text-shadow:0 4px 20px rgba(0,0,0,.35)}
+.banner h1{margin:0;color:#fff;font:700 49.5px 'Open Sans',sans-serif;text-shadow:0 4px 20px rgba(0,0,0,.35)}
 .banner h1::after{content:"";display:block;width:64px;height:4px;margin:12px auto 0;border-radius:4px;background:linear-gradient(90deg,var(--gold),var(--red))}
-.banner p{margin:12px 0 0;color:#e3b82b;font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.banner p{margin:12px 0 0;color:#e3b82b;font-size:15.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
 .back{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;color:#fff;text-decoration:none;
-  font:600 12px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(4px);transition:background .15s}
+  font:600 14px 'Open Sans',sans-serif;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(4px);transition:background .15s}
 .back:hover{background:rgba(255,255,255,.24)}
 
 .wrap{width:min(1040px,100%);margin:0 auto;padding:40px 20px 80px}
 .chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:34px}
 .chips button{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:999px;cursor:pointer;background:rgba(255,255,255,.08);color:#fff;
-  border:1.5px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);font:600 13.5px 'Open Sans',sans-serif;transition:all .15s}
-.chips button span{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:rgba(255,255,255,.16);font-size:11.5px}
+  border:1.5px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);font:600 16px 'Open Sans',sans-serif;transition:all .15s}
+.chips button span{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:rgba(255,255,255,.16);font-size:13.5px}
 .chips button:hover{border-color:#fff;background:rgba(255,255,255,.16)}
 .chips button.on{background:var(--gold);color:#241c00;border-color:var(--gold);box-shadow:0 10px 24px rgba(227,184,43,.35)}
 .chips button.on span{background:rgba(0,0,0,.15);color:#241c00}
@@ -216,18 +256,18 @@ const css = `
 .grid button:hover img{transform:scale(1.06)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;
   background:linear-gradient(180deg,rgba(15,29,87,.15),rgba(15,29,87,.75));opacity:0;transition:opacity .25s}
-.ov em{font-style:normal;font-size:13px;font-weight:600;padding:0 14px;text-align:center}
+.ov em{font-style:normal;font-size:15.5px;font-weight:600;padding:0 14px;text-align:center}
 .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.7);backdrop-filter:blur(3px);transform:scale(.8);transition:transform .25s}
 .grid button:hover .ov,.grid button:focus-visible .ov{opacity:1}
 .grid button:hover .ic,.grid button:focus-visible .ic{transform:none}
-.tag{position:absolute;top:12px;left:12px;padding:3px 11px;border-radius:99px;background:var(--red);color:#fff;font:700 11px 'Open Sans',sans-serif;font-style:normal;letter-spacing:.05em;text-transform:uppercase}
-.none{display:flex;flex-direction:column;align-items:center;gap:10px;padding:70px 16px;color:#c8d0f5;font-size:15px}
+.tag{position:absolute;top:12px;left:12px;padding:3px 11px;border-radius:99px;background:var(--red);color:#fff;font:700 13px 'Open Sans',sans-serif;font-style:normal;letter-spacing:.05em;text-transform:uppercase}
+.none{display:flex;flex-direction:column;align-items:center;gap:10px;padding:70px 16px;color:#c8d0f5;font-size:17.5px}
 
 /* lightbox */
 .gl-back{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(8,12,34,.9);backdrop-filter:blur(4px);animation:fade .2s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .gl-box{width:min(860px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px;color:#fff}
-.gl-box header{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:#c8d0f5}
+.gl-box header{display:flex;justify-content:space-between;align-items:center;font-size:15.5px;font-weight:600;color:#c8d0f5}
 .gl-box header div{display:flex;gap:8px}
 .gl-box header a,.gl-box header button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;text-decoration:none}
 .gl-box header a:hover,.gl-box header button:hover{background:rgba(255,255,255,.25)}
@@ -237,14 +277,14 @@ const css = `
 .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:46px;height:46px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;backdrop-filter:blur(4px)}
 .nav:hover{background:rgba(255,255,255,.32)}.nav.l{left:12px}.nav.r{right:12px}
 .gl-box footer{display:grid;gap:10px;justify-items:center}
-.gl-box footer b{font-size:14px;font-weight:600}
+.gl-box footer b{font-size:16.5px;font-weight:600}
 .gl-thumbs{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px;scrollbar-width:thin}
 .gl-thumbs button{flex:none;width:62px;height:46px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;cursor:pointer;opacity:.55;background:#222;transition:all .15s}
 .gl-thumbs button img{width:100%;height:100%;object-fit:cover;display:block}
 .gl-thumbs button:hover{opacity:.9}.gl-thumbs button.on{opacity:1;border-color:var(--gold)}
 
 @media(max-width:640px){
-  .banner{height:160px}.banner h1{font-size:32px;margin-top:22px}
+  .banner{height:160px}.banner h1{font-size:37.5px;margin-top:22px}
   .wrap{padding:28px 14px 60px}
   .grid{grid-template-columns:repeat(2,1fr);gap:10px}
   .gl-stage{height:56vh}.nav{width:40px;height:40px}

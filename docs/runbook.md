@@ -75,6 +75,17 @@ npm run seed:audit-logs
 
 `seed:exam`, `seed:timetable`, `seed:demo-student`, and `seed:demo-applicant` depend on the `SMP-*` subjects. Run `seed:subjects` only for real college data, and back up the database first because it prunes rows not present in the JSON catalog.
 
+### One-time import of the existing public website
+
+The public department, course, faculty, gallery and department-event pages used to be hard-coded in the website files. `seed:website-legacy` copies that existing content into the website content tables so the Website Admin screens show it. The public pages keep using the built-in content until the import is run, and then show the database version.
+
+```powershell
+npm run seed:website-legacy -- --dry-run   # report only, writes nothing
+npm run seed:website-legacy                # writes what is missing
+```
+
+Back up the database first. The import only adds missing items (matched by department code/title/slug), never overwrites or deletes, is safe to run again, and refuses to run when `NODE_ENV=production`. A Website Admin or Super Admin account must exist because it becomes the author. It does not run automatically.
+
 ## Data-integrity migration
 
 Run this when upgrading a database that predates active-only enrollment uniqueness, `Payment.examFormId` references, or persisted refund gateway IDs.

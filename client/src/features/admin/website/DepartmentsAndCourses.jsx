@@ -44,6 +44,7 @@ const toDepartment = (item, courses) => ({
   id: item.id,
   name: item.title,
   code: item.meta?.code || "",
+  stream: item.category || "",
   description: item.summary || "",
   status: item.status === "published" ? "Active" : "Inactive",
   courses: courses.filter((course) => course.departmentRef === item.id),
@@ -87,6 +88,7 @@ function DepartmentsAndCourses() {
   const [departmentForm, setDepartmentForm] = useState({
     name: "",
     code: "",
+    stream: "",
     description: "",
     status: "Active",
   });
@@ -163,6 +165,7 @@ function DepartmentsAndCourses() {
     setDepartmentForm({
       name: "",
       code: "",
+      stream: "",
       description: "",
       status: "Active",
     });
@@ -176,6 +179,7 @@ function DepartmentsAndCourses() {
     setDepartmentForm({
       name: department.name,
       code: department.code,
+      stream: department.stream,
       description: department.description,
       status: department.status,
     });
@@ -213,7 +217,8 @@ function DepartmentsAndCourses() {
         fields: {
           title: departmentForm.name.trim(),
           summary: departmentForm.description.trim().slice(0, 500),
-          meta: { code: normalizedCode },
+          category: departmentForm.stream || "",
+          meta: { ...(current?.meta ?? {}), code: normalizedCode },
         },
         want: departmentForm.status === "Active" ? "published" : "draft",
       });
@@ -290,7 +295,7 @@ function DepartmentsAndCourses() {
       level: course.level,
       duration: course.duration,
       status: course.status,
-      departmentId: String(course.departmentId),
+      departmentId: String(course.departmentRef),
     });
 
     setShowCourseModal(true);
@@ -338,6 +343,7 @@ function DepartmentsAndCourses() {
           title: courseForm.name.trim(),
           category: targetDepartment.name,
           meta: {
+            ...(current?.meta ?? {}),
             code: normalizedCode,
             level: courseForm.level,
             duration: courseForm.duration,
@@ -902,6 +908,30 @@ function DepartmentsAndCourses() {
                   placeholder="Example: CS"
                   className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm uppercase outline-none focus:border-[#A00018] focus:ring-2 focus:ring-[#A00018]/10"
                 />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold text-[#142B50]">
+                  Faculty / Stream
+                </label>
+                <select
+                  value={departmentForm.stream}
+                  onChange={(e) =>
+                    setDepartmentForm({
+                      ...departmentForm,
+                      stream: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#A00018]"
+                >
+                  <option value="">Not assigned</option>
+                  <option value="Arts">Arts</option>
+                  <option value="Commerce">Commerce</option>
+                  <option value="Science">Science</option>
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  Chooses which public department page (Arts, Commerce or Science) shows this department.
+                </p>
               </div>
 
               <div>

@@ -11,7 +11,7 @@ import {
 /* ------------------------------------------------------------------ */
 export const ROUTES = {
   dashboard: "/teacher", profile: "/teacher/profile", classes: "/teacher/classes", students: "/teacher/students",
-  attMark: "/teacher/attendance/mark", attReport: "/teacher/attendance/report", defaulters: "/teacher/attendance/defaulters",
+  attMark: "/teacher/attendance/daily", attReport: "/teacher/attendance/report", defaulters: "/teacher/attendance/defaulters",
   timetable: "/teacher/timetable", marks: "/teacher/examinations/internal-marks", duty: "/teacher/examinations/duty",
   papers: "/teacher/examinations/question-papers", results: "/teacher/examinations/results",
   material: "/teacher/material/upload", assignments: "/teacher/material/assignments",
@@ -139,6 +139,7 @@ export function TeacherProvider({ children, teacher: user }) {
     error: workspace.error,
     errors: data.errors,
     reload: workspace.reload,
+    refresh: workspace.refresh, // quiet reload (no loading screen), e.g. after the timetable changed
     notice, clearNotice: () => setNotice(null),
     teacher, classes: data.classes, timetable: data.timetable,
     studentsOf: (classId) => data.studentsByClass[classId] || [],

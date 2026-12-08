@@ -40,7 +40,13 @@ export default function TeacherLayout({ teacher: authTeacher = DEFAULT_TEACHER }
   // Name and department come from the teacher's own records; the bell shows their unread notifications.
   const workspace = useTeacher();
   const teacher = workspace?.teacher || { name: authTeacher?.name || authTeacher?.fullName };
-  const { items: notifications } = useNotifications();
+  // Checked every minute so timetable changes made by the HOD show up without a page reload.
+  const { items: notifications, markRead } = useNotifications({ refreshMs: 60000 });
+  // A notification opens its page (e.g. /teacher/timetable) and is marked read.
+  const openNotification = (n) => {
+    markRead(n.id).catch(() => {});
+    if (n.link?.startsWith("/teacher")) navigate(n.link);
+  };
   const { logout: authLogout } = useAuth();
   const { pathname } = useLocation();
   const currentPage = TEACHER_PAGES.find((page) => page.to === pathname);
@@ -95,6 +101,7 @@ const logout = async () => {
   onViewNotices={() => navigate("/teacher/notices")}
   onLogout={logout}
   onNavigate={(path) => navigate(path)}
+  onOpenNotification={openNotification}
 />
         <main id="teacher-main" className="tl-content" ref={content} tabIndex={-1}>
           <Outlet key={workspace?.ready ? "ready" : "loading"} />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "../services/staffApi";
+import { useAutoRefresh } from "./useAutoRefresh";
 
 const timeAgo = (value) => {
   const when = new Date(value);
@@ -16,8 +17,9 @@ const timeAgo = (value) => {
  * The signed-in user's notifications for the topbar bell (GET /notifications).
  * Returns unread items as [{ id, title, message, time, link }] plus the unread count.
  * Failures leave the list empty and expose `error`; they never show sample notifications.
+ * With `refreshMs`, the list is fetched again on that interval while the tab is visible (and on focus).
  */
-export function useNotifications({ enabled = true, unreadOnly = true } = {}) {
+export function useNotifications({ enabled = true, unreadOnly = true, refreshMs = 0 } = {}) {
   const [state, setState] = useState({ items: [], unread: 0, error: null, loading: enabled });
   const [version, setVersion] = useState(0);
 
@@ -39,6 +41,7 @@ export function useNotifications({ enabled = true, unreadOnly = true } = {}) {
   }, [enabled, unreadOnly, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  useAutoRefresh(reload, { intervalMs: refreshMs || 60000, enabled: enabled && refreshMs > 0 });
   const markAllRead = useCallback(async () => { await markAllNotificationsRead(); reload(); }, [reload]);
   const markRead = useCallback(async (id) => { await markNotificationRead(id); reload(); }, [reload]);
 

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
 import { TEACHING_RULES } from '../utils/constants.js';
+import { SUNDAY } from '../utils/academic.js';
 
 const { Schema } = mongoose;
 
@@ -16,7 +17,7 @@ const timetableSchema = new Schema(
     division: { type: String, required: true, trim: true, uppercase: true, maxlength: TEACHING_RULES.maxDivisionLength, default: 'A' },
     subjectId: { type: Schema.Types.ObjectId, ref: 'Subject', required: true },
     teacherUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    dayOfWeek: { type: Number, required: true, min: 1, max: 7, validate: { validator: Number.isInteger, message: 'Day must be a whole number' } }, // 1 Monday ... 7 Sunday
+    dayOfWeek: { type: Number, required: true, min: 1, max: 7, validate: { validator: Number.isInteger, message: 'Day must be a whole number' } }, // 1 Monday ... 6 Saturday (7 Sunday only on old, inactive lectures)
     period: { type: Number, required: true, min: 1, max: TEACHING_RULES.maxPeriod, validate: { validator: Number.isInteger, message: 'Period must be a whole number' } },
     startTime: { type: String, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must look like 09:30'] },
     endTime: { type: String, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must look like 09:30'] },
@@ -33,6 +34,9 @@ timetableSchema.index({ academicYearId: 1, teacherUserId: 1, dayOfWeek: 1, perio
 
 timetableSchema.pre('validate', function checkTimes() {
   if (this.startTime && this.endTime && this.endTime <= this.startTime) this.invalidate('endTime', 'The lecture must end after it starts');
+  // Sunday is the weekly holiday. Older Sunday lectures can still be taken off the timetable (isActive: false),
+  // but no lecture can be created on Sunday, moved to Sunday or switched back on there.
+  if (this.isActive !== false && this.dayOfWeek === SUNDAY) this.invalidate('dayOfWeek', 'Sunday is a holiday: no lectures can be scheduled on Sunday');
 });
 
 /**
@@ -52,6 +56,7 @@ timetableSchema.statics.addSlot = async function addSlot(data, { session } = {})
     throw new AppError('This subject is not taught in that class and semester', 400);
   }
   if (!teacher || !['teacher', 'hod'].includes(teacher.role)) throw new AppError('The teacher account was not found', 404);
+  if (teacher.status !== 'active') throw new AppError('Only approved, active teachers can be given lectures', 400);
   if (String(teacher.departmentId) !== String(program.departmentId)) throw new AppError('The teacher belongs to another department', 400);
   const [slot] = await this.create([{ ...data, departmentId: program.departmentId }], { session });
   return slot;

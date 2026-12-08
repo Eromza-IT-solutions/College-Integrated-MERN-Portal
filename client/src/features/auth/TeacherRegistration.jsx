@@ -8,8 +8,13 @@ import {
   Smartphone,
   Mail,
   Pencil,
+  Eye,
+  EyeOff,
+  Check,
+  X,
 } from "lucide-react";
 import PublicBackButton from "../public-website/components/PublicBackButton";
+import { USER_TYPE_KEYS, listRegistrationDepartments, registerStaff, resendStaffOtp, verifyStaffOtp } from "../../services/staffRegistrationService";
 
 /*
   Add to index.html:
@@ -21,10 +26,12 @@ import PublicBackButton from "../public-website/components/PublicBackButton";
     onResend={async (data) => { ...send new OTPs... }}
     onVerify={async ({ mobileOtp, emailOtp, data }) => { ...verify the OTPs... }}
   />
-  Without these props the page runs in demo mode (any 6-digit OTP is accepted).
+  Without these props the page uses the real backend (services/staffRegistrationService.js):
+  POST /auth/staff-register, /auth/staff-register/resend and /auth/staff-register/verify. Both OTP codes are
+  emailed until an SMS provider is set up. Teachers are approved by their department's HOD, HODs by the Super Admin.
 
-  Fields (same as the Staff Registration form): User type, Department, Section, Name,
-  Designation in Institute, Email, Mobile Number, Birth Date (DD/MM/YYYY).
+  Fields: User type, Department (from the database), Section, Name, Designation in Institute, Email,
+  Mobile Number, Birth Date (DD/MM/YYYY), Password.
   The Important Instructions say an OTP is sent to the mobile number and email, so the page includes that
   verification step (valid for 30 minutes) before the application is sent for approval.
 */
@@ -37,12 +44,10 @@ const logo =
 
 /* ───────────── options (edit to match your college) ───────────── */
 const USER_TYPES = ["Teacher", "Head of Department (HOD)", "Academic Staff", "Non-Teaching Staff"];
-const SECTIONS = ["Arts", "Commerce", "Science"];
-const DEPARTMENTS = [
-  "English", "Political Science", "Sociology", "Psychology", "Economics", "Marathi", "Hindi", "Urdu", "Arabic", "History",
-  "Commerce (B.Com., BBA, BBA (CA), M.Com.)", "BCA (Science)", "Computer Science", "Chemistry", "Microbiology", "Statistics",
-  "Electronics", "Physics", "Zoology", "Biotechnology", "Mathematics", "Botany", "Environmental Science",
-];
+const SECTIONS = ["All Sections", "U.G.", "P.G."];
+// The academic section is saved on the account and limits what the teacher / HOD can reach (ALL, UG or PG).
+const SECTION_KEYS = { "All Sections": "ALL", "U.G.": "UG", "P.G.": "PG" };
+// Departments are loaded from the database (GET /auth/staff-register/departments).
 
 const INSTRUCTIONS = [
   "Please enter your mobile number and email id carefully.",
@@ -51,14 +56,26 @@ const INSTRUCTIONS = [
   "OTP received on your mobile number and email id will get expired in 30 minutes.",
   "Please keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.",
   "Please select current department and section.",
+  "Password must be at least 12 characters with letters and numbers, and must not contain common words (such as password, admin, college) or your email name.",
 ];
 
 const OTP_MINUTES = 30;
 const RESEND_SECONDS = 30;
-const EMPTY = { userType: "", department: "", section: "", name: "", designation: "", email: "", mobile: "", dob: "" };
+const EMPTY = { userType: "", department: "", section: "", name: "", designation: "", email: "", mobile: "", dob: "", password: "" };
+
+// Same rules as the server's password policy (server/src/utils/passwordPolicy.js).
+const WEAK_WORDS = ["password", "passw0rd", "123456", "qwerty", "admin", "letmein", "welcome", "eromza", "college"];
+const passwordRules = (pw, email) => {
+  const lower = pw.toLowerCase();
+  const local = String(email).split("@")[0].toLowerCase();
+  return [
+    { ok: pw.length >= 12, text: "At least 12 characters" },
+    { ok: /[A-Za-z]/.test(pw) && /\d/.test(pw), text: "Letters and numbers" },
+    { ok: pw.length > 0 && !WEAK_WORDS.some((w) => lower.includes(w)) && !(local.length >= 4 && lower.includes(local)) && new Set(pw).size >= 5, text: "No common words, repeated characters or your email name" },
+  ];
+};
 
 /* ───────────── helpers ───────────── */
-const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const formatDob = (value) => {
   const d = value.replace(/\D/g, "").slice(0, 8);
@@ -99,6 +116,7 @@ function validate(f) {
       if (age < 18) e.dob = "Staff members must be at least 18 years old.";
     }
   }
+  if (!passwordRules(f.password, f.email).every((r) => r.ok)) e.password = "Use 12+ characters with letters and numbers, and no common words.";
   return e;
 }
 
@@ -197,6 +215,32 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
   const [otpErrors, setOtpErrors] = useState({});
   const [secondsLeft, setSecondsLeft] = useState(OTP_MINUTES * 60);
   const [resendIn, setResendIn] = useState(RESEND_SECONDS);
+  const [showPw, setShowPw] = useState(false);
+
+  // Departments from the database. The form keeps showing names; the server gets the department id.
+  const [departments, setDepartments] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    listRegistrationDepartments()
+      .then((rows) => { if (alive) setDepartments(rows || []); })
+      .catch((err) => { if (alive) setMessage({ type: "error", text: err?.message || "Could not load the departments. Please refresh the page." }); });
+    return () => { alive = false; };
+  }, []);
+  const departmentNames = departments.map((d) => d.name);
+
+  const register = onRegister || ((data) => registerStaff({
+    userType: USER_TYPE_KEYS[data.userType],
+    departmentId: departments.find((d) => d.name === data.department)?._id || "",
+    section: SECTION_KEYS[data.section] || "",
+    fullName: data.name,
+    designation: data.designation,
+    email: data.email,
+    mobile: data.mobile,
+    dateOfBirth: data.dob,
+    password: data.password,
+  }));
+  const resendCodes = onResend || ((data) => resendStaffOtp(data.email));
+  const verifyCodes = onVerify || (({ mobileOtp, emailOtp, data }) => verifyStaffOtp({ email: data.email, emailOtp, mobileOtp }));
 
   // OTP countdown (expires in 30 minutes) + resend cooldown
   useEffect(() => {
@@ -228,10 +272,9 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     }
     try {
       setLoading(true);
-      // Staff accounts are never self-created: the Super Admin creates them (POST /admin/teachers) and the
-      // teacher receives a temporary password. Without an onRegister handler the request is refused here.
-      if (onRegister) await onRegister(cleaned());
-      else throw new Error("Staff accounts are created by the college administration. Please contact the Super Admin or the college office for your login details.");
+      // Creates a pending account and emails the codes. A teacher is then approved by the HOD of the selected
+      // department, an HOD by the Super Admin (server/src/modules/staffRegistration).
+      await register(cleaned());
       setOtp({ mobile: "", email: "" });
       setOtpErrors({});
       setSecondsLeft(OTP_MINUTES * 60);
@@ -254,8 +297,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     if (resendIn > 0 || loading) return;
     try {
       setLoading(true);
-      if (onResend) await onResend(cleaned());
-      else await delay(600);
+      await resendCodes(cleaned());
       setOtp({ mobile: "", email: "" });
       setOtpErrors({});
       setSecondsLeft(OTP_MINUTES * 60);
@@ -282,8 +324,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     }
     try {
       setLoading(true);
-      if (onVerify) await onVerify({ mobileOtp: otp.mobile, emailOtp: otp.email, data: cleaned() });
-      else await delay(900); // demo only: any 6 digits are accepted
+      await verifyCodes({ mobileOtp: otp.mobile, emailOtp: otp.email, data: cleaned() });
       setStep("done");
     } catch (err) {
       setMessage({ type: "error", text: err?.message || "The OTP could not be verified. Please try again." });
@@ -357,7 +398,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
                   </Field>
 
                   <Field id="department" label="Department" error={errors.department}>
-                    <SelectInput id="department" value={form.department} onChange={(e) => set("department", e.target.value)} options={DEPARTMENTS} placeholder="Select Department" error={errors.department} />
+                    <SelectInput id="department" value={form.department} onChange={(e) => set("department", e.target.value)} options={departmentNames} placeholder="Select Department" error={errors.department} />
                   </Field>
 
                   <Field id="section" label="Section" error={errors.section}>
@@ -401,6 +442,36 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
                       onChange={(e) => set("dob", formatDob(e.target.value))}
                       error={errors.dob}
                     />
+                  </Field>
+
+                  <Field id="password" label="Password" error={errors.password}>
+                    <div className="relative">
+                      <TextInput
+                        id="password"
+                        type={showPw ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Password..."
+                        value={form.password}
+                        onChange={(e) => set("password", e.target.value)}
+                        error={errors.password}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw((s) => !s)}
+                        aria-label={showPw ? "Hide password" : "Show password"}
+                        className="absolute right-0 top-0 grid h-12 w-12 place-items-center rounded-r-lg border-l border-slate-300 text-slate-500 transition hover:text-[#14234b]"
+                      >
+                        {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-500">Common words such as password, admin or college are not allowed</p>
+                    <ul className="mt-2 grid gap-1" aria-live="polite">
+                      {passwordRules(form.password, form.email).map((r) => (
+                        <li key={r.text} className={`flex items-center gap-1.5 text-xs ${form.password ? (r.ok ? "text-[#1f7a46]" : "text-[#c2362b]") : "text-slate-500"}`}>
+                          {form.password && r.ok ? <Check size={13} /> : form.password ? <X size={13} /> : <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />} {r.text}
+                        </li>
+                      ))}
+                    </ul>
                   </Field>
                 </div>
 
@@ -498,7 +569,6 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
                 </button>
               </div>
 
-              {!onVerify && <p className="mt-3 rounded-lg bg-[#f2c200]/20 px-3 py-2 text-xs text-[#6b4a00]">Demo mode: any 6-digit OTP is accepted. Pass the onVerify prop to verify real OTPs.</p>}
 
               <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
                 <button type="submit" disabled={loading || secondsLeft === 0} className={primaryBtn}>
@@ -533,7 +603,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
               </span>
               <h2 className="mt-5 font-['Playfair_Display',serif] text-2xl font-bold text-[#14234b]">Details verified</h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Thank you, <strong className="text-[#14234b]">{form.name.trim()}</strong>. Your application will now be accepted for approval of the college administration.
+                Thank you, <strong className="text-[#14234b]">{form.name.trim()}</strong>. Your registration has been sent to {form.userType === "Head of Department (HOD)" ? "the Super Admin" : "the Head of your department"} for approval. You can sign in with your email and password once it is approved.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
                 <a href="/" className={primaryBtn}>Back to Home</a>

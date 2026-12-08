@@ -50,11 +50,11 @@ const CONFIG = {
     filterLabel: "Filter by designations",
     filterText: (value) => `${value}`,
     defaultSort: { key: "employeeId", dir: "asc" },
-    statuses: ["Active", "On Leave", "Inactive"],
+    statuses: ["Active", "Pending", "Rejected", "Inactive"],
     stats: [
       ["All", "Total Teachers", GraduationCap, "Show all"],
       ["Active", "Active", CheckCircle, "Filter active"],
-      ["On Leave", "On Leave", Clock, "Filter on leave"],
+      ["Pending", "Pending Approval", Clock, "Filter pending registrations"],
       ["Inactive", "Inactive", Ban, "Filter inactive"],
     ],
     columns: [
@@ -125,6 +125,7 @@ const STATUS_STYLE = {
   "Allocated": "bg-emerald-50 text-emerald-700",
   "Pending": "bg-blue-50 text-blue-700",
   "Draft": "bg-amber-50 text-amber-700",
+  "Rejected": "bg-rose-50 text-rose-700",
 };
 
 const STATUS_DOT = {
@@ -134,6 +135,19 @@ const STATUS_DOT = {
   "Allocated": "bg-emerald-500",
   "Pending": "bg-blue-500",
   "Draft": "bg-amber-500",
+  "Rejected": "bg-rose-500",
+};
+
+// Decision form for a pending teacher registration (same RecordForm popup, two fields).
+const REVIEW_CONFIG = {
+  singular: "Registration Decision",
+  title: "Review Teacher Registration",
+  validate: () => "",
+  fields: [
+    { key: "status", label: "Decision", options: ["Approved", "Rejected"], full: true },
+    { key: "reviewNote", label: "Reason (required when rejecting)", full: true },
+  ],
+  blank: { status: "Approved", reviewNote: "" },
 };
 
 /* -------------------------------------------------------
@@ -368,7 +382,7 @@ function RecordForm({ config, initial, onSave, onClose }) {
 
   return (
     <Modal
-      title={`${initial ? "Edit" : "Add"} ${config.singular}`}
+      title={config.title || `${initial ? "Edit" : "Add"} ${config.singular}`}
       onClose={onClose}
       wide
     >
@@ -626,6 +640,26 @@ export default function ManageTeachers() {
     }
   };
 
+  // Teacher registrations (pending / rejected rows) are decided, never edited or deleted.
+  const reviewRegistration = (record) => {
+    if (record.status === "Pending" && actions.review) return setModal({ type: "review", record: { ...record, status: "Approved", reviewNote: "" } });
+    return info(`This registration was rejected${record.rejectionReason ? ` (${record.rejectionReason})` : ""}. The person can register again if needed.`);
+  };
+
+  const saveReview = (data) => {
+    const target = modal?.record;
+    const approve = data.status === "Approved";
+    const reason = String(data.reviewNote || "").trim();
+    if (!approve && !reason) {
+      toast("Please give a reason for rejecting the registration.");
+      return;
+    }
+    run(
+      () => (approve ? actions.review.approve(target) : actions.review.reject(target, reason)),
+      `${target.name}: registration ${approve ? "approved. The teacher can now sign in" : "rejected"}.`
+    );
+  };
+
   const openAdd = () => {
     if (actions.decide) return info("Marks are entered and submitted by teachers. Open a pending request to approve or return it.");
     if (!actions.create) return info(actions.info);
@@ -633,6 +667,7 @@ export default function ManageTeachers() {
   };
 
   const openEdit = (record) => {
+    if (record.registrationId) return reviewRegistration(record);
     if (actions.decide) {
       if (record.status !== "Pending") return info(`This request is ${record.status.toLowerCase()}. Only pending requests can be approved or returned.`);
       return setModal({ type: "edit", record: { ...record, status: "Approved", reviewNote: "" } });
@@ -642,7 +677,7 @@ export default function ManageTeachers() {
   };
 
   const openDelete = (record) =>
-    setModal({
+    record.registrationId ? reviewRegistration(record) : setModal({
       type: "delete",
       record,
       message: actions.remove
@@ -674,6 +709,7 @@ export default function ManageTeachers() {
   };
 
   const changeStatus = (record) => {
+    if (record.registrationId) return reviewRegistration(record);
     if (actions.decide) return openEdit(record);
     if (!actions.status) return info(actions.info);
     return run(() => actions.status(record), `${record.name}: status updated.`);
@@ -1302,6 +1338,17 @@ export default function ManageTeachers() {
             onClose={() => setModal(null)}
           />
         ))}
+
+      {/* Approve / reject a teacher registration */}
+
+      {modal?.type === "review" && (
+        <RecordForm
+          config={REVIEW_CONFIG}
+          initial={modal.record}
+          onSave={saveReview}
+          onClose={() => setModal(null)}
+        />
+      )}
 
       {/* View details */}
 

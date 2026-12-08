@@ -10,6 +10,19 @@ import User from '../../models/User.js';
 import Program from '../../models/Program.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { scopeFilter, isInScope } from '../../utils/scope.js';
+import { isProgramInSection, isStaffInSection, sectionProgramFilter, sectionStaffFilter } from '../../utils/sectionScope.js';
+
+// U.G. / P.G. HODs: staff records follow the staff member's section (staffField), class records the program (programField).
+const sectionFilterOf = async (req, fields) => {
+  if (fields.staffField) return sectionStaffFilter(req, fields.staffField);
+  if (fields.programField) return sectionProgramFilter(req, fields.programField);
+  return {};
+};
+const inSection = async (req, doc, fields) => {
+  if (fields.staffField) return isStaffInSection(req, doc[fields.staffField]);
+  if (fields.programField) return !doc[fields.programField] || isProgramInSection(req, doc[fields.programField]);
+  return true;
+};
 import { auditSafe } from '../../services/auditService.js';
 import { notify } from '../../services/notificationService.js';
 import { LEAVE_STATUS, LEAVE_TYPES_LIST, DEPARTMENT_ROLES } from '../../utils/constants.js';
@@ -23,12 +36,12 @@ const page = async (Model, filter, q, { sort = { createdAt: -1 }, populate } = {
 };
 async function loadScoped(req, Model, id, fields, what) {
   const doc = mongoose.isValidObjectId(id) ? await Model.findById(id) : null;
-  if (!doc || !isInScope(req, doc, fields)) throw notFound(what);
+  if (!doc || !isInScope(req, doc, fields) || !(await inSection(req, doc, fields))) throw notFound(what);
   return doc;
 }
 
 // ---------------------------------------------------------------- Leaves
-const LEAVE_FIELDS = { ownerField: 'userId', departmentField: 'departmentId' };
+const LEAVE_FIELDS = { ownerField: 'userId', departmentField: 'departmentId', staffField: 'userId' };
 
 /** Working days in a range, Sundays excluded (same rule as the Apply Leave page). */
 export function countLeaveDays(from, to, halfDay) {
@@ -41,7 +54,7 @@ export function countLeaveDays(from, to, halfDay) {
 }
 
 export async function listLeaves(req, q) {
-  const filter = { ...scopeFilter(req, LEAVE_FIELDS) };
+  const filter = { ...scopeFilter(req, LEAVE_FIELDS), ...(await sectionFilterOf(req, LEAVE_FIELDS)) };
   if (q.status) filter.status = q.status;
   return page(Leave, filter, q, { populate: ['userId', 'fullName email role'] });
 }
@@ -99,10 +112,10 @@ export async function decideLeave(req, id, { approve, remark }) {
 }
 
 // ---------------------------------------------------------------- Exam duties
-const DUTY_FIELDS = { ownerField: 'userId', departmentField: 'departmentId' };
+const DUTY_FIELDS = { ownerField: 'userId', departmentField: 'departmentId', staffField: 'userId' };
 
 export async function listDuties(req, q) {
-  const filter = { ...scopeFilter(req, DUTY_FIELDS) };
+  const filter = { ...scopeFilter(req, DUTY_FIELDS), ...(await sectionFilterOf(req, DUTY_FIELDS)) };
   if (q.from) filter.date = { $gte: q.from };
   if (q.userId && req.permission.scope !== 'own') filter.userId = q.userId;
   return page(ExamDuty, filter, q, { sort: { date: 1, startTime: 1 }, populate: ['userId', 'fullName email'] });
@@ -141,10 +154,10 @@ export async function removeDuty(req, id) {
 }
 
 // ---------------------------------------------------------------- Assignments
-const ASSIGNMENT_FIELDS = { ownerField: 'teacherUserId', departmentField: 'departmentId' };
+const ASSIGNMENT_FIELDS = { ownerField: 'teacherUserId', departmentField: 'departmentId', programField: 'programId' };
 
 export async function listAssignments(req, q) {
-  return page(Assignment, { ...scopeFilter(req, ASSIGNMENT_FIELDS) }, q, { populate: ['subjectId', 'code name'] });
+  return page(Assignment, { ...scopeFilter(req, ASSIGNMENT_FIELDS), ...(await sectionFilterOf(req, ASSIGNMENT_FIELDS)) }, q, { populate: ['subjectId', 'code name'] });
 }
 
 export async function createAssignment(req, body) {
@@ -174,10 +187,10 @@ export async function gradeSubmission(req, id, studentId, { marks }) {
 }
 
 // ---------------------------------------------------------------- Faculty attendance (HOD)
-const FA_FIELDS = { ownerField: 'teacherUserId', departmentField: 'departmentId' };
+const FA_FIELDS = { ownerField: 'teacherUserId', departmentField: 'departmentId', staffField: 'teacherUserId' };
 
 export async function listFacultyAttendance(req, q) {
-  const filter = { ...scopeFilter(req, FA_FIELDS) };
+  const filter = { ...scopeFilter(req, FA_FIELDS), ...(await sectionFilterOf(req, FA_FIELDS)) };
   if (q.month) filter.month = q.month;
   return page(FacultyAttendance, filter, q, { sort: { month: -1 }, populate: ['teacherUserId', 'fullName email'] });
 }
@@ -187,6 +200,7 @@ export async function recordFacultyAttendance(req, body) {
   const teacher = await User.findById(body.teacherUserId).select('role departmentId').lean();
   if (!teacher || !DEPARTMENT_ROLES.includes(teacher.role)) throw new AppError('Choose a teacher of the department', 400, undefined, 'VALIDATION_ERROR');
   if (req.permission.scope !== 'all' && String(teacher.departmentId) !== String(actor.departmentId)) throw notFound('Teacher');
+  if (!(await isStaffInSection(req, body.teacherUserId))) throw notFound('Teacher');
   try {
     const row = await FacultyAttendance.create({ ...body, departmentId: teacher.departmentId, recordedByUserId: actor.id });
     await auditSafe(req, { action: 'facultyAttendanceRecorded', entityType: 'facultyAttendance', entityId: row._id, details: { month: body.month } });

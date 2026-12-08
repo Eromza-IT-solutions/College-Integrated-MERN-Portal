@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import request from 'supertest';
 import express from 'express';
 import session from 'express-session';
@@ -49,7 +48,7 @@ const loginWith = (agent, identifier, password) => agent.post('/api/v1/auth/logi
 let counter = 0;
 async function newUser(extra = {}) {
   counter += 1;
-  return User.create({ fullName: `Test Person ${counter}`, email: `user${counter}@demo.example`, passwordHash: oldHash, role: 'student', status: 'active', ...extra });
+  return User.create({ fullName: `Test Person ${counter}`, email: `user${counter}@student-mail.in`, passwordHash: oldHash, role: 'student', status: 'active', ...extra });
 }
 // Asks for a reset link and returns the raw token that the "email" contained.
 async function requestToken(user) {
@@ -138,17 +137,17 @@ describe('POST /auth/forgot-password', () => {
     expect(res.status).toBe(200);
   });
 
-  test('with no SMTP configured the request still answers 200, and the mode is "disabled" outside development', async () => {
+  test('with no SMTP configured a real address gets 503 EMAIL_UNAVAILABLE (known or unknown alike) and no token', async () => {
     setEmailTransportForTests(null);
-    expect(emailMode()).toBe('disabled'); // NODE_ENV is "test"
+    expect(emailMode()).toBe('disabled'); // no SMTP_HOST in tests
     const user = await newUser();
-    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await forgot(user.email);
-    expect(res.status).toBe(200);
-    await waitFor(() => errors.mock.calls.length > 0);
-    expect(errors.mock.calls[0][0]).toMatch(/NOT sent \(SMTP is not configured\)/);
-    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/token=/); // no link in the logs
-    errors.mockRestore();
+    const known = await forgot(user.email);
+    const unknown = await forgot('nobody-at-all@student-mail.in');
+    expect(known.status).toBe(503);
+    expect(known.body.error.code).toBe('EMAIL_UNAVAILABLE');
+    expect(unknown.status).toBe(503);
+    expect(unknown.body.error.message).toBe(known.body.error.message); // reveals nothing about which account exists
+    expect(await AuthToken.countDocuments({ userId: user._id })).toBe(0);
   });
 
   test('audit rows exist and contain neither the email nor the token', async () => {

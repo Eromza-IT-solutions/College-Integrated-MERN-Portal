@@ -97,8 +97,17 @@ export const login = asyncHandler(async (req, res) => {
 
     if (result.reason === 'accountNotActive') {
       const pending = result.user.status === USER_STATUS.PENDING;
+      const registrationState = result.user.registration?.state; // Teacher / HOD self-registration
+      const approver = result.user.role === 'hod' ? 'the Super Admin' : 'the Head of your department';
+      const registrationMessage = {
+        otpPending: 'Your registration is not confirmed yet. Please enter the OTP codes sent to your email.',
+        awaitingApproval: `Your registration is waiting for approval by ${approver}. You can sign in once it is approved.`,
+        rejected: 'Your registration was not approved. Please contact the college office.',
+      }[registrationState];
       throw new AppError(
-        pending
+        pending && registrationMessage
+          ? registrationMessage
+          : pending
           ? 'Your account is not activated yet. Please verify your email or contact the college office.'
           : 'This account is not active. Please contact the college office.',
         403,
@@ -138,6 +147,24 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 // POST /auth/register - create a pending applicant account and send the verification link.
+// Real (non-demo) email could not be sent: SMTP is not configured or not reachable. Audit it and tell the visitor
+// honestly instead of pretending the email went out. Never includes the address or a link.
+async function emailUnavailable(req, action) {
+  await AuditLog.record({
+    action,
+    entityType: 'user',
+    outcome: AUDIT_OUTCOME.FAILED,
+    ip: req.ip,
+    details: { reason: 'emailUnavailable' },
+  }).catch((err) => console.error('Could not write audit log:', err.message));
+  throw new AppError(
+    'We could not send the email right now. Please try again later or contact the college office.',
+    503,
+    undefined,
+    'EMAIL_UNAVAILABLE'
+  );
+}
+
 export const register = asyncHandler(async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -158,6 +185,7 @@ export const register = asyncHandler(async (req, res) => {
     mobile: parsed.data.mobile || undefined,
     password: parsed.data.password,
   });
+  if (!result.ok && result.emailUnavailable) await emailUnavailable(req, 'applicantRegistered');
   if (!result.ok) {
     const message = result.field === 'mobile' ? 'That mobile number is already registered.' : 'That email address is already registered.';
     throw new AppError(message, 409, [{ field: result.field, message }], 'ALREADY_REGISTERED');
@@ -224,6 +252,7 @@ export const resendVerification = asyncHandler(async (req, res) => {
   if (!parsed.success) throw new AppError('Enter a valid email address.', 400, undefined, 'VALIDATION_ERROR');
 
   const result = await resendApplicantVerification(parsed.data.email);
+  if (result.emailUnavailable) await emailUnavailable(req, 'emailVerificationRequested');
   await AuditLog.record({
     actorUserId: result.userId ?? null,
     action: 'emailVerificationRequested',
@@ -286,6 +315,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   if (!parsed.success) throw new AppError('Enter a valid email address.', 400, undefined, 'VALIDATION_ERROR');
 
   const result = await requestPasswordReset(parsed.data.email);
+  if (result.emailUnavailable) await emailUnavailable(req, 'passwordResetRequested');
   // The audit row never contains the email or the link.
   await AuditLog.record({
     actorUserId: result.userId ?? null,

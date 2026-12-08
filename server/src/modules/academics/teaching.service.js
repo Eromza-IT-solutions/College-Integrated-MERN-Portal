@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import AppError from '../../utils/AppError.js';
 import TeachingPlan from '../../models/TeachingPlan.js';
 import { scopeFilter, isInScope } from '../../utils/scope.js';
+import { isProgramInSection, sectionProgramFilter } from '../../utils/sectionScope.js';
 import { getActor } from '../../middleware/requirePermission.js';
 
 const FIELDS = { ownerField: 'teacherUserId', departmentField: 'departmentId' };
@@ -15,12 +16,12 @@ function withProgress(plan) {
 
 async function load(req, id) {
   const plan = mongoose.isValidObjectId(id) ? await TeachingPlan.findById(id) : null;
-  if (!plan || !isInScope(req, plan, FIELDS)) throw notFound();
+  if (!plan || !isInScope(req, plan, FIELDS) || !(await isProgramInSection(req, plan.programId))) throw notFound();
   return plan;
 }
 
 export async function listPlans(req, query) {
-  const filter = { ...scopeFilter(req, FIELDS) };
+  const filter = { ...scopeFilter(req, FIELDS), ...(await sectionProgramFilter(req)) };
   if (query.subjectId) filter.subjectId = query.subjectId;
   if (query.academicYearId) filter.academicYearId = query.academicYearId;
   if (query.semester) filter.semester = query.semester;

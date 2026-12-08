@@ -91,8 +91,6 @@ const AdminPanels = lazy(
 );
 const Reports = lazy(() => import("../features/admin/super/ReportsAnalytics"));
 const AuditLogs = lazy(() => import("../features/admin/super/AuditLogs"));
-const SuperRefunds = lazy(() => import("../features/admin/super/Refunds"));
-const SuperTimetable = lazy(() => import("../features/admin/super/Timetable"));
 const AdmissionRefunds = lazy(() => import("../features/admin/admission/Refunds"));
 const ExamRefunds = lazy(() => import("../features/admin/examination/Refunds"));
 const HodTimetable = lazy(() => import("../features/hod/ManageTimetable"));
@@ -255,8 +253,6 @@ const ROLE_PAGES = {
     reports: Reports,
     "audit-logs": AuditLogs,
     "academic-data": AcademicData,
-    refunds: SuperRefunds,
-    timetable: SuperTimetable,
     settings: Settings,
   },
   websiteAdmin: {

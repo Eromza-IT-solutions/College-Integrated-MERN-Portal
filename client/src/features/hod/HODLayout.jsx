@@ -10,6 +10,7 @@ import {
   ChartNoAxesCombined,
   Building2,
   CalendarX,
+  CalendarClock,
 } from "lucide-react";
 
 import SuperAdmin_Sidebar from "../admin/super/SuperAdmin_Sidebar";
@@ -37,6 +38,12 @@ const HOD_MENU = [
     label: "Manage Teachers",
     icon: GraduationCap,
     path: "/teachers",
+  },
+  {
+    id: "timetable",
+    label: "Timetable",
+    icon: CalendarClock,
+    path: "/timetable",
   },
   {
     id: "attendance",
@@ -74,6 +81,7 @@ const PAGE_TITLES = {
   dashboard: "HOD Dashboard",
   students: "Manage Students",
   teachers: "Manage Teachers",
+  timetable: "Timetable",
   attendance: "Attendance",
   marks: "Marks Approval",
   leave: "Leave Approval",

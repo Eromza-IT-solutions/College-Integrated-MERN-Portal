@@ -5,7 +5,38 @@ import {
   USER_STATUS,
   USER_STATUS_VALUES,
   DEPARTMENT_ROLES,
+  REGISTRATION_STATE_VALUES,
+  STAFF_REGISTRATION_ROLES,
+  STAFF_SECTION_VALUES,
 } from '../utils/constants.js';
+
+// Staff self-registration (Teacher / HOD). Only present on accounts created through the registration form.
+const registrationSchema = new mongoose.Schema(
+  {
+    state: { type: String, required: true, enum: REGISTRATION_STATE_VALUES },
+    requestedRole: { type: String, required: true, enum: STAFF_REGISTRATION_ROLES },
+    designation: { type: String, trim: true, maxlength: 120 },
+    section: { type: String, trim: true, maxlength: 40 },
+    dateOfBirth: { type: String, match: [/^\d{4}-\d{2}-\d{2}$/, 'Date must look like 1990-05-21'] },
+    submittedAt: { type: Date, default: null },
+    verifiedAt: { type: Date, default: null },
+    decidedAt: { type: Date, default: null },
+    decidedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    rejectionReason: { type: String, trim: true, maxlength: 500, default: '' },
+    // One-time codes sent by email. Only keyed hashes are stored, never returned by queries.
+    otp: {
+      type: new mongoose.Schema({
+        emailHash: String,
+        mobileHash: String,
+        expiresAt: Date,
+        attempts: { type: Number, default: 0 },
+        sentAt: Date,
+      }, { _id: false }),
+      select: false,
+    },
+  },
+  { _id: false }
+);
 
 const userSchema = new mongoose.Schema(
   {
@@ -31,6 +62,9 @@ const userSchema = new mongoose.Schema(
         'A department is required for teachers and HODs',
       ],
     },
+    // Teachers and HODs: the academic section they work in (ALL, UG or PG), chosen at registration.
+    // Limits which programs a HOD sees and which classes a teacher can be given. Missing = ALL (older accounts).
+    academicSection: { type: String, enum: STAFF_SECTION_VALUES, default: undefined },
     status: { type: String, required: true, enum: USER_STATUS_VALUES, default: USER_STATUS.PENDING },
     emailVerifiedAt: { type: Date, default: null },
     failedLoginCount: { type: Number, required: true, default: 0, min: 0 },
@@ -39,6 +73,7 @@ const userSchema = new mongoose.Schema(
     mustChangePassword: { type: Boolean, required: true, default: false },
     // Set when the password is reset. Any login older than this stops working (see middleware/authenticate.js).
     passwordChangedAt: { type: Date, default: null },
+    registration: { type: registrationSchema, default: undefined },
   },
   { timestamps: true }
 );
@@ -46,6 +81,7 @@ const userSchema = new mongoose.Schema(
 // email is already unique through the field definition above.
 userSchema.index({ role: 1, departmentId: 1 });
 userSchema.index({ status: 1 });
+userSchema.index({ 'registration.state': 1, role: 1, departmentId: 1 }, { partialFilterExpression: { 'registration.state': { $exists: true } } });
 userSchema.index({ mobile: 1 }, { unique: true, partialFilterExpression: { mobile: { $type: 'string' } } });
 userSchema.index({ aadhaarHash: 1 }, { unique: true, partialFilterExpression: { aadhaarHash: { $type: 'string' } } });
 

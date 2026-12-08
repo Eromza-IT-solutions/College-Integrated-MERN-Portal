@@ -127,6 +127,7 @@ export default function TopNavbar({
   onViewNotices,
   onLogout,
   onNavigate, // (pageKey) => void, used by the search box
+  onOpenNotification, // optional (notification) => void: makes each notification clickable
 }) {
   const [bellOpen, setBellOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
@@ -228,8 +229,24 @@ export default function TopNavbar({
               <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
                 {notifications.map((n) => (
                   <li key={n.id} className="px-4 py-3">
-                    <p className="text-sm font-medium leading-snug">{n.title}</p>
-                    <p className="mt-1 text-xs text-slate-500">{n.time}</p>
+                    {onOpenNotification ? (
+                      <button
+                        type="button"
+                        className="block w-full text-left"
+                        onClick={() => {
+                          setBellOpen(false);
+                          onOpenNotification(n);
+                        }}
+                      >
+                        <p className="text-sm font-medium leading-snug">{n.title}</p>
+                        <p className="mt-1 text-xs text-slate-500">{n.time}</p>
+                      </button>
+                    ) : (
+                      <>
+                        <p className="text-sm font-medium leading-snug">{n.title}</p>
+                        <p className="mt-1 text-xs text-slate-500">{n.time}</p>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

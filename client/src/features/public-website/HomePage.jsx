@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useApiData } from "../../hooks/useApiData";
 import { fetchPublicContent } from "../../services/websiteApi";
+import { fetchAllPublic } from "./publicContent";
 import {
   GraduationCap,
   BookOpen,
@@ -116,11 +117,11 @@ function SectionHeading({ kicker, title, light = false }) {
   return (
     <div className="mb-10 text-center">
       <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#c9162c]">{kicker}</p>
-      <h2
-        className={`mt-2 font-['Playfair_Display',serif] text-3xl font-bold sm:text-4xl ${
-          light ? "text-white" : "text-[#14234b]"
-        }`}
-      >
+    <h2
+  className={`mt-2 font-['Playfair_Display',serif] text-4xl font-bold leading-tight sm:text-5xl lg:text-5xl ${
+    light ? "text-white" : "text-[#14234b]"
+  }`}
+>
         {title}
       </h2>
       <div className="mx-auto mt-4 h-1 w-16 rounded-full bg-[#8f0014]" />
@@ -150,6 +151,27 @@ export default function CollegeHome() {
       .catch(() => [])
   );
   const tickerNews = liveNews && liveNews.length ? liveNews : NEWS;
+
+  // Courses the Website Admin publishes fill the two admission lists; until then use the built-in ones.
+  const { data: liveProgrammes } = useApiData(() =>
+    fetchAllPublic("course")
+      .then((courses) => {
+        const grouped = { ug: [], pg: [] };
+        const seen = new Set();
+        for (const course of courses) {
+          const name = String(course.title ?? "").trim();
+          if (!name) continue;
+          const tab = /post/i.test(course.meta?.level ?? "") ? "pg" : "ug";
+          const key = `${tab}|${name.toLowerCase()}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          grouped[tab].push(name);
+        }
+        return grouped.ug.length || grouped.pg.length ? grouped : null;
+      })
+      .catch(() => null)
+  );
+  const programmes = liveProgrammes ?? PROGRAMMES;
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const programme = searchParams.get("programme");
@@ -237,7 +259,7 @@ export default function CollegeHome() {
 
       {/* Latest news ticker */}
       <div className="ticker flex items-stretch overflow-hidden bg-[#8f0014] text-white">
-        <div className="z-10 flex shrink-0 items-center gap-2 bg-[#6d000f] px-4 text-[11px] font-bold tracking-wider">
+        <div className="z-10 flex shrink-0 items-center gap-2 bg-[#6d000f] px-4 text-[13px] font-bold tracking-wider">
           <Megaphone size={14} /> LATEST NEWS
         </div>
         <div className="relative flex-1 overflow-hidden py-2.5">
@@ -381,7 +403,7 @@ export default function CollegeHome() {
               </span>
               <div>
                 <p className="font-['Playfair_Display',serif] text-xl font-bold text-[#14234b]">{value}</p>
-                <p className="text-[11px] leading-tight text-slate-500">{label}</p>
+                <p className="text-[13px] leading-tight text-slate-500">{label}</p>
               </div>
             </div>
           ))}
@@ -420,7 +442,7 @@ export default function CollegeHome() {
         <Container className="grid items-center gap-12 lg:grid-cols-2">
           <div>
             <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#c9162c]">About our institution</p>
-            <h2 className="mt-2 font-['Playfair_Display',serif] text-3xl font-bold leading-tight text-[#14234b] sm:text-4xl">
+           <h2 className="mt-2 font-['Playfair_Display',serif] text-4xl font-bold leading-tight text-[#14234b] sm:text-5xl">
               Welcome to Abeda Inamdar Senior College
             </h2>
             <div className="mt-4 h-1 w-16 rounded-full bg-[#8f0014]" />
@@ -485,12 +507,12 @@ export default function CollegeHome() {
                 </h3>
               </div>
               <span className="rounded-full bg-[#f2c200] px-3.5 py-1 text-xs font-bold text-[#14234b]">
-                {PROGRAMMES[tab].length} programmes
+                {programmes[tab].length} programmes
               </span>
             </div>
 
             <ul className="grid gap-4 p-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {PROGRAMMES[tab].map((p) => (
+              {programmes[tab].map((p) => (
                 <li key={p}>
                   <Link
                     to="/student-register"
@@ -543,7 +565,7 @@ export default function CollegeHome() {
                   >
                     <Award size={26} />
                   </span>
-                  <span className="mt-3 inline-block rounded-full bg-[#8f0014]/10 px-3 py-0.5 text-[11px] font-bold tracking-wider text-[#8f0014] uppercase">
+                  <span className="mt-3 inline-block rounded-full bg-[#8f0014]/10 px-3 py-0.5 text-[13px] font-bold tracking-wider text-[#8f0014] uppercase">
                     {t.rank}
                   </span>
                   <h3 className="mt-2 text-base font-bold leading-snug text-[#14234b]">{t.name}</h3>
