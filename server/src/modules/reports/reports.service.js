@@ -16,6 +16,7 @@ import {
   ATTENDANCE_STATUS, PAYMENT_PURPOSE, PAYMENT_STATUS, REFUND_STATUS, REVIEW_STATUS, RESULT_OUTCOME, ROLES, STUDENT_STATUS, TEACHER_STATUS,
 } from '../../utils/constants.js';
 import { getActor } from '../../middleware/requirePermission.js';
+import { programLevelFilter, sectionProgramIds, sectionStaffIds } from '../../utils/sectionScope.js';
 
 // Har report ka shape: { title, summary: {...}, rows: [ {...flat...} ] }.
 // "rows" hi CSV banta hai. Aggregation me ids ko ObjectId banana padta hai (mongoose yahan khud cast nahi karta).
@@ -35,12 +36,12 @@ function createdBetween(q, field = 'createdAt') {
   return { [field]: range };
 }
 
-// HOD (scope: department) ko sirf apne department ke programs dikhte hain. null => koi limit nahi.
+// HOD (scope: department) ko sirf apne department ke programs dikhte hain (aur U.G. / P.G. HOD ko sirf apne section ke). null => koi limit nahi.
 async function programIdsInScope(req) {
   if (req.permission.scope !== 'department') return null;
   const actor = getActor(req);
   if (!actor.departmentId) return [];
-  return Program.distinct('_id', { departmentId: actor.departmentId });
+  return Program.distinct('_id', { departmentId: actor.departmentId, ...programLevelFilter(req) });
 }
 
 // ---------------- 1. Department report ----------------
@@ -57,21 +58,25 @@ async function departmentReport(req, q) {
   if (q.from) dates.$gte = q.from;
   if (q.to) dates.$lte = q.to; // lectureDate "YYYY-MM-DD" text hai
   const lectureMatch = Object.keys(dates).length ? { lectureDate: dates } : {};
+  // U.G. / P.G. HOD: only their section's programs, and teachers whose section overlaps theirs.
+  const [sectionPrograms, sectionStaff] = await Promise.all([sectionProgramIds(req), sectionStaffIds(req)]);
+  const inPrograms = (field) => (sectionPrograms ? { [field]: { $in: sectionPrograms } } : {});
+  const staffMatch = sectionStaff ? { userId: { $in: sectionStaff } } : {};
 
   const [programs, students, teachers, attendance, marks] = await Promise.all([
-    Program.aggregate([{ $match: { departmentId: { $in: ids } } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    Program.aggregate([{ $match: { departmentId: { $in: ids }, ...inPrograms('_id') } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
     Student.aggregate([
       { $match: { status: STUDENT_STATUS.ACTIVE } },
       { $lookup: { from: Program.collection.name, localField: 'programId', foreignField: '_id', as: 'p' } },
-      { $unwind: '$p' }, { $match: { 'p.departmentId': { $in: ids } } },
+      { $unwind: '$p' }, { $match: { 'p.departmentId': { $in: ids }, ...inPrograms('p._id') } },
       { $group: { _id: '$p.departmentId', n: { $sum: 1 } } },
     ]),
-    Teacher.aggregate([{ $match: { departmentId: { $in: ids }, status: TEACHER_STATUS.ACTIVE } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    Teacher.aggregate([{ $match: { departmentId: { $in: ids }, status: TEACHER_STATUS.ACTIVE, ...staffMatch } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
     Attendance.aggregate([
-      { $match: { departmentId: { $in: ids }, ...yearMatch, ...lectureMatch } }, { $unwind: '$records' },
+      { $match: { departmentId: { $in: ids }, ...inPrograms('programId'), ...yearMatch, ...lectureMatch } }, { $unwind: '$records' },
       { $group: { _id: '$departmentId', total: { $sum: 1 }, present: { $sum: { $cond: [{ $eq: ['$records.status', ATTENDANCE_STATUS.PRESENT] }, 1, 0] } } } },
     ]),
-    Marks.aggregate([{ $match: { departmentId: { $in: ids }, ...yearMatch } }, { $group: { _id: { d: '$departmentId', s: '$status' }, n: { $sum: 1 } } }]),
+    Marks.aggregate([{ $match: { departmentId: { $in: ids }, ...inPrograms('programId'), ...yearMatch } }, { $group: { _id: { d: '$departmentId', s: '$status' }, n: { $sum: 1 } } }]),
   ]);
 
   const programMap = byDept(programs, (r) => r.n);

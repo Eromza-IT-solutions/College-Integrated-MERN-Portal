@@ -702,22 +702,10 @@
   "scope": "department"
  },
  {
-  "roleKey": "superAdmin",
-  "resource": "timetable",
-  "action": "create",
-  "scope": "all"
- },
- {
   "roleKey": "hod",
   "resource": "timetable",
   "action": "update",
   "scope": "department"
- },
- {
-  "roleKey": "superAdmin",
-  "resource": "timetable",
-  "action": "update",
-  "scope": "all"
  },
  {
   "roleKey": "teacher",

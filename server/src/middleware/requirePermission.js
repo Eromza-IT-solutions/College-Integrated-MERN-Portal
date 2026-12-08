@@ -9,7 +9,12 @@ import { getScope } from '../services/permissionService.js';
 function getActor(req) {
   const u = req.user;
   if (!u || !u.id || !u.role) return null;
-  return { id: String(u.id), role: u.role, departmentId: u.departmentId ? String(u.departmentId) : null };
+  return {
+    id: String(u.id),
+    role: u.role,
+    departmentId: u.departmentId ? String(u.departmentId) : null,
+    section: u.academicSection || null, // Teacher / HOD academic section, from the database (see utils/sectionScope.js)
+  };
 }
 
 /**

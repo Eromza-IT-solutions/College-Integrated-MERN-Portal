@@ -21,6 +21,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { getAttendanceOptions, getRoster, markAttendance, retryAbsenceEmails } from '../../services/academicsService';
+import { slotTimes } from '../../utils/periodTimes';
 
 /* -------------------------------------------------------------------------- */
 /*  Theme helpers                                                             */
@@ -63,6 +65,8 @@ const EMAIL_CHIP = {
   pending: { label: 'Email pending', Icon: Clock3, cls: 'bg-amber-50 text-amber-800 ring-amber-200' },
   failed: { label: 'Email failed', Icon: MailWarning, cls: 'bg-[#a8212f]/10 text-[#a8212f] ring-[#a8212f]/25' },
   queued: { label: 'Email on save', Icon: Mail, cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  demo: { label: 'Demo address: not sent', Icon: Info, cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  noEmail: { label: 'No parent email', Icon: MailWarning, cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -83,230 +87,107 @@ const formatLong = (iso) => {
 
 /* -------------------------------------------------------------------------- */
 /*  API layer                                                                 */
-/*  Talks to the backend. If the endpoints do not exist yet (404 / HTML /     */
-/*  network error) it falls back to sample data so the page is usable today.  */
-/*  If your project already has an axios instance, replace `request()`.       */
+/*  Uses the app's shared http client (session cookie, /api/v1). Everything   */
+/*  shown comes from the database; there is no sample data.                   */
 /*                                                                            */
-/*  GET  /teacher/attendance/options                                          */
-/*       -> { classes, divisions, subjects:[{id,name,classId}], lectures }    */
-/*  GET  /teacher/attendance/students?classId&divisionId                      */
-/*       -> { students:[{id, rollNo, name, email, photoUrl?}] }               */
-/*  GET  /teacher/attendance?classId&divisionId&subjectId&lectureId&date      */
-/*       -> { record: null | { id, records:[{studentId,status,emailStatus}] }}*/
-/*  POST /teacher/attendance            (409 if the record already exists)    */
-/*  PUT  /teacher/attendance/:id        (edit an existing record)             */
-/*       body: { classId, divisionId, subjectId, lectureId, date,             */
-/*               records:[{studentId,status}] }                               */
-/*       -> { record, emailSummary:{sent,pending,failed,alreadyNotified} }    */
-/*  POST /teacher/attendance/:id/notifications/retry -> { record }            */
+/*  GET  /attendance/options                    the teacher's own lectures    */
+/*  GET  /attendance/roster?slotId&lectureDate  enrolled students, the saved  */
+/*       register (if any) and the absence-email status of each student       */
+/*  POST /attendance/mark  { slotId, lectureDate, records, mode }             */
+/*       mode "create" -> 409 if it was saved meanwhile, "update" corrects    */
+/*  POST /attendance/:id/notifications/retry    resend failed emails          */
 /* -------------------------------------------------------------------------- */
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']; // timetable: 1 = Monday
 
-async function request(path, options = {}) {
-  const token = localStorage.getItem('token');
-  let res;
-  try {
-    res = await fetch(`${API_BASE}${path}`, {
-      credentials: 'include',
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(options.headers || {}),
-      },
-    });
-  } catch {
-    const err = new Error('Network error');
-    err.offline = true;
-    throw err;
-  }
-
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    const err = new Error('Endpoint not available');
-    err.offline = true; // e.g. Vite returned index.html because the route does not exist yet
-    throw err;
-  }
-
-  if (!res.ok) {
-    const err = new Error(data?.message || 'Something went wrong. Please try again.');
-    err.status = res.status;
-    err.offline = res.status === 404 || res.status === 501;
-    throw err;
-  }
-  return data;
-}
-
-const normalizeRecord = (raw) => ({
-  id: raw.id,
-  statuses: Object.fromEntries((raw.records || []).map((r) => [r.studentId, r.status])),
-  notifications: Object.fromEntries(
-    (raw.records || []).filter((r) => r.emailStatus).map((r) => [r.studentId, r.emailStatus]),
-  ),
-});
-
-const recordKey = (p) => [p.classId, p.divisionId, p.subjectId, p.lectureId, p.date].join('|');
-
-/* ----------------------------- Sample / demo data ------------------------- */
-const wait = (ms = 300) => new Promise((r) => setTimeout(r, ms));
-const mockRecords = new Map(); // simulates the database while the backend is not ready
-
-const SAMPLE_OPTIONS = {
-  classes: [
-    { id: 'fybcom', name: 'F.Y.B.Com' },
-    { id: 'sybcom', name: 'S.Y.B.Com' },
-    { id: 'tybcom', name: 'T.Y.B.Com' },
-  ],
-  divisions: [
-    { id: 'A', name: 'Division A' },
-    { id: 'B', name: 'Division B' },
-    { id: 'C', name: 'Division C' },
-  ],
-  subjects: [
-    { id: 'fy-acc', name: 'Financial Accounting', classId: 'fybcom' },
-    { id: 'fy-bc', name: 'Business Communication', classId: 'fybcom' },
-    { id: 'fy-eco', name: 'Business Economics', classId: 'fybcom' },
-    { id: 'sy-cost', name: 'Cost Accounting', classId: 'sybcom' },
-    { id: 'sy-law', name: 'Business Law', classId: 'sybcom' },
-    { id: 'sy-aud', name: 'Auditing', classId: 'sybcom' },
-    { id: 'ty-tax', name: 'Income Tax', classId: 'tybcom' },
-    { id: 'ty-adv', name: 'Advanced Accounting', classId: 'tybcom' },
-    { id: 'ty-fm', name: 'Financial Management', classId: 'tybcom' },
-  ],
-  lectures: [
-    { id: 'l1', name: 'Lecture 1', time: '8:00 – 9:00 AM' },
-    { id: 'l2', name: 'Lecture 2', time: '9:00 – 10:00 AM' },
-    { id: 'l3', name: 'Lecture 3', time: '10:15 – 11:15 AM' },
-    { id: 'l4', name: 'Lecture 4', time: '11:15 AM – 12:15 PM' },
-    { id: 'l5', name: 'Lecture 5', time: '1:00 – 2:00 PM' },
-  ],
+/** 1 = Monday ... 7 = Sunday, the same numbering as the timetable. */
+const weekdayOf = (iso) => {
+  if (!iso) return 0;
+  const [y, m, d] = iso.split('-').map(Number);
+  const js = new Date(y, m - 1, d).getDay();
+  return js === 0 ? 7 : js;
 };
 
-const SAMPLE_NAMES = [
-  'Aarav Deshmukh', 'Ayesha Shaikh', 'Rohan Patil', 'Sana Khan', 'Omkar Jadhav', 'Fatima Sayyed',
-  'Prathamesh Kulkarni', 'Zoya Pathan', 'Siddhesh More', 'Mehak Inamdar', 'Aditya Bhosale',
-  'Rukhsar Mulla', 'Tanmay Gaikwad', 'Nazia Attar', 'Vedant Shinde', 'Alina Momin', 'Yash Pawar',
-  'Humaira Tamboli', 'Kunal Salunkhe', 'Aaliya Bagwan', 'Sahil Chavan', 'Riya Joshi', 'Faiz Shaikh',
-  'Neha Wagh',
-];
+const t12 = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${pad(m || 0)} ${h >= 12 ? 'PM' : 'AM'}`;
+};
 
-function buildSampleStudents(classId, divisionId) {
-  const offset = (classId.length * 3 + divisionId.charCodeAt(0)) % SAMPLE_NAMES.length;
-  return Array.from({ length: 20 }, (_, i) => {
-    const name = SAMPLE_NAMES[(offset + i) % SAMPLE_NAMES.length];
-    return {
-      id: `${classId}-${divisionId}-${i + 1}`,
-      rollNo: i + 1,
-      name,
-      email: `${name.toLowerCase().replace(/\s+/g, '.')}@student.example.edu`,
-    };
-  });
-}
+const httpStatus = (err) => err?.cause?.response?.status;
+const errorCode = (err) => err?.cause?.response?.data?.error?.code;
 
-async function mockSave(payload, existingId) {
-  await wait(700);
-  const key = recordKey(payload);
-  const prev = mockRecords.get(key);
-  if (prev && !existingId) {
-    const err = new Error('Attendance for this class, subject, lecture and date has already been saved.');
-    err.status = 409;
-    throw err;
-  }
-  const statuses = Object.fromEntries(payload.records.map((r) => [r.studentId, r.status]));
-  const notifications = { ...(prev?.notifications || {}) };
-  let sent = 0;
-  let alreadyNotified = 0;
-  Object.entries(statuses).forEach(([id, status]) => {
-    if (status !== 'absent') return;
-    if (notifications[id] === 'sent') alreadyNotified += 1; // never email the same absence twice
-    else {
-      notifications[id] = 'sent';
-      sent += 1;
-    }
-  });
-  const record = { id: prev?.id || `demo-${Date.now()}`, statuses, notifications };
-  mockRecords.set(key, record);
-  return { ...record, emailSummary: { sent, pending: 0, failed: 0, alreadyNotified } };
-}
-
-async function mockRetry(id) {
-  await wait(500);
-  for (const rec of mockRecords.values()) {
-    if (rec.id === id) {
-      Object.keys(rec.notifications).forEach((s) => {
-        if (rec.notifications[s] === 'failed') rec.notifications[s] = 'sent';
+/**
+ * The teacher's own lectures (current academic year, their department and section), grouped into the dropdowns:
+ * class = a year of study of a programme ("F.Y. B.C.A."), then division, subject and the lecture on that weekday.
+ */
+function buildOptions(slots = []) {
+  const classes = new Map();
+  const divisions = new Map();
+  const subjects = new Map();
+  const lectures = [];
+  slots.forEach((s) => {
+    if (Number(s.dayOfWeek) === 7) return; // Sunday is a holiday
+    const yearOfStudy = s.yearOfStudy || Math.ceil(Number(s.semester) / 2);
+    const classId = [s.programId, yearOfStudy].join('|');
+    if (!classes.has(classId)) {
+      classes.set(classId, {
+        id: classId,
+        name: s.className || `${s.programName || s.programCode || 'Class'} · Year ${yearOfStudy}`,
       });
-      return { ...rec };
     }
-  }
-  return { id, statuses: {}, notifications: {} };
+    const division = String(s.division);
+    if (!divisions.has(division)) divisions.set(division, { id: division, name: `Division ${division}`, classIds: new Set() });
+    divisions.get(division).classIds.add(classId);
+
+    const subjectKey = `${classId}|${s.subjectId}`;
+    if (!subjects.has(subjectKey)) {
+      subjects.set(subjectKey, {
+        id: String(s.subjectId),
+        name: `${[s.subjectCode, s.subjectName].filter(Boolean).join(' - ') || 'Subject'} · Sem ${s.semester}`,
+        classId,
+        divisions: new Set(),
+      });
+    }
+    subjects.get(subjectKey).divisions.add(division);
+
+    lectures.push({
+      id: String(s.slotId),
+      name: `${DAY_NAMES[s.dayOfWeek] || ''} · Period ${s.period}`,
+      time: (({ start, end }) => `${t12(start)} – ${t12(end)}`)(slotTimes(s)),
+      classId,
+      division,
+      subjectId: String(s.subjectId),
+      dayOfWeek: s.dayOfWeek,
+    });
+  });
+  return { classes: [...classes.values()].sort((a, b) => a.name.localeCompare(b.name)), divisions: [...divisions.values()], subjects: [...subjects.values()], lectures };
 }
 
-function createApi(markDemo) {
-  const run = async (live, demo) => {
-    try {
-      return await live();
-    } catch (err) {
-      if (err.offline) {
-        markDemo();
-        return demo();
-      }
-      throw err;
-    }
-  };
+// Backend email status -> chip on the page. "cancelled" (student no longer absent) shows no chip.
+const EMAIL_VIEW = { sent: 'sent', pending: 'pending', failed: 'failed', demo: 'demo', skipped: 'noEmail' };
+const toEmailStatus = (notifications = []) =>
+  Object.fromEntries(notifications.filter((n) => EMAIL_VIEW[n.status]).map((n) => [String(n.studentId), EMAIL_VIEW[n.status]]));
+const toEmailReasons = (notifications = []) =>
+  Object.fromEntries(notifications.filter((n) => n.status === 'failed').map((n) => [String(n.studentId), n.reason]));
 
-  return {
-    options: () =>
-      run(
-        () => request('/teacher/attendance/options'),
-        async () => {
-          await wait(200);
-          return SAMPLE_OPTIONS;
-        },
-      ),
-    students: ({ classId, divisionId }) =>
-      run(
-        () =>
-          request(`/teacher/attendance/students?${new URLSearchParams({ classId, divisionId })}`).then(
-            (d) => d.students,
-          ),
-        async () => {
-          await wait(350);
-          return buildSampleStudents(classId, divisionId);
-        },
-      ),
-    lookup: (params) =>
-      run(
-        () =>
-          request(`/teacher/attendance?${new URLSearchParams(params)}`).then((d) =>
-            d.record ? normalizeRecord(d.record) : null,
-          ),
-        async () => {
-          await wait(200);
-          return mockRecords.get(recordKey(params)) || null;
-        },
-      ),
-    save: ({ payload, existingId }) =>
-      run(
-        () =>
-          request(existingId ? `/teacher/attendance/${existingId}` : '/teacher/attendance', {
-            method: existingId ? 'PUT' : 'POST',
-            body: JSON.stringify(payload),
-          }).then((d) => ({ ...normalizeRecord(d.record), emailSummary: d.emailSummary })),
-        () => mockSave(payload, existingId),
-      ),
-    retry: (id) =>
-      run(
-        () =>
-          request(`/teacher/attendance/${id}/notifications/retry`, { method: 'POST' }).then((d) =>
-            normalizeRecord(d.record),
-          ),
-        () => mockRetry(id),
-      ),
-  };
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** One line describing what the email service really did, from the server's emailSummary. */
+function describeEmails(sum = {}) {
+  const parts = [];
+  if (sum.sent) parts.push(`${plural(sum.sent, 'absence email')} sent`);
+  if (sum.demo) parts.push(`${sum.demo} demo address${sum.demo === 1 ? '' : 'es'} (printed in the server console, not sent)`);
+  if (sum.pending) parts.push(`${plural(sum.pending, 'email')} pending`);
+  if (sum.failed) {
+    parts.push(
+      sum.notConfigured
+        ? `${plural(sum.failed, 'email')} not sent because email is not configured on the server`
+        : `${plural(sum.failed, 'email')} failed`,
+    );
+  }
+  if (sum.skipped) parts.push(`${plural(sum.skipped, 'student')} without a parent email`);
+  if (sum.alreadyNotified) parts.push(`${sum.alreadyNotified} already notified earlier`);
+  if (sum.error) parts.push('absence emails could not be processed');
+  return parts.join(' · ');
 }
 
 /* -------------------------------------------------------------------------- */
@@ -329,7 +210,7 @@ function Avatar({ student }) {
     <span
       aria-hidden="true"
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-        AVATAR_TONES[Number(student.rollNo) % AVATAR_TONES.length]
+        AVATAR_TONES[[...String(student.rollNo)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AVATAR_TONES.length]
       }`}
     >
       {initials}
@@ -406,8 +287,8 @@ function StudentRow({ student, status, emailStatus, onChange }) {
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar student={student} />
         <span
-          className="w-12 shrink-0 rounded-lg bg-slate-100 py-1 text-center text-xs font-semibold text-slate-600"
-          title="Roll number"
+          className="min-w-12 shrink-0 whitespace-nowrap rounded-lg bg-slate-100 px-2 py-1 text-center text-xs font-semibold text-slate-600"
+          title="Enrollment number"
         >
           {student.rollNo}
         </span>
@@ -568,28 +449,27 @@ function ConfirmDialog({ details, counts, emailNote, saving, isEdit, onCancel, o
 /*  Page                                                                      */
 /* -------------------------------------------------------------------------- */
 export default function DailyAttendance() {
-  const [demo, setDemo] = useState(false);
-  const api = useMemo(() => createApi(() => setDemo(true)), []);
   const todayISO = toISODate();
 
   // Lecture details
   const [options, setOptions] = useState({ classes: [], divisions: [], subjects: [], lectures: [] });
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const [classId, setClassId] = useState('');
   const [divisionId, setDivisionId] = useState('');
   const [subjectId, setSubjectId] = useState('');
-  const [lectureId, setLectureId] = useState('');
+  const [lectureId, setLectureId] = useState(''); // the timetable slot
   const [date, setDate] = useState(todayISO);
 
-  // Students + attendance
+  // Students + attendance (all from the roster API)
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [statuses, setStatuses] = useState({});
   const [baseline, setBaseline] = useState({});
-  const [existing, setExisting] = useState(null); // saved record for this lecture, if any
+  const [existing, setExisting] = useState(null); // the saved register for this lecture, if any
   const [emailStatus, setEmailStatus] = useState({});
+  const [emailReasons, setEmailReasons] = useState({});
   const [lookingUp, setLookingUp] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
-  const hadExisting = useRef(false);
 
   // UI state
   const [search, setSearch] = useState('');
@@ -600,107 +480,127 @@ export default function DailyAttendance() {
   const [notice, setNotice] = useState(null);
   const noticeRef = useRef(null);
 
-  /* ---- load dropdown options once ---- */
+  /* ---- load the teacher's own lectures once ---- */
   useEffect(() => {
     let cancelled = false;
-    api
-      .options()
-      .then((o) => !cancelled && setOptions(o))
-      .catch(() =>
+    getAttendanceOptions()
+      .then((o) => !cancelled && setOptions(buildOptions(o.slots)))
+      .catch((err) =>
         !cancelled &&
-        setNotice({ type: 'error', title: 'Could not load classes and subjects', text: 'Refresh the page and try again.' }),
-      );
+        setNotice({ type: 'error', title: 'Could not load your lectures', text: `${err.message} Refresh the page to try again.` }),
+      )
+      .finally(() => !cancelled && setOptionsLoaded(true));
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, []);
 
-  /* ---- load students when class + division change ---- */
+  /* ---- dropdowns follow the timetable: class -> division -> subject -> lecture on that weekday ---- */
+  const divisionOptions = useMemo(
+    () =>
+      options.divisions
+        .filter((d) => !classId || d.classIds.has(classId))
+        .map((d) => ({ value: d.id, label: d.name })),
+    [options.divisions, classId],
+  );
+
+  const subjectOptions = useMemo(
+    () =>
+      options.subjects
+        .filter((s) => (!classId || s.classId === classId) && (!divisionId || s.divisions.has(divisionId)))
+        .map((s) => ({ value: s.id, label: s.name })),
+    [options.subjects, classId, divisionId],
+  );
+
+  const dateWeekday = weekdayOf(date);
+  const lectureOptions = useMemo(
+    () =>
+      options.lectures
+        .filter(
+          (l) =>
+            l.classId === classId &&
+            l.division === divisionId &&
+            l.subjectId === subjectId &&
+            (!dateWeekday || l.dayOfWeek === dateWeekday),
+        )
+        .map((l) => ({ value: l.id, label: `${l.name}${l.time ? ` (${l.time})` : ''}` })),
+    [options.lectures, classId, divisionId, subjectId, dateWeekday],
+  );
+
+  // Drop a choice that no longer fits the ones above it (e.g. a lecture held on another weekday).
+  useEffect(() => {
+    if (divisionId && !divisionOptions.some((o) => o.value === divisionId)) setDivisionId('');
+  }, [divisionId, divisionOptions]);
+  useEffect(() => {
+    if (subjectId && !subjectOptions.some((o) => o.value === subjectId)) setSubjectId('');
+  }, [subjectId, subjectOptions]);
+  useEffect(() => {
+    if (lectureId && !lectureOptions.some((o) => o.value === lectureId)) setLectureId('');
+    else if (!lectureId && lectureOptions.length === 1) setLectureId(lectureOptions[0].value);
+  }, [lectureId, lectureOptions]);
+
+  /* ---- load the enrolled students and the saved register of this lecture + date ---- */
   useEffect(() => {
     setStatuses({});
     setBaseline({});
     setExisting(null);
     setEmailStatus({});
-    hadExisting.current = false;
-    setSearch('');
-    if (!classId || !divisionId) {
+    setEmailReasons({});
+    if (!lectureId || !date) {
       setStudents([]);
       return undefined;
     }
     let cancelled = false;
     setStudentsLoading(true);
-    api
-      .students({ classId, divisionId })
-      .then((list) => !cancelled && setStudents(list))
-      .catch(() => {
-        if (cancelled) return;
-        setStudents([]);
-        setNotice({ type: 'error', title: 'Could not load students', text: 'Check your connection and try again.' });
-      })
-      .finally(() => !cancelled && setStudentsLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [api, classId, divisionId]);
-
-  /* ---- duplicate check: load the saved record for this exact lecture ---- */
-  const isComplete = Boolean(classId && divisionId && subjectId && lectureId && date);
-
-  useEffect(() => {
-    const clearSaved = () => {
-      if (!hadExisting.current) return;
-      hadExisting.current = false;
-      setExisting(null);
-      setStatuses({});
-      setBaseline({});
-      setEmailStatus({});
-    };
-
-    if (!isComplete || students.length === 0) {
-      clearSaved();
-      return undefined;
-    }
-
-    let cancelled = false;
     setLookingUp(true);
-    api
-      .lookup({ classId, divisionId, subjectId, lectureId, date })
-      .then((rec) => {
+    getRoster(lectureId, date)
+      .then((roster) => {
         if (cancelled) return;
-        if (rec) {
-          hadExisting.current = true;
-          setExisting({ id: rec.id });
-          setStatuses(rec.statuses);
-          setBaseline(rec.statuses);
-          setEmailStatus(rec.notifications);
-        } else {
-          clearSaved();
+        setStudents(
+          roster.students.map((s) => ({
+            id: String(s.studentId),
+            rollNo: s.enrollmentNumber,
+            name: s.fullName || s.enrollmentNumber,
+            email: s.email || '',
+          })),
+        );
+        if (roster.alreadyMarked) {
+          const saved = Object.fromEntries(roster.students.filter((s) => s.status).map((s) => [String(s.studentId), s.status]));
+          setExisting({ id: String(roster.attendanceId) });
+          setStatuses(saved);
+          setBaseline(saved);
+          setEmailStatus(toEmailStatus(roster.notifications));
+          setEmailReasons(toEmailReasons(roster.notifications));
         }
       })
-      .catch(() => {})
-      .finally(() => !cancelled && setLookingUp(false));
+      .catch((err) => {
+        if (cancelled) return;
+        setStudents([]);
+        setNotice({
+          type: 'error',
+          title: 'Could not load students',
+          text: `${err.message}${httpStatus(err) >= 500 || !httpStatus(err) ? ' Choose the lecture again or refresh the page to retry.' : ''}`,
+        });
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setStudentsLoading(false);
+        setLookingUp(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [api, isComplete, classId, divisionId, subjectId, lectureId, date, students, refreshTick]);
+  }, [lectureId, date, refreshTick]);
 
   useEffect(() => {
     if (notice) noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [notice]);
 
   /* ---- derived data ---- */
-  const subjectOptions = useMemo(
-    () =>
-      options.subjects
-        .filter((s) => !classId || s.classId === classId)
-        .map((s) => ({ value: s.id, label: s.name })),
-    [options.subjects, classId],
-  );
-
   const nameOf = (list, id) => list.find((x) => x.id === id)?.name || '';
   const className = nameOf(options.classes, classId);
   const divisionName = nameOf(options.divisions, divisionId);
-  const subjectName = nameOf(options.subjects, subjectId);
+  const subjectName = options.subjects.find((s) => s.id === subjectId && s.classId === classId)?.name || '';
   const lecture = options.lectures.find((l) => l.id === lectureId);
   const lectureLabel = lecture ? `${lecture.name}${lecture.time ? ` (${lecture.time})` : ''}` : '';
 
@@ -721,14 +621,16 @@ export default function DailyAttendance() {
     return students.filter((s) => s.name.toLowerCase().includes(q) || String(s.rollNo).toLowerCase().includes(q));
   }, [students, search]);
 
+  // Only students who are absent right now count: a chip of a student since marked present is not shown either.
   const emailCounts = useMemo(() => {
-    const c = { sent: 0, pending: 0, failed: 0 };
-    Object.values(emailStatus).forEach((v) => {
-      if (c[v] !== undefined) c[v] += 1;
+    const c = { sent: 0, pending: 0, failed: 0, demo: 0, noEmail: 0 };
+    Object.entries(emailStatus).forEach(([id, v]) => {
+      if (baseline[id] === 'absent' && c[v] !== undefined) c[v] += 1;
     });
     return c;
-  }, [emailStatus]);
-  const hasEmailLog = emailCounts.sent + emailCounts.pending + emailCounts.failed > 0;
+  }, [emailStatus, baseline]);
+  const hasEmailLog = Object.values(emailCounts).some(Boolean);
+  const emailNotConfigured = Object.entries(emailReasons).some(([id, r]) => r === 'notConfigured' && baseline[id] === 'absent');
 
   const missing = {
     class: !classId,
@@ -742,7 +644,13 @@ export default function DailyAttendance() {
     .map(([k]) => k);
 
   const problems = [];
-  if (missingLabels.length) problems.push(`Select the ${missingLabels.join(', ')} before saving.`);
+  if (missingLabels.length) {
+    problems.push(
+      subjectId && date && lectureOptions.length === 0
+        ? `This subject has no lecture on ${DAY_NAMES[dateWeekday]} in your timetable. Choose another date.`
+        : `Select the ${missingLabels.join(', ')} before saving.`,
+    );
+  } else if (studentsLoading) problems.push('Students are still loading.');
   else if (counts.total === 0) problems.push('There are no students to mark for this division.');
   else {
     if (unmarked > 0) problems.push(`${unmarked} student${unmarked > 1 ? 's are' : ' is'} still unmarked.`);
@@ -771,12 +679,13 @@ export default function DailyAttendance() {
     if (problems.length === 0) setConfirmOpen(true);
   };
 
+  const alreadyEmailed = (id) => ['sent', 'demo', 'pending'].includes(emailStatus[id]);
   const emailNote = (() => {
-    const newlyAbsent = students.filter((s) => statuses[s.id] === 'absent' && emailStatus[s.id] !== 'sent').length;
+    const newlyAbsent = students.filter((s) => statuses[s.id] === 'absent' && !alreadyEmailed(s.id)).length;
     if (counts.absent === 0) return 'No student is marked absent, so no emails will be sent.';
     if (newlyAbsent === 0) return 'Everyone marked absent has already been emailed. No new emails will be sent.';
     const already = counts.absent - newlyAbsent;
-    return `After saving, an absence email will be sent to ${newlyAbsent} student${newlyAbsent > 1 ? 's' : ''}${
+    return `After saving, an absence email will be sent to the parents of ${newlyAbsent} student${newlyAbsent > 1 ? 's' : ''}${
       already ? `. ${already} already notified earlier will not be emailed again.` : '.'
     }`;
   })();
@@ -785,46 +694,30 @@ export default function DailyAttendance() {
     setSaving(true);
     const wasEdit = Boolean(existing);
     try {
-      const payload = {
-        classId,
-        divisionId,
-        subjectId,
-        lectureId,
-        date,
+      const res = await markAttendance({
+        slotId: lectureId,
+        lectureDate: date,
         records: students.map((s) => ({ studentId: s.id, status: statuses[s.id] })),
-      };
-      const res = await api.save({ payload, existingId: existing?.id });
-      hadExisting.current = true;
-      setExisting({ id: res.id });
-      setBaseline(res.statuses && Object.keys(res.statuses).length ? res.statuses : { ...statuses });
-      setEmailStatus(res.notifications || {});
+        mode: wasEdit ? 'update' : 'create',
+      });
       setConfirmOpen(false);
       setAttempted(false);
-
-      const sum = res.emailSummary || { sent: 0, pending: 0, failed: 0, alreadyNotified: 0 };
-      const parts = [];
-      if (counts.absent === 0) parts.push('No students were absent, so no emails were needed.');
-      else {
-        if (sum.sent) parts.push(`${sum.sent} absence email${sum.sent > 1 ? 's' : ''} sent`);
-        if (sum.pending) parts.push(`${sum.pending} email${sum.pending > 1 ? 's' : ''} pending`);
-        if (sum.failed) parts.push(`${sum.failed} email${sum.failed > 1 ? 's' : ''} failed`);
-        if (sum.alreadyNotified) parts.push(`${sum.alreadyNotified} already notified earlier`);
-      }
+      const absent = (res.records || []).filter((r) => r.status === 'absent').length;
+      const emails = absent === 0 ? 'No students were absent, so no emails were needed.' : describeEmails(res.emailSummary);
       setNotice({
         type: 'success',
         title: wasEdit ? 'Attendance updated successfully' : 'Attendance saved successfully',
-        text: `${subjectName}, ${lecture?.name} on ${formatLong(date)}. ${
-          parts.length ? parts.join(' · ') + (counts.absent === 0 ? '' : '.') : ''
-        }`.trim(),
+        text: `${subjectName}, ${lecture?.name} on ${formatLong(date)}. ${emails}${emails && absent ? '.' : ''}`.trim(),
       });
+      setRefreshTick((t) => t + 1); // show what the database now holds
     } catch (err) {
       setConfirmOpen(false);
-      if (err.status === 409) {
+      if (httpStatus(err) === 409 && errorCode(err) === 'ATTENDANCE_EXISTS') {
         setRefreshTick((t) => t + 1); // load the record that already exists so it can be edited
         setNotice({
           type: 'error',
           title: 'Attendance already exists for this lecture',
-          text: 'We loaded the saved record. Make your changes and update it instead.',
+          text: 'Someone saved it a moment ago. We loaded the saved record. Make your changes and update it instead.',
         });
       } else {
         setNotice({ type: 'error', title: 'Attendance was not saved', text: err.message });
@@ -838,9 +731,14 @@ export default function DailyAttendance() {
     if (!existing) return;
     setRetrying(true);
     try {
-      const rec = await api.retry(existing.id);
-      setEmailStatus(rec.notifications || {});
-      setNotice({ type: 'success', title: 'Retried failed emails', text: 'The notification status has been refreshed.' });
+      const res = await retryAbsenceEmails(existing.id);
+      setEmailStatus(toEmailStatus(res.notifications));
+      setEmailReasons(toEmailReasons(res.notifications));
+      setNotice(
+        res.retried
+          ? { type: 'success', title: 'Retried failed emails', text: `${describeEmails(res.emailSummary)}.` }
+          : { type: 'success', title: 'Nothing to retry', text: 'There are no failed emails for students who are still absent.' },
+      );
     } catch (err) {
       setNotice({ type: 'error', title: 'Could not retry emails', text: err.message });
     } finally {
@@ -879,13 +777,6 @@ export default function DailyAttendance() {
         </div>
       </section>
 
-      {demo && (
-        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          Showing sample data because the attendance API is not connected yet. Nothing is stored and no emails are sent.
-        </p>
-      )}
-
       {notice && <Notice notice={notice} innerRef={noticeRef} onClose={() => setNotice(null)} />}
 
       {/* 2. Lecture details */}
@@ -904,6 +795,7 @@ export default function DailyAttendance() {
             onChange={(v) => {
               setClassId(v);
               setSubjectId('');
+              setLectureId('');
             }}
           />
           <SelectField
@@ -912,8 +804,11 @@ export default function DailyAttendance() {
             placeholder="Choose division"
             value={divisionId}
             error={flag('division')}
-            options={options.divisions.map((d) => ({ value: d.id, label: d.name }))}
-            onChange={setDivisionId}
+            options={divisionOptions}
+            onChange={(v) => {
+              setDivisionId(v);
+              setLectureId('');
+            }}
           />
           <SelectField
             id="att-subject"
@@ -923,15 +818,18 @@ export default function DailyAttendance() {
             error={flag('subject')}
             disabled={!classId}
             options={subjectOptions}
-            onChange={setSubjectId}
+            onChange={(v) => {
+              setSubjectId(v);
+              setLectureId('');
+            }}
           />
           <SelectField
             id="att-lecture"
             label="Select lecture"
-            placeholder="Choose lecture"
+            placeholder={subjectId && lectureOptions.length === 0 ? 'No lecture on this day' : 'Choose lecture'}
             value={lectureId}
             error={flag('lecture')}
-            options={options.lectures.map((l) => ({ value: l.id, label: `${l.name} (${l.time})` }))}
+            options={lectureOptions}
             onChange={setLectureId}
           />
           <div>
@@ -1056,6 +954,9 @@ export default function DailyAttendance() {
                 {emailCounts.sent} sent
                 {emailCounts.pending ? ` · ${emailCounts.pending} pending` : ''}
                 {emailCounts.failed ? ` · ${emailCounts.failed} failed` : ''}
+                {emailNotConfigured ? ' (email is not configured on the server)' : ''}
+                {emailCounts.demo ? ` · ${emailCounts.demo} demo, not sent` : ''}
+                {emailCounts.noEmail ? ` · ${emailCounts.noEmail} without parent email` : ''}
               </span>
               {emailCounts.failed > 0 && (
                 <button
@@ -1088,9 +989,11 @@ export default function DailyAttendance() {
           <div className="flex flex-col items-center gap-2 border-t border-slate-100 px-6 py-14 text-center">
             <Users className="h-10 w-10 text-slate-300" />
             <p className="text-sm text-slate-500">
-              {classId && divisionId
-                ? 'No students found for this division.'
-                : 'Pick a class and division to see the student list.'}
+              {optionsLoaded && options.lectures.length === 0
+                ? 'No lectures are assigned to you in the timetable yet.'
+                : lectureId && date
+                  ? 'No students found for this division.'
+                  : 'Pick a class and division to see the student list.'}
             </p>
           </div>
         ) : filtered.length === 0 ? (
@@ -1104,7 +1007,7 @@ export default function DailyAttendance() {
                 key={s.id}
                 student={s}
                 status={statuses[s.id]}
-                emailStatus={emailStatus[s.id]}
+                emailStatus={baseline[s.id] === 'absent' ? emailStatus[s.id] : undefined}
                 onChange={setStatus}
               />
             ))}

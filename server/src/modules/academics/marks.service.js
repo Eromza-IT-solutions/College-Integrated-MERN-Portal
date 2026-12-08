@@ -4,6 +4,7 @@ import Timetable from '../../models/Timetable.js';
 import { AUDIT_OUTCOME, REVIEW_STATUS, ROLES } from '../../utils/constants.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { scopeFilter } from '../../utils/scope.js';
+import { sectionProgramFilter } from '../../utils/sectionScope.js';
 import { auditSafe } from '../../services/auditService.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
 
@@ -47,7 +48,10 @@ async function submitMarks(req, { ids }) {
 // cannot approve marks of a department the HOD does not belong to.
 async function decideMarks(req, { ids, approve, note }) {
   const actor = getActor(req);
-  const { decided } = await Marks.decideMany(ids, { approve, byUserId: actor.id, note, departmentId: actor.departmentId });
+  // A U.G. / P.G. HOD decides only marks of their own section's programs; the rest count as skipped.
+  const sectionFilter = await sectionProgramFilter(req);
+  const allowedIds = sectionFilter.programId ? (await Marks.distinct('_id', { _id: { $in: ids }, ...sectionFilter })) : ids;
+  const { decided } = await Marks.decideMany(allowedIds, { approve, byUserId: actor.id, note, departmentId: actor.departmentId });
   const result = { decided, skipped: ids.length - decided };
   await auditSafe(req, {
     action: approve ? 'marksApproved' : 'marksReturned', entityType: 'marks',
@@ -70,7 +74,7 @@ async function markScope(req) {
     return { studentId: student._id, status: REVIEW_STATUS.APPROVED };
   }
   if (actor.role === ROLES.EXAM_ADMIN) return { status: REVIEW_STATUS.APPROVED };
-  return scopeFilter(req, { ownerField: 'enteredByUserId' });
+  return { ...scopeFilter(req, { ownerField: 'enteredByUserId' }), ...(await sectionProgramFilter(req)) };
 }
 
 async function listMarks(req, q) {

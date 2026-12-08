@@ -45,7 +45,7 @@ const rateLimits = () => mongoose.connection.collection('rate_limits');
 
 const newUser = (extra = {}) => {
   counterN += 1;
-  return User.create({ fullName: `Sec Person ${counterN}`, email: `sec${counterN}@demo.example`, passwordHash: hash, role: 'student', status: 'active', ...extra });
+  return User.create({ fullName: `Sec Person ${counterN}`, email: `sec${counterN}@student-mail.in`, passwordHash: hash, role: 'student', status: 'active', ...extra });
 };
 const login = (identifier, password, { app = testApp(), ip } = {}) => {
   const r = request(app).post('/api/v1/auth/login');

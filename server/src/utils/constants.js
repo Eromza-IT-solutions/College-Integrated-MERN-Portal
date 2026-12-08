@@ -70,6 +70,25 @@ export const TEACHER_STATUS = Object.freeze({
 // Roles that must belong to a department.
 export const DEPARTMENT_ROLES = [ROLES.TEACHER, ROLES.HOD];
 
+// Roles the Super Admin may create directly (Manage Users). Teacher and HOD accounts come ONLY from staff registration.
+export const ADMIN_CREATABLE_ROLES = Object.freeze([ROLES.WEBSITE_ADMIN, ROLES.ADMISSION_ADMIN, ROLES.EXAM_ADMIN, ROLES.SUPER_ADMIN]);
+
+// Staff self-registration (Teacher / HOD). Stored in User.registration; absent on accounts made any other way.
+//   otpPending        form sent, the emailed codes are not confirmed yet (cannot sign in)
+//   awaitingApproval  codes confirmed, waiting for the approver (teacher -> HOD of the department, HOD -> Super Admin)
+//   approved          account active
+//   rejected          refused by the approver (cannot sign in; the person may register again)
+export const REGISTRATION_STATE = Object.freeze({
+  OTP_PENDING: 'otpPending',
+  AWAITING_APPROVAL: 'awaitingApproval',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+});
+export const REGISTRATION_STATE_VALUES = Object.values(REGISTRATION_STATE);
+// "User type" choices of the registration form that create an account. Academic / non-teaching staff have no role yet.
+export const STAFF_REGISTRATION_ROLES = Object.freeze([ROLES.TEACHER, ROLES.HOD]);
+export const STAFF_REGISTRATION_RULES = Object.freeze({ otpMinutes: 30, otpMaxAttempts: 5, resendSeconds: 30, minAgeYears: 18 });
+
 // ---- Admission (values copied from the college admission portal's dropdowns) ----
 export const ADMISSION_TYPES = Object.freeze(["Provisional"]);
 export const DIVISION_TYPES = Object.freeze(["P.N.G.", "Grantable"]); // Grantable is for girls only (college fee sheet)
@@ -263,3 +282,27 @@ export const ENQUIRY_STATUS_VALUES = Object.values(ENQUIRY_STATUS);
 export const REVALUATION_STATUS = Object.freeze({ SUBMITTED: 'submitted', APPROVED: 'approved', REJECTED: 'rejected' });
 export const REVALUATION_STATUS_VALUES = Object.values(REVALUATION_STATUS);
 export const REVALUATION_FEE_PAISE = 50000; // ₹500 per subject (shown on the Revaluation page)
+
+// Absence emails to a student's parent, one per student per lecture (timetable slot + date).
+//   pending   -> being sent right now
+//   sent      -> the email server accepted it
+//   demo      -> demo address: printed in the server console, never sent
+//   failed    -> could not be sent (see reason); the teacher can retry
+//   skipped   -> no parent email on record
+//   cancelled -> the student is no longer marked absent
+export const ABSENCE_EMAIL_STATUS = Object.freeze({
+  PENDING: 'pending', SENT: 'sent', DEMO: 'demo', FAILED: 'failed', SKIPPED: 'skipped', CANCELLED: 'cancelled',
+});
+export const ABSENCE_EMAIL_STATUS_VALUES = Object.values(ABSENCE_EMAIL_STATUS);
+export const ABSENCE_EMAIL_RULES = Object.freeze({ concurrency: 5, stuckAfterMinutes: 10 });
+
+// Academic section of a Teacher / HOD: which programs they work with. Chosen on the staff registration form.
+// An account without a value (staff created before sections existed) is treated as ALL.
+export const STAFF_SECTION = Object.freeze({ ALL: 'ALL', UG: 'UG', PG: 'PG' });
+export const STAFF_SECTION_VALUES = Object.values(STAFF_SECTION);
+export const STAFF_SECTION_LABELS = Object.freeze({ ALL: 'All Sections', UG: 'U.G.', PG: 'P.G.' });
+// Which program levels belong to each section (see PROGRAM_LEVELS).
+export const SECTION_LEVELS = Object.freeze({
+  UG: Object.freeze(['Undergraduate', 'UG Diploma', 'Certificate Course']),
+  PG: Object.freeze(['Post Graduate', 'PG Diploma', 'Ph.D.', 'Post-Doctoral']),
+});

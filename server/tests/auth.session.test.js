@@ -83,7 +83,7 @@ describe('GET /auth/me', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.user).toEqual({
       id: String(users.student._id), fullName: 'Student Person', email: 'student@demo.example',
-      role: 'student', departmentId: null, mustChangePassword: false,
+      role: 'student', departmentId: null, academicSection: null, mustChangePassword: false,
     });
     expect(res.body.data.permissions.length).toBeGreaterThan(0);
     expect(res.headers['cache-control']).toBe('no-store');

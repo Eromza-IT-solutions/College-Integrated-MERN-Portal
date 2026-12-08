@@ -85,6 +85,25 @@ describe('GET /timetable/reference', () => {
     expect(res.body.data.teachers).toEqual([]);
   });
 
+  test('each class lists its years of study (F.Y., S.Y., T.Y.) with their two semesters', async () => {
+    const res = await request(hodA()).get('/timetable/reference');
+    const prog = res.body.data.programs.find((p) => String(p._id) === String(w.progA._id));
+    expect(prog.years).toEqual([
+      { year: 1, label: 'F.Y.', semesters: [1, 2] },
+      { year: 2, label: 'S.Y.', semesters: [3, 4] },
+      { year: 3, label: 'T.Y.', semesters: [5, 6] },
+    ]);
+  });
+
+  test('a lecture in a semester the class does not have is refused (400)', async () => {
+    const res = await request(hodA()).post('/timetable').send({
+      academicYearId: String(w.year._id), programId: String(w.progA._id), semester: 7, division: 'A',
+      subjectId: String(w.subject1._id), teacherUserId: String(w.teacher1._id), dayOfWeek: 6, period: 9,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toMatch(/Semester 7 is not part of/);
+  });
+
   test('with a class: its subjects and the department teachers', async () => {
     const res = await request(hodA()).get(`/timetable/reference?programId=${w.progA._id}&semester=1`);
     expect(res.status).toBe(200);
@@ -92,13 +111,13 @@ describe('GET /timetable/reference', () => {
     expect(res.body.data.teachers.map((t) => String(t._id))).toContain(String(w.teacher1._id));
   });
 
-  test("another department's HOD does not see this class; the Super Admin does", async () => {
+  test("another department's HOD does not see this class; the Super Admin cannot use the timetable form", async () => {
     const other = await request(hodB()).get(`/timetable/reference?programId=${w.progA._id}`);
     expect(other.status).toBe(200);
     expect(other.body.data.programs.map((p) => String(p._id))).not.toContain(String(w.progA._id));
     expect(other.body.data.subjects).toEqual([]);
     const sa = await request(superAdmin()).get(`/timetable/reference?programId=${w.progA._id}`);
-    expect(sa.body.data.subjects.length).toBeGreaterThan(0);
+    expect(sa.status).toBe(403);
   });
 
   test('a bad programId is 400', async () => {

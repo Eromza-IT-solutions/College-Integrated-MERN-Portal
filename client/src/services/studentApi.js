@@ -49,14 +49,22 @@ export async function fetchAttendanceRecords(params = {}) {
   return dataOf(response);
 }
 
-export async function fetchTimetable({ programId, semester, division } = {}) {
+export async function fetchTimetable({ programId, semester, division, academicYearId } = {}) {
   if (applicantMode) return [];
   const params = { limit: 100 };
+  if (academicYearId) params.academicYearId = academicYearId;
   if (programId) params.programId = programId;
   if (semester) params.semester = semester;
   if (division) params.division = division;
 
   const response = await http.get("/timetable", { params });
+  return dataOf(response);
+}
+
+// Academic years the student can open in the timetable (current year plus years they were enrolled in).
+export async function fetchTimetableYears() {
+  if (applicantMode) return { years: [], currentYearId: null };
+  const response = await http.get("/timetable/years");
   return dataOf(response);
 }
 

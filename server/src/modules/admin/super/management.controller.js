@@ -1,4 +1,5 @@
 import asyncHandler from '../../../utils/asyncHandler.js';
+import AppError from '../../../utils/AppError.js';
 import AuditLog from '../../../models/AuditLog.js';
 import { AUDIT_OUTCOME } from '../../../utils/constants.js';
 import * as s from './management.service.js';
@@ -6,7 +7,7 @@ import {
   listQuery, userListQuery, userCreateBody, userUpdateBody,
   departmentBody, departmentUpdateBody, academicYearBody, academicYearUpdateBody,
   programBody, programUpdateBody, programListQuery, subjectBody, subjectUpdateBody, subjectListQuery,
-  feeStructureBody, feeStructureUpdateBody, teacherBody, teacherUpdateBody,
+  feeStructureBody, feeStructureUpdateBody, teacherUpdateBody,
   idParam, parse,
 } from './management.validation.js';
 
@@ -55,10 +56,9 @@ export const listTeachers = asyncHandler(async (req, res) => {
   send(req, res, result.items, 200, paged(result));
 });
 
-export const createTeacher = asyncHandler(async (req, res) => {
-  const teacher = await s.createTeacher(parse(teacherBody, req.body));
-  await audit(req, 'teacherCreated', 'teacher', teacher._id, { userId: teacher.userId });
-  send(req, res, teacher, 201);
+// Teacher and HOD accounts come only from staff registration + approval; nobody can create them directly.
+export const createTeacher = asyncHandler(async () => {
+  throw new AppError('Teacher and HOD accounts cannot be created here. They are created through Teacher / HOD Registration and its approval.', 403, undefined, 'STAFF_CREATION_DISABLED');
 });
 
 export const updateTeacher = asyncHandler(async (req, res) => {

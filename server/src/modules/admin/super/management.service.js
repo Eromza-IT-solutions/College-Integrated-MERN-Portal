@@ -7,12 +7,15 @@ import AcademicYear from '../../../models/AcademicYear.js';
 import Counter from '../../../models/Counter.js';
 import Program from '../../../models/Program.js';
 import Subject from '../../../models/Subject.js';
+import Timetable from '../../../models/Timetable.js';
 import FeeStructure from '../../../models/FeeStructure.js';
 import { hashPassword } from '../../../utils/password.js';
 import { validatePassword } from '../../../utils/passwordPolicy.js';
-import { ROLES, USER_STATUS, TEACHER_STATUS, ACADEMIC_YEAR_STATUS } from '../../../utils/constants.js';
+import { ROLES, USER_STATUS, TEACHER_STATUS, ACADEMIC_YEAR_STATUS, ADMIN_CREATABLE_ROLES, REGISTRATION_STATE, DEPARTMENT_ROLES, STAFF_SECTION_LABELS } from '../../../utils/constants.js';
 import { getActor } from '../../../middleware/requirePermission.js';
 import { scopeFilter, isInScope } from '../../../utils/scope.js';
+import { sectionStaffFilter, levelsOf, normalizeSection } from '../../../utils/sectionScope.js';
+import { activeHodsOf } from '../../staffRegistration/staffRegistration.service.js';
 
 const notFound = (what) => new AppError(`${what} not found`, 404, undefined, 'NOT_FOUND');
 const blank = (value) => (value === '' ? undefined : value);
@@ -62,9 +65,10 @@ async function newPassword(password, email) {
 }
 
 // ---- users ----
-export const listUsers = (req, query) => list(
+// A U.G. / P.G. HOD sees only the staff of their department whose section overlaps their own.
+export const listUsers = async (req, query) => list(
   User,
-  scoped(userFilter(query), scopeFilter(req, { ownerField: '_id' })),
+  scoped(userFilter(query), { ...scopeFilter(req, { ownerField: '_id' }), ...(await sectionStaffFilter(req, '_id')) }),
   query,
   ['fullName', 'email'],
   { createdAt: -1 }
@@ -92,11 +96,44 @@ export async function updateUser(req, id, body) {
   const actor = getActor(req);
   const user = mongoose.isValidObjectId(id) ? await User.findById(id) : null;
   if (!user || !isInScope(req, user, { ownerField: '_id' })) throw notFound('User');
+  // The academic section limits what a Teacher / HOD can reach, so only the Super Admin (scope all) changes it.
+  if (body.academicSection !== undefined) {
+    if (req.permission.scope !== 'all') throw new AppError('Only the Super Admin can change the academic section.', 403, [{ field: 'academicSection', message: 'Not allowed' }], 'FORBIDDEN');
+    if (!DEPARTMENT_ROLES.includes(user.role)) throw new AppError('Only Teachers and HODs have an academic section.', 400, [{ field: 'academicSection', message: 'Not a Teacher or HOD' }], 'VALIDATION_ERROR');
+    const changed = normalizeSection(body.academicSection) !== normalizeSection(user.academicSection);
+    // Lectures the person still teaches must stay inside the new section. Nothing is moved or deleted here
+    // (timetable, attendance and marks stay as they are); the Super Admin / HOD reassigns those lectures first.
+    const levels = changed ? levelsOf(body.academicSection) : null;
+    if (levels) {
+      const outsidePrograms = await Program.distinct('_id', { level: { $nin: levels } });
+      const outside = await Timetable.countDocuments({ teacherUserId: user._id, isActive: true, programId: { $in: outsidePrograms } });
+      if (outside) {
+        throw new AppError(
+          `${user.fullName} still teaches ${outside} active lecture${outside === 1 ? '' : 's'} outside ${STAFF_SECTION_LABELS[body.academicSection]}. Give those lectures to another teacher in the timetable first.`,
+          409, [{ field: 'academicSection', message: 'Has lectures in another section' }], 'SECTION_HAS_LECTURES'
+        );
+      }
+    }
+    if (changed && user.role === ROLES.HOD && user.status === USER_STATUS.ACTIVE) {
+      const department = await Department.findById(user.departmentId).lean();
+      const clash = department ? (await activeHodsOf(department, body.academicSection)).filter((h) => String(h._id) !== String(user._id)) : [];
+      if (clash.length) throw new AppError('Another approved Head of Department of this department already covers that section.', 409, [{ field: 'academicSection', message: 'Section already has an HOD' }], 'DEPARTMENT_HAS_HOD');
+    }
+    user.academicSection = body.academicSection;
+  }
   if (req.permission.scope !== 'all' && (body.role !== undefined || body.status !== undefined)) {
     throw new AppError('You cannot change your own role or status.', 400, undefined, 'SELF_CHANGE_BLOCKED');
   }
   if (String(user._id) === actor.id && (body.role !== undefined || body.status !== undefined)) {
     throw new AppError('You cannot change your own role or status.', 400, undefined, 'SELF_CHANGE_BLOCKED');
+  }
+  // Only admin accounts can be moved between admin roles. Teacher, HOD, student and applicant roles never change here.
+  if (body.role !== undefined && body.role !== user.role && !ADMIN_CREATABLE_ROLES.includes(user.role)) {
+    throw new AppError('The role of this account cannot be changed here.', 400, [{ field: 'role', message: 'Only admin accounts can change role' }], 'ROLE_CHANGE_BLOCKED');
+  }
+  // A Teacher / HOD registration becomes active only through Approve (staff registrations), never by setting the status.
+  if (body.status === USER_STATUS.ACTIVE && user.registration && user.registration.state !== REGISTRATION_STATE.APPROVED) {
+    throw new AppError('This registration has not been approved. Use Approve or Reject on the registration request.', 409, [{ field: 'status', message: 'Approve the registration instead' }], 'REGISTRATION_NOT_APPROVED');
   }
   for (const key of ['fullName', 'email', 'role', 'status']) if (body[key] !== undefined) user[key] = body[key];
   if (body.mobile !== undefined) user.mobile = blank(body.mobile);
@@ -122,48 +159,16 @@ export async function deactivateUser(id, actorId) {
 }
 
 // ---- teachers ----
-export const listTeachers = (req, query) => list(
+export const listTeachers = async (req, query) => list(
   Teacher,
-  scopeFilter(req, { ownerField: 'userId', departmentField: 'departmentId' }),
+  { ...scopeFilter(req, { ownerField: 'userId', departmentField: 'departmentId' }), ...(await sectionStaffFilter(req, 'userId')) },
   query,
   ['employeeNumber', 'designation'],
   { createdAt: -1 }
 );
 
-export async function createTeacher(body) {
-  await mustExist(Department, body.departmentId, 'Department');
-  const passwordHash = await newPassword(body.password, body.email);
-  let user;
-  try {
-    user = await User.create({
-      fullName: body.fullName,
-      email: body.email,
-      mobile: blank(body.mobile),
-      passwordHash,
-      role: body.role,
-      departmentId: body.departmentId,
-      status: USER_STATUS.ACTIVE,
-      emailVerifiedAt: new Date(),
-      mustChangePassword: true,
-    });
-    return await Teacher.create({
-      userId: user._id,
-      employeeNumber: body.employeeNumber,
-      departmentId: body.departmentId,
-      designation: body.designation,
-      phone: blank(body.phone),
-      joiningDate: body.joiningDate,
-      status: TEACHER_STATUS.ACTIVE,
-    });
-  } catch (err) {
-    if (user) await User.deleteOne({ _id: user._id }).catch(() => {});
-    throw duplicate(err, {
-      email: 'That email address is already used.',
-      mobile: 'That mobile number is already used.',
-      employeeNumber: 'That employee number is already used.',
-    });
-  }
-}
+// Teacher and HOD accounts are NEVER created here: they come only from staff registration
+// (POST /auth/staff-register) and its approval (/staff-registrations). See modules/staffRegistration.
 
 export async function updateTeacher(req, id, body) {
   const teacher = mongoose.isValidObjectId(id) ? await Teacher.findById(id) : null;
@@ -172,17 +177,16 @@ export async function updateTeacher(req, id, body) {
     const outside = Object.keys(body).filter((key) => !SELF_TEACHER_FIELDS.has(key));
     if (outside.length) throw new AppError('You can change only your own contact details.', 403, outside.map((field) => ({ field, message: 'Not allowed' })), 'FORBIDDEN');
   }
+  // The role and department come from the approved registration; nobody reassigns them here.
+  const locked = ['role', 'departmentId'].filter((key) => body[key] !== undefined);
+  if (locked.length) {
+    throw new AppError('The role and department of a teacher come from their approved registration and cannot be changed here.', 403, locked.map((field) => ({ field, message: 'Not allowed' })), 'FORBIDDEN');
+  }
   const user = await User.findById(teacher.userId);
   if (!user) throw notFound('User');
 
   for (const key of ['fullName', 'email']) if (body[key] !== undefined) user[key] = body[key];
   if (body.mobile !== undefined) user.mobile = blank(body.mobile);
-  if (body.role !== undefined) user.role = body.role;
-  if (body.departmentId !== undefined) {
-    await mustExist(Department, body.departmentId, 'Department');
-    user.departmentId = body.departmentId;
-    teacher.departmentId = body.departmentId;
-  }
   for (const key of ['employeeNumber', 'designation', 'joiningDate', 'status']) if (body[key] !== undefined) teacher[key] = body[key];
   if (body.phone !== undefined) teacher.phone = blank(body.phone);
 
@@ -212,7 +216,9 @@ export async function deactivateTeacher(id) {
 export const listDepartments = (query) => list(Department, query.isActive === undefined ? {} : { isActive: query.isActive }, query, ['code', 'name'], { code: 1 });
 
 export async function createDepartment(body) {
-  if (body.hodUserId) await checkHod(body.hodUserId, body._id);
+  if (body.hodUserId) {
+    throw new AppError('A new department has no HOD yet. The HOD registers for the department and is approved by the Super Admin.', 400, [{ field: 'hodUserId', message: 'Not allowed on create' }], 'INVALID_HOD');
+  }
   try {
     return await Department.create(body);
   } catch (err) {
@@ -222,8 +228,8 @@ export async function createDepartment(body) {
 
 async function checkHod(hodUserId, departmentId) {
   const user = mongoose.isValidObjectId(hodUserId) ? await User.findById(hodUserId) : null;
-  if (!user || user.role !== ROLES.HOD) throw new AppError('The HOD must be a user with the Head of Department role.', 400, [{ field: 'hodUserId', message: 'Choose a Head of Department user' }], 'INVALID_HOD');
-  if (departmentId && user.departmentId && String(user.departmentId) !== String(departmentId)) {
+  if (!user || user.role !== ROLES.HOD || user.status !== USER_STATUS.ACTIVE) throw new AppError('The HOD must be an approved, active Head of Department.', 400, [{ field: 'hodUserId', message: 'Choose an approved Head of Department' }], 'INVALID_HOD');
+  if (!user.departmentId || String(user.departmentId) !== String(departmentId)) {
     throw new AppError('The HOD belongs to another department.', 400, [{ field: 'hodUserId', message: 'The HOD belongs to another department' }], 'INVALID_HOD');
   }
   return user;

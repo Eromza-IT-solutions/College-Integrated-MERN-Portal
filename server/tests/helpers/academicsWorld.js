@@ -51,7 +51,7 @@ function appFor(user) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    if (user) req.user = { id: String(user.id || user._id), role: user.role, departmentId: user.departmentId ? String(user.departmentId) : null };
+    if (user) req.user = { id: String(user.id || user._id), role: user.role, departmentId: user.departmentId ? String(user.departmentId) : null, academicSection: user.academicSection || null };
     next();
   });
   app.use('/timetable', timetableRoutes);

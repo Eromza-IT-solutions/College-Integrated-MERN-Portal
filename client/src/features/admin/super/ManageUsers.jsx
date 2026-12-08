@@ -1,4 +1,6 @@
 import { ROLE_LABELS, ROLE_KEYS, STAFF_ROLE_KEYS, listUsers, createUser, updateUser, deactivateUser, temporaryPassword } from "../../../services/userAdminApi";
+import { listStaffRegistrations, approveStaffRegistration, rejectStaffRegistration } from "../../../services/staffRegistrationService";
+import { listDepartments } from "../../../services/catalogService";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
@@ -45,13 +47,24 @@ const ADMIN_STYLE = { badge: "bg-[#14234b]/10 text-[#14234b]", avatar: "from-[#1
 const FACULTY_STYLE = { badge: "bg-[#0f9488]/10 text-[#0f9488]", avatar: "from-[#0f9488] to-[#34c3b6]", bar: "#0f9488" };
 const STUDENT_STYLE = { badge: "bg-[#d99a00]/15 text-[#946500]", avatar: "from-[#e0a800] to-[#f7d23a]", bar: "#f2c200" };
 
-const toRow = (u) => ({
+// Teacher / HOD self-registrations: waiting for approval -> "Pending", refused -> "Rejected".
+const REGISTRATION_STATUS = { awaitingApproval: "Pending", rejected: "Rejected" };
+
+// Academic section of Teacher / HOD accounts (saved as ALL / UG / PG). Accounts without one count as All Sections.
+const SECTION_LABELS = { ALL: "All Sections", UG: "U.G.", PG: "P.G." };
+const SECTION_ROLE_KEYS = ["teacher", "hod"];
+
+const toRow = (u, departments = new Map(), departmentNames = new Map()) => ({
   _id: u._id,
   id: `U-${String(u._id).slice(-6).toUpperCase()}`,
   name: u.fullName || "",
   email: u.email || "",
   role: ROLE_LABELS[u.role] || u.role,
-  status: u.status === "active" ? "Active" : "Inactive",
+  roleKey: u.role,
+  registrationState: u.registration?.state || null,
+  department: departments.get(String(u._id)) || departmentNames.get(String(u.departmentId)) || "",
+  academicSection: SECTION_ROLE_KEYS.includes(u.role) ? (SECTION_LABELS[u.academicSection] ? u.academicSection : "ALL") : null,
+  status: REGISTRATION_STATUS[u.registration?.state] || (u.status === "active" ? "Active" : "Inactive"),
 });
 
 const ROLE_STYLE = {
@@ -154,16 +167,17 @@ function Modal({ title, onClose, children }) {
 
 function StatusBadge({ status, onClick }) {
   const active = status === "Active";
+  const pending = status === "Pending";
   return (
     <button
       onClick={onClick}
-      title={`Click to mark ${active ? "Inactive" : "Active"}`}
-      aria-label={`${status}. Click to mark ${active ? "inactive" : "active"}`}
+      title={pending ? "Registration waiting for approval" : status === "Rejected" ? "Registration rejected" : `Click to mark ${active ? "Inactive" : "Active"}`}
+      aria-label={pending || status === "Rejected" ? `${status} registration` : `${status}. Click to mark ${active ? "inactive" : "active"}`}
       className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold transition hover:ring-2 ${
-        active ? "bg-[#e3f3e8] text-[#1f7a46] hover:ring-[#1f9d55]/30" : "bg-[#fde8e4] text-[#c2362b] hover:ring-[#e0473b]/30"
+        active ? "bg-[#e3f3e8] text-[#1f7a46] hover:ring-[#1f9d55]/30" : pending ? "bg-[#fff4d6] text-[#946500] hover:ring-[#d99a00]/30" : "bg-[#fde8e4] text-[#c2362b] hover:ring-[#e0473b]/30"
       }`}
     >
-      <span className={`h-2 w-2 rounded-full ${active ? "bg-[#1f9d55]" : "bg-[#e0473b]"}`} />
+      <span className={`h-2 w-2 rounded-full ${active ? "bg-[#1f9d55]" : pending ? "bg-[#d99a00]" : "bg-[#e0473b]"}`} />
       {status}
     </button>
   );
@@ -231,6 +245,16 @@ function UserForm({ mode, initial, users, onSave, onClose }) {
             </div>
           </div>
         </div>
+        {initial?.academicSection ? (
+          <div>
+            <label htmlFor="uf-section" className="mb-1.5 block text-xs font-semibold tracking-wide text-[#14234b] uppercase">Academic section</label>
+            <select id="uf-section" value={form.academicSection} onChange={(e) => set("academicSection", e.target.value)} className={`${input} ${ok}`}>
+              {Object.entries(SECTION_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
             Cancel
@@ -293,8 +317,16 @@ export default function ManageUsers() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    listUsers()
-      .then((rows) => { if (active) { setUsers(rows.map(toRow)); setLoadError(null); } })
+    // HOD registrations come with their department name (GET /staff-registrations, Super Admin scope).
+    Promise.all([listUsers(), listStaffRegistrations().catch(() => []), listDepartments().then((r) => r.rows).catch(() => [])])
+      .then(([rows, regs, depts]) => {
+        if (!active) return;
+        const departments = new Map(regs.map((r) => [String(r._id), r.departmentName]));
+        const departmentNames = new Map(depts.map((d) => [String(d._id), d.name]));
+        // Sign-ups that have not confirmed their email codes are not requests yet.
+        setUsers(rows.filter((u) => u.registration?.state !== "otpPending").map((u) => toRow(u, departments, departmentNames)));
+        setLoadError(null);
+      })
       .catch((error) => { if (active) { setUsers([]); setLoadError(error); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -306,6 +338,7 @@ export default function ManageUsers() {
       All: users.length,
       Active: users.filter((u) => u.status === "Active").length,
       Inactive: users.filter((u) => u.status === "Inactive").length,
+      Pending: users.filter((u) => u.status === "Pending").length,
       Students: users.filter((u) => u.role === "Student").length,
     }),
     [users]
@@ -346,7 +379,30 @@ export default function ManageUsers() {
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
 
+  // Registrations are decided with Approve / Reject (HODs here, teachers by their department's HOD).
+  const [rejectReason, setRejectReason] = useState("");
+  const [deciding, setDeciding] = useState(false);
+  const decideRegistration = async (u, approve) => {
+    setDeciding(true);
+    try {
+      if (approve) await approveStaffRegistration(u._id);
+      else await rejectStaffRegistration(u._id, rejectReason.trim());
+      toast(approve ? `${u.name} is approved and can now sign in as Head of Department.` : `${u.name}'s registration was rejected.`);
+      setModal(null);
+      setRejectReason("");
+      reload();
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      setDeciding(false);
+    }
+  };
+
   const toggleStatus = (u) => {
+    if (u.registrationState === "awaitingApproval" || u.registrationState === "rejected") {
+      if (u.roleKey === "hod") { setRejectReason(""); return setModal({ type: "view", user: u }); }
+      return toast(u.registrationState === "rejected" ? `${u.name}'s registration was rejected.` : `Teacher registrations are approved by the Head of the teacher's department.`);
+    }
     const status = u.status === "Active" ? "Inactive" : "Active";
     updateUser(u._id, { status: status === "Active" ? "active" : "deactivated" })
       .then(() => { setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, status } : x))); toast(`${u.name} is now ${status.toLowerCase()}.`); })
@@ -364,6 +420,8 @@ export default function ManageUsers() {
       } else {
         const body = { fullName: data.name, email: data.email, status: data.status === "Active" ? "active" : "deactivated" };
         if (STAFF_ROLES.includes(data.role) && STAFF_ROLES.includes(modal.user.role)) body.role = ROLE_KEYS[data.role];
+        // Teacher / HOD: send the section only when it changed (the server checks lectures and other HODs).
+        if (modal.user.academicSection && data.academicSection !== modal.user.academicSection) body.academicSection = data.academicSection;
         await updateUser(modal.user._id, body);
         toast(`${data.name} was updated.`);
       }
@@ -454,7 +512,7 @@ export default function ManageUsers() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter by status">
-                {["All", "Active", "Inactive"].map((s) => (
+                {["All", "Active", "Inactive", "Pending"].map((s) => (
                   <button
                     key={s}
                     onClick={() => setStatusF(s)}
@@ -671,15 +729,33 @@ export default function ManageUsers() {
             </span>
             <h3 className="mt-4 font-['Playfair_Display',serif] text-2xl font-bold text-[#14234b]">{modal.user.name}</h3>
             <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-slate-500"><Mail size={14} /> {modal.user.email}</p>
+            {modal.user.department && <p className="mt-1 text-sm text-slate-500">Department: <strong className="text-[#14234b]">{modal.user.department}</strong></p>}
+            {modal.user.academicSection && <p className="mt-1 text-sm text-slate-500">Academic section: <strong className="text-[#14234b]">{SECTION_LABELS[modal.user.academicSection]}</strong></p>}
             <div className="mt-5 grid grid-cols-3 gap-3 text-center">
               <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">ID</p><p className="mt-1 text-sm font-bold text-[#14234b]">{modal.user.id}</p></div>
               <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Role</p><p className="mt-1 text-sm font-bold text-[#14234b]">{modal.user.role}</p></div>
-              <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Status</p><p className={`mt-1 text-sm font-bold ${modal.user.status === "Active" ? "text-[#1f9d55]" : "text-[#e0473b]"}`}>{modal.user.status}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Status</p><p className={`mt-1 text-sm font-bold ${modal.user.status === "Active" ? "text-[#1f9d55]" : modal.user.status === "Pending" ? "text-[#946500]" : "text-[#e0473b]"}`}>{modal.user.status}</p></div>
             </div>
-            <div className="mt-6 flex justify-center gap-3">
-              <button onClick={() => setModal(null)} className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>
-              <button onClick={() => setModal({ type: "edit", user: modal.user })} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"><Pencil size={15} /> Edit</button>
-            </div>
+            {modal.user.registrationState === "awaitingApproval" && modal.user.roleKey === "hod" ? (
+              <>
+                <label className="mt-5 block text-left">
+                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-[#14234b] uppercase">Reason (if rejecting)</span>
+                  <input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} maxLength={500} placeholder="Optional reason sent to the applicant" className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10" />
+                </label>
+                <div className="mt-6 flex justify-center gap-3">
+                  <button onClick={() => setModal(null)} className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>
+                  <button disabled={deciding} onClick={() => decideRegistration(modal.user, false)} className="rounded-lg bg-[#e0473b] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#e0473b]/25 hover:bg-[#c2362b] disabled:opacity-60">Reject</button>
+                  <button disabled={deciding} onClick={() => decideRegistration(modal.user, true)} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"><CheckCircle2 size={15} /> Approve</button>
+                </div>
+              </>
+            ) : (
+              <div className="mt-6 flex justify-center gap-3">
+                <button onClick={() => setModal(null)} className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>
+                {!modal.user.registrationState || modal.user.registrationState === "approved" ? (
+                  <button onClick={() => setModal({ type: "edit", user: modal.user })} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"><Pencil size={15} /> Edit</button>
+                ) : null}
+              </div>
+            )}
           </div>
         </Modal>
       )}
