@@ -40,6 +40,17 @@ describe("Manage Applications", () => {
     expect(screen.queryByText("Edit")).not.toBeInTheDocument();
   });
 
+  it("shows every submitted detail in the View panel, not only the table columns", async () => {
+    renderPage(<ManageApplications />);
+    await openRow("Aarav Sharma", /view/i);
+
+    expect(await screen.findByText("Father's Full Name (As per documents)")).toBeInTheDocument();
+    expect(await screen.findByText("Ramesh Sharma")).toBeInTheDocument();
+    expect(screen.getByText("Last Attended Institute Name")).toBeInTheDocument();
+    expect(screen.getByText("City Junior College")).toBeInTheDocument();
+    expect(screen.getByText("Uploaded — photo.jpg (Pending)")).toBeInTheDocument();
+  });
+
   it("approves through the workflow: subjects first, then the form", async () => {
     renderPage(<ManageApplications />);
     await openRow("Aarav Sharma", /view/i);

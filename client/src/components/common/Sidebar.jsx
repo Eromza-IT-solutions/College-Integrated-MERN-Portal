@@ -71,7 +71,7 @@ export default function Sidebar({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4">
           <p
             className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 ${
               collapsed ? "lg:hidden" : ""

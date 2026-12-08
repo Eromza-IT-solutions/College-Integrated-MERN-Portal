@@ -87,7 +87,7 @@ export default function TeacherSidebar({ open = false, onClose, onLogout }) {
         <h2>Abeda Inamdar<span>Senior College</span></h2>
       </div>
 
-      <nav className="ts-nav">
+      <nav className="ts-nav sidebar-scroll">
         <ul>
           {TEACHER_MENU.map((item) => {
             const Icon = item.icon;
@@ -157,7 +157,7 @@ const css = `
 .ts-brand h2{margin:0;font:700 21px/1.25 'Playfair Display',Georgia,serif;color:#fff}
 .ts-brand h2 span{display:block;color:#e3b82b}
 
-.ts-nav{flex:1;overflow-y:auto;padding:10px 10px 12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.ts-nav{flex:1;overflow-y:auto;padding:10px 10px 12px}
 .ts-nav ul,.ts-sub{list-style:none;margin:0;padding:0}
 .ts-nav>ul{display:grid;gap:4px}
 

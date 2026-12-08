@@ -1,6 +1,7 @@
 import { ROLE_LABELS, ROLE_KEYS, STAFF_ROLE_KEYS, listUsers, createUser, updateUser, deactivateUser, temporaryPassword } from "../../../services/userAdminApi";
 import { listStaffRegistrations, approveStaffRegistration, rejectStaffRegistration } from "../../../services/staffRegistrationService";
 import { listDepartments } from "../../../services/catalogService";
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
@@ -297,12 +298,22 @@ function StatItem({ icon: Icon, label, value, hint, selected, onClick }) {
 
 /* ───────────── page ───────────── */
 export default function ManageUsers() {
+  const [searchParams] = useSearchParams();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [query, setQuery] = useState("");
   const [statusF, setStatusF] = useState("All");
-  const [roleF, setRoleF] = useState("All");
+  // A panel's Manage action deep-links here with ?role=<roleKey>; start with that role selected.
+  const [roleF, setRoleF] = useState(() => {
+    const roleKey = searchParams.get("role");
+    return roleKey && Object.prototype.hasOwnProperty.call(ROLE_LABELS, roleKey) ? ROLE_LABELS[roleKey] : "All";
+  });
+  // Keep the filter in step when the URL changes (e.g. another panel's Manage action or the sidebar link).
+  useEffect(() => {
+    const roleKey = searchParams.get("role");
+    setRoleF(roleKey && Object.prototype.hasOwnProperty.call(ROLE_LABELS, roleKey) ? ROLE_LABELS[roleKey] : "All");
+  }, [searchParams]);
   const [sort, setSort] = useState({ key: "id", dir: "asc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
