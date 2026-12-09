@@ -1,5 +1,8 @@
 import http from "./http";
-import { CLASSES, DEPARTMENTS, INITIAL_VALUES, setAdmissionClasses } from "../features/student/admission/AdmissionSchema";
+import {
+  CLASSES, DEPARTMENTS, DOCUMENT_RULES, INITIAL_VALUES, SUBJECT_GROUP_LABELS, docFieldId, docTypeOf, isDocField,
+  setAdmissionClasses, setDocumentRules,
+} from "../features/student/admission/AdmissionSchema";
 
 // The admission form of the student portal, for an applicant (registered, not admitted yet).
 // The server keeps one application per applicant: draft -> submitted -> approved -> fee paid -> admitted.
@@ -11,16 +14,26 @@ const rupees = (paise) => Math.round(Number(paise || 0)) / 100;
 const str = (value) => (value === undefined || value === null ? "" : String(value));
 const blank = (value) => value === undefined || value === null || String(value).trim() === "";
 
-// Form file field -> server document type.
-const DOC_FIELDS = {
-  docAadhaar: "aadhaar",
-  docAddress: "addressProof",
-  docLc: "originalLc",
-  docMark10: "marksheet10",
-  docMark12: "marksheet12",
-  photo: "photo",
-  signature: "signature",
-};
+/**
+ * The documents an applicant with these details must / may upload, from the server's document rules
+ * (the same rules the server checks on submit and when the documents are approved).
+ */
+export async function fetchDocumentRules({ casteCategory, feesCategory, hasGap } = {}) {
+  const params = { hasGap: hasGap ? "true" : "false" };
+  if (casteCategory) params.casteCategory = casteCategory;
+  if (feesCategory) params.feesCategory = feesCategory;
+  const data = dataOf(await http.get("/admissions/document-rules", { params }));
+  return data?.documents || [];
+}
+
+/** The subjects offered for a class in its first semester, grouped by NEP category. */
+export async function fetchOfferedSubjects(programId, yearOfStudy = 1) {
+  return dataOf(await http.get("/admissions/subjects", { params: { programId, yearOfStudy } })) || {};
+}
+
+// The chosen subjects as the server takes them: { major: [subjectId], ... }.
+const picksOf = (nep = {}) =>
+  Object.fromEntries(Object.keys(SUBJECT_GROUP_LABELS).map((group) => [group, (nep[group] || []).map((s) => s.id)]));
 
 // Arts / Commerce / Science: the section of a department, used for the subject group lists.
 function sectionOfDepartment(name = "") {
@@ -113,11 +126,18 @@ function fromServer(app, programName) {
   const e = app.lastExam || {};
   const pp = app.passport || {};
   const sub = app.subjects || {};
+  // The chosen subjects with their codes and names, as the server resolved them.
+  const nep = Object.fromEntries(
+    Object.entries(app.subjectChoices || {})
+      .filter(([, list]) => list?.length)
+      .map(([group, list]) => [group, list.map((x) => ({ id: String(x.id), code: x.code, name: x.name }))]),
+  );
   return {
     ...INITIAL_VALUES,
-    class: programName || "",
+    class: app.program?.name || programName || "",
     admissionType: str(app.admissionType), divisionType: str(app.divisionType), feesCategory: str(app.feesCategory),
-    abcId: str(app.abcId), aadhaar: "",
+    abcId: str(app.abcId), aadhaar: "", aadhaarMasked: app.aadhaarMasked || "",
+    nep,
     surname: str(s.surname), firstName: str(s.firstName), middleName: str(s.middleName), noMiddle: !!s.noMiddleName,
     nameFormat: s.nameCombination || INITIAL_VALUES.nameFormat, fullName: str(s.fullName), gender: str(s.gender),
     addr1: str(a.line1), addr2: str(a.line2), country: a.country || "India", pincode: str(a.pincode), state: str(a.state),
@@ -150,30 +170,39 @@ function fromServer(app, programName) {
 // Tracker steps (AdmissionShared TRACKER): 0 submitted, 1 under review, 2 approved, 3 fee payment, 4 documents verified, 5 confirmed.
 const STATUS_INDEX = { submitted: 1, waitlisted: 1, returned: 1, rejected: 1, cancelled: 1, approved: 3, feePaid: 4, admitted: 5 };
 
-// The uploaded documents, shown in the file boxes (thumbnail fetched with the applicant's session).
-async function documentValues(applicationId) {
-  const docs = await http.get(`/admissions/applications/${applicationId}/documents`).then(dataOf).catch(() => null);
-  const latest = new Map();
-  for (const d of docs?.documents || []) {
-    const prev = latest.get(d.type);
-    if (!prev || new Date(d.createdAt) > new Date(prev.createdAt)) latest.set(d.type, d);
-  }
-  const out = {};
+// The document rules of an application, from its checklist (what applies to it, required or optional).
+const rulesOf = (checklist = []) =>
+  checklist.map(({ type, label, required, why, image }) => ({ type, label, required, why, image: image || null }));
+
+/**
+ * The application's documents for the file boxes and the printable form: one value per uploaded document, keyed by
+ * its form field, with its review state ("pending" / "verified" / "rejected") and the office's note.
+ * `thumbnails` names the document types whose file is fetched for a preview (all of them when true).
+ */
+async function documentValues(applicationId, { thumbnails = true } = {}) {
+  const data = await http.get(`/admissions/applications/${applicationId}/documents`).then(dataOf).catch(() => null);
+  const checklist = data?.checklist || [];
+  const wanted = (type) => (Array.isArray(thumbnails) ? thumbnails.includes(type) : !!thumbnails);
+  const files = {};
   await Promise.all(
-    Object.entries(DOC_FIELDS).map(async ([field, type]) => {
-      const d = latest.get(type);
-      if (!d) return;
-      const blob = await http.get(`/admissions/documents/${d._id}/download`, { responseType: "blob" }).then((r) => r.data).catch(() => null);
-      out[field] = {
-        name: d.originalName || d.fileName || `${type} (${d.status})`,
-        size: Math.round(Number(d.sizeBytes || d.size || blob?.size || 0) / 1024),
-        data: blob ? URL.createObjectURL(blob) : "",
-        documentId: d._id,
-        status: d.status,
-      };
-    }),
+    checklist
+      .filter((item) => item.uploaded && item.documentId)
+      .map(async (item) => {
+        const blob = wanted(item.type)
+          ? await http.get(`/admissions/documents/${item.documentId}/download`, { responseType: "blob" }).then((r) => r.data).catch(() => null)
+          : null;
+        files[docFieldId(item.type)] = {
+          name: item.fileName || item.label,
+          size: Math.round(Number(item.sizeBytes || blob?.size || 0) / 1024),
+          data: blob ? URL.createObjectURL(blob) : "",
+          documentId: item.documentId,
+          status: item.state,
+          reviewNote: item.reviewNote || "",
+          reviewedAt: item.reviewedAt || null,
+        };
+      }),
   );
-  return out;
+  return { files, rules: rulesOf(checklist), available: !!data };
 }
 
 function workspaceApplication(app, values) {
@@ -213,8 +242,10 @@ export async function loadApplicantAdmission() {
     };
   }
   const id = latest.id || latest._id;
-  const [app, files] = await Promise.all([http.get(`/admissions/applications/${id}`).then(dataOf), documentValues(id)]);
-  const programName = latest.program?.name || CLASSES.find((c) => c.id === String(app.programId))?.name || "";
+  const [app, docs] = await Promise.all([http.get(`/admissions/applications/${id}`).then(dataOf), documentValues(id)]);
+  const files = docs.files;
+  if (docs.available) setDocumentRules(docs.rules);
+  const programName = app.program?.name || latest.program?.name || CLASSES.find((c) => c.id === String(app.programId))?.name || "";
   const values = { ...fromServer(app, programName), ...files };
   const section = CLASSES.find((c) => c.name === programName)?.section || "";
   const fees = app.feeAmountPaise ? { [section]: [["Admission fee (all heads)", rupees(app.feeAmountPaise)]] } : {};
@@ -233,10 +264,13 @@ export async function loadApplicantAdmission() {
   };
 }
 
+// Uploads the files chosen in the form since it was loaded, for the documents that apply to this applicant.
 async function uploadNewFiles(applicationId, values) {
-  for (const [field, type] of Object.entries(DOC_FIELDS)) {
-    const val = values[field];
-    if (!val?.file) continue; // not changed since it was loaded
+  const applicable = new Set(DOCUMENT_RULES.map((rule) => rule.type));
+  for (const [field, val] of Object.entries(values)) {
+    if (!isDocField(field) || !val?.file) continue; // not changed since it was loaded
+    const type = docTypeOf(field);
+    if (applicable.size && !applicable.has(type)) continue; // no longer applies (category changed)
     const form = new FormData();
     form.append("type", type);
     form.append("file", val.file, val.file.name);
@@ -244,9 +278,14 @@ async function uploadNewFiles(applicationId, values) {
   }
 }
 
-const FORM_ONLY = new Set(Object.keys(DOC_FIELDS));
+// Saves the subjects the applicant chose (server checks them against the class's offered subjects).
+async function saveSubjects(applicationId, nep) {
+  await http.put(`/admissions/applications/${applicationId}/subjects`, picksOf(nep));
+}
+
+const NOT_FORM = new Set(["aadhaar", "aadhaarMasked", "nep"]);
 const formChanged = (before = {}, after = {}) =>
-  Object.keys({ ...before, ...after }).some((k) => !FORM_ONLY.has(k) && k !== "aadhaar" && str(before[k]) !== str(after[k]));
+  Object.keys({ ...before, ...after }).some((k) => !isDocField(k) && !NOT_FORM.has(k) && str(before[k]) !== str(after[k]));
 
 /**
  * Saves the admission form for the signed-in applicant and submits it.
@@ -274,12 +313,41 @@ export async function saveApplicantApplication({ values, previous, draftId }) {
     throw new Error("Your form is under review, so its details can no longer be changed. You can still replace documents. Contact the admission office for other corrections.");
   }
 
+  const editable = ["draft", "returned"].includes(status);
+  if (editable) await saveSubjects(id, values.nep);
   await uploadNewFiles(id, values);
-  if (["draft", "returned"].includes(status)) await http.post(`/admissions/applications/${id}/submit`);
+  if (editable) await http.post(`/admissions/applications/${id}/submit`);
 
   const app = dataOf(await http.get(`/admissions/applications/${id}`));
-  const files = await documentValues(id);
-  return workspaceApplication(app, { ...values, ...files });
+  const docs = await documentValues(id);
+  if (docs.available) setDocumentRules(docs.rules);
+  return workspaceApplication(app, { ...values, aadhaarMasked: app.aadhaarMasked || values.aadhaarMasked || "", ...docs.files });
+}
+
+/**
+ * The complete application form for the admission office: the applicant's answers, programme and academic year
+ * names, chosen subjects and every document with its review state. Only the photo and signature files are fetched
+ * (shown on the form); the other documents are opened from Verify Documents.
+ */
+export async function loadApplicationForm(applicationId) {
+  const [app, docs] = await Promise.all([
+    http.get(`/admissions/applications/${applicationId}`).then(dataOf),
+    documentValues(applicationId, { thumbnails: ["photo", "signature"] }),
+  ]);
+  const values = { ...fromServer(app, app.program?.name), ...docs.files };
+  return {
+    application: {
+      id: String(app._id || app.id),
+      ref: app.applicationNumber || "",
+      status: app.status,
+      submittedOn: app.submittedAt || app.createdAt || null,
+      values,
+    },
+    academicYear: app.academicYear?.label || "",
+    rules: docs.rules,
+    // Revoke the preview URLs when the form is closed.
+    release: () => Object.values(docs.files).forEach((f) => f.data && URL.revokeObjectURL(f.data)),
+  };
 }
 
 /** The approved application waiting for its admission fee, if any. */

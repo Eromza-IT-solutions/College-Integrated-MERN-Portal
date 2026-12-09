@@ -11,6 +11,42 @@ export function setAdmissionClasses(list) {
   CLASSES.splice(0, CLASSES.length, ...(list || []));
 }
 
+// The documents this applicant must / may upload, exactly as the server's document rules say: from
+// GET /admissions/document-rules while the form is filled in, and from the application's own checklist afterwards.
+// [{ type, label, required, why, image: { width, height } | null }]. Filled by setDocumentRules().
+export const DOCUMENT_RULES = [];
+export function setDocumentRules(list) {
+  DOCUMENT_RULES.splice(0, DOCUMENT_RULES.length, ...(list || []));
+}
+
+// The subjects offered for the chosen class in its first semester, grouped by NEP category, from the server's Subject
+// list: { major: [{ _id, code, name, credits }], ... }. Filled by setOfferedSubjects().
+export const OFFERED_SUBJECTS = {};
+export function setOfferedSubjects(groups) {
+  for (const key of Object.keys(OFFERED_SUBJECTS)) delete OFFERED_SUBJECTS[key];
+  Object.assign(OFFERED_SUBJECTS, groups || {});
+}
+const offeredCount = () => Object.values(OFFERED_SUBJECTS).reduce((n, list) => n + (list?.length || 0), 0);
+
+// NEP subject categories (server SUBJECT_CATEGORIES), in the order the form lists them.
+export const SUBJECT_GROUP_LABELS = {
+  major: "Major", minor: "Minor", openElective: "Open Elective (OE)", vsc: "Vocational Skill Course (VSC)",
+  sec: "Skill Enhancement Course (SEC)", aec: "Ability Enhancement Course (AEC)", iks: "Indian Knowledge System (IKS)",
+  vec: "Value Education Course (VEC)", ccProject: "Co-curricular / Project (CC)",
+};
+export const nepCount = (nep) => Object.values(nep || {}).reduce((n, list) => n + (list?.length || 0), 0);
+
+// Form field id of each document type. The first seven keep the ids the form has always used.
+const DOC_FIELD_IDS = {
+  aadhaar: "docAadhaar", addressProof: "docAddress", originalLc: "docLc", marksheet10: "docMark10", marksheet12: "docMark12",
+  photo: "photo", signature: "signature",
+};
+export const docFieldId = (type) => DOC_FIELD_IDS[type] || `doc_${type}`;
+export const docTypeOf = (fieldId) =>
+  Object.keys(DOC_FIELD_IDS).find((type) => DOC_FIELD_IDS[type] === fieldId) || (String(fieldId).startsWith("doc_") ? String(fieldId).slice(4) : null);
+export const isDocField = (fieldId) => !!docTypeOf(fieldId);
+const PHOTO_TYPES = ["photo", "signature"];
+
 // Same departments as the college website's Departments pages
 export const DEPARTMENTS = {
   Arts: ["English", "Political Science", "Sociology", "Psychology", "Economics", "Marathi", "Hindi", "Urdu", "Arabic", "History"],
@@ -72,7 +108,12 @@ export const STEPS = [
       sel("divisionType", "Division Type", DIVISION_TYPES),
       sel("feesCategory", "Fees Category", FEES_CATEGORIES),
       f("abcId", "Acad. Bank of Credits (ABC ID) / APAAR ID", "text", { req: false, pattern: P12, msg: "ABC ID must be 12 digits", inputMode: "numeric", maxLength: 12 }),
-      f("aadhaar", "Aadhaar Card Number", "text", { pattern: P12, msg: "Aadhaar must be 12 digits", inputMode: "numeric", maxLength: 12 }),
+      f("aadhaar", "Aadhaar Card Number", "text", {
+        pattern: P12, msg: "Aadhaar must be 12 digits", inputMode: "numeric", maxLength: 12,
+        // Already saved on the server (it is never sent back): only needed again to change it.
+        reqIf: (v) => !v.aadhaarMasked,
+        hintIf: (v) => (v.aadhaarMasked ? `Saved as ${v.aadhaarMasked}. Leave empty to keep it.` : ""),
+      }),
     ],
   },
   {
@@ -191,26 +232,29 @@ export const STEPS = [
       sel("mainGroup", "Main Group", (v) => DEPARTMENTS[sectionOf(v)] || [], { hint: "Select your class first" }),
       sel("majorGroup", "Major Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup)),
       sel("minorGroup", "Minor Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup && d !== v.majorGroup)),
+      // The actual subjects (from the class's subject list), saved with PUT /admissions/applications/:id/subjects.
+      f("nep", "Subjects", "nep", { wide: true, reqIf: () => offeredCount() > 0 }),
     ],
   },
-  {
-    id: "documents", title: "Upload Required Documents", short: "Documents",
-    fields: [
-      file("docAadhaar", "1) Aadhar Card", { req: false }),
-      file("docAddress", "2) Local Address Proof", { req: false }),
-      file("docLc", "3) Original L.C."),
-      file("docMark10", "4) Xerox Mark Sheet (10th)"),
-      file("docMark12", "5) Xerox Mark Sheet (12th)"),
-    ],
-  },
-  {
-    id: "photo", title: "Photo & Signature", short: "Photo",
-    fields: [
-      file("photo", "Upload Passport Size Photo", { req: false, photo: true }),
-      file("signature", "Upload Scanned Signature", { req: false, photo: true }),
-    ],
-  },
+  // The upload fields come from the server's document rules (DOCUMENT_RULES): only the documents that apply to this
+  // applicant, required ones marked, optional ones allowed.
+  { id: "documents", title: "Upload Required Documents", short: "Documents", docs: "documents", fields: [] },
+  { id: "photo", title: "Photo & Signature", short: "Photo", docs: "photo", fields: [] },
 ];
+
+function documentFields(step, rules) {
+  const photoStep = step.docs === "photo";
+  return rules
+    .filter((rule) => PHOTO_TYPES.includes(rule.type) === photoStep)
+    .map((rule, i) =>
+      file(docFieldId(rule.type), photoStep ? `Upload ${rule.label}` : `${i + 1}) ${rule.label}`, {
+        req: !!rule.required, docType: rule.type, image: rule.image || null, photo: photoStep,
+      }),
+    );
+}
+
+/** The fields of a step; the two document steps are built from the document rules. */
+export const fieldsOf = (step, rules = DOCUMENT_RULES) => (step.docs ? documentFields(step, rules) : step.fields);
 
 export const INITIAL_VALUES = {
   country: "India", birthCountry: "India", nationality: "Indian", marital: "Single", handicap: "No",
@@ -234,19 +278,26 @@ export function getValue(fld, v) {
   return v[fld.id] ?? "";
 }
 
-export const stepFields = (step, v) => step.fields.filter((x) => isVisible(x, v));
+export const stepFields = (step, v, rules = DOCUMENT_RULES) => fieldsOf(step, rules).filter((x) => isVisible(x, v));
 const empty = (val) => val === "" || val == null || val === false;
+const emptyFor = (fld, val) => (fld.type === "nep" ? nepCount(val) === 0 : empty(val));
 
 export function validateStep(step, v) {
   const errors = {};
   for (const fld of stepFields(step, v)) {
     if (fld.type === "checkbox" || isDisabled(fld, v)) continue;
     const val = getValue(fld, v);
-    if (isRequired(fld, v) && empty(val)) {
-      errors[fld.id] = fld.type === "file" ? "Please upload this document" : "This field is required";
+    if (isRequired(fld, v) && emptyFor(fld, val)) {
+      errors[fld.id] = fld.type === "file" ? "Please upload this document" : fld.type === "nep" ? "Choose your subjects" : "This field is required";
       continue;
     }
-    if (empty(val)) continue;
+    if (emptyFor(fld, val)) continue;
+    if (fld.type === "nep") continue;
+    // A document the admission office rejected must be replaced before the form is sent again.
+    if (fld.type === "file") {
+      if (val.status === "rejected" && !val.file) errors[fld.id] = `Rejected${val.reviewNote ? `: ${val.reviewNote}` : ""}. Please upload a new file.`;
+      continue;
+    }
     if (fld.pattern && !fld.pattern.test(String(val).replace(/\s/g, ""))) errors[fld.id] = fld.msg || "Invalid value";
     else if (fld.type === "select" && !optionsOf(fld, v).includes(val)) errors[fld.id] = "Please select a valid option";
     else if (fld.id === "dob" && new Date(val) >= new Date()) errors[fld.id] = "Birth date must be in the past";
@@ -264,21 +315,45 @@ export function completion(v) {
   for (const s of STEPS) {
     for (const fld of stepFields(s, v)) {
       if (fld.type === "checkbox" || fld.readOnly || isDisabled(fld, v)) continue;
+      if (fld.type === "nep" && !isRequired(fld, v) && !nepCount(getValue(fld, v))) continue;
       total += 1;
-      if (!empty(getValue(fld, v))) filled += 1;
+      if (!emptyFor(fld, getValue(fld, v))) filled += 1;
     }
   }
   return { filled, total, pct: total ? Math.round((filled / total) * 100) : 0 };
 }
 
-/** Human-readable rows for the print / download sheet and the review step. */
-export function sheetRows(values) {
+const maskAadhaar = (value) => (/^\d{12}$/.test(String(value || "").replace(/\s/g, "")) ? `XXXX XXXX ${String(value).replace(/\s/g, "").slice(-4)}` : "");
+
+/** The chosen subjects as rows: one row per NEP category that has picks. */
+function subjectRows(nep) {
+  const rows = Object.keys(SUBJECT_GROUP_LABELS)
+    .filter((group) => nep?.[group]?.length)
+    .map((group) => [
+      `${SUBJECT_GROUP_LABELS[group]} subjects`,
+      nep[group].map((s) => [s.code, s.name].filter(Boolean).join(" – ")).join(", "),
+    ]);
+  return rows.length ? rows : [["Subjects", "—"]];
+}
+
+/**
+ * Human-readable rows for the print / download sheet, the review step and the admission office's view.
+ * `rules` are the document rules of the application shown (defaults to the form's current rules).
+ */
+export function sheetRows(values, rules = DOCUMENT_RULES) {
   return STEPS.map((s) => ({
     id: s.id,
     title: s.title,
-    rows: stepFields(s, values)
+    rows: stepFields(s, values, rules)
       .filter((x) => x.type !== "checkbox" && x.type !== "file")
-      .map((x) => [x.label, getValue(x, values) || "—"]),
-    files: stepFields(s, values).filter((x) => x.type === "file").map((x) => [x.label, values[x.id] || null]),
+      .flatMap((x) => {
+        if (x.type === "nep") return subjectRows(values.nep);
+        // The Aadhaar number is never printed in full.
+        if (x.id === "aadhaar") return [[x.label, maskAadhaar(values.aadhaar) || values.aadhaarMasked || "—"]];
+        return [[x.label, getValue(x, values) || "—"]];
+      }),
+    files: stepFields(s, values, rules)
+      .filter((x) => x.type === "file")
+      .map((x) => [`${x.label}${x.req ? "" : " (optional)"}`, values[x.id] || null]),
   }));
 }

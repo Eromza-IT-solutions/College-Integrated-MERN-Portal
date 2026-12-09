@@ -23,6 +23,7 @@
     "seed:timetable": "node scripts/seed-sample-timetable.js",
     "seed:permissions": "node scripts/seed-permissions.js",
     "job:admission-deadlines": "node scripts/run-admission-deadlines.js",
+    "migrate:admission-files": "node scripts/migrate-admission-files-to-gridfs.js",
     "job:payment-reconciliation": "node scripts/run-payment-reconciliation.js",
     "migrate:data-integrity": "node scripts/migrate-data-integrity.js",
     "verify:migration-dryrun": "node scripts/run-migration-dryrun.js",

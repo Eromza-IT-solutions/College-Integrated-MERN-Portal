@@ -19,14 +19,19 @@ import {
   ACADEMIC_YEAR_STATUS,
   APPLICATION_STATUS,
   APPLICATION_STATUS_VALUES as S_VALUES,
+  DOCUMENT_LABELS,
   DOCUMENT_RULES,
   DOCUMENT_STATUS,
   PAYMENT_PURPOSE,
   PAYMENT_STATUS,
   REFUND_STATUS,
+  SUBJECT_CATEGORIES,
 } from '../../utils/constants.js';
+import { documentChecklist, documentDetailsOf } from '../../utils/documentRules.js';
+import Subject from '../../models/Subject.js';
+import User from '../../models/User.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
-import { notify } from '../../services/notificationService.js';
+import { notifyApplicant } from '../../services/admissionNotifications.js';
 
 const FORM_ROOTS = [
   'admissionType',
@@ -459,38 +464,99 @@ async function feeSummary(req, query = {}) {
   };
 }
 
+/**
+ * The documents an applicant with these details must or may upload. The applicant form asks this while it is filled
+ * in (before anything is saved), so it shows exactly the upload fields the server will later require.
+ */
+function documentRules(query = {}) {
+  return {
+    documents: documentChecklist({
+      casteCategory: query.casteCategory,
+      feesCategory: query.feesCategory,
+      hasGap: query.hasGap === true || query.hasGap === 'true',
+    }),
+    upload: { mimeTypes: DOCUMENT_RULES.mimeTypes, maxBytes: DOCUMENT_RULES.maxBytes },
+  };
+}
+
+const idText = (value) => (value && value._id ? String(value._id) : value ? String(value) : null);
+
+/**
+ * The application with readable names next to the ids: the class (program), the academic year and the chosen
+ * subjects. The full application form (applicant print, admission office view and PDF) is built from this.
+ */
+async function withNames(application) {
+  const data = detail(application);
+  const chosen = (application.subjects && application.subjects.nep) || {};
+  const subjectIds = SUBJECT_CATEGORIES.flatMap((group) => (chosen[group] || []).map(idText)).filter(Boolean);
+  const [program, year, subjects] = await Promise.all([
+    Program.findById(application.programId).select('name code level').lean(),
+    AcademicYear.findById(application.academicYearId).select('label').lean(),
+    subjectIds.length ? Subject.find({ _id: { $in: subjectIds } }).select('code name category credits').lean() : [],
+  ]);
+  const byId = new Map((subjects || []).map((s) => [String(s._id), s]));
+  data.program = program ? { id: String(program._id), name: program.name, code: program.code, level: program.level } : null;
+  data.academicYear = year ? { id: String(year._id), label: year.label } : null;
+  data.subjectChoices = Object.fromEntries(
+    SUBJECT_CATEGORIES.map((group) => [
+      group,
+      (chosen[group] || []).map(idText).filter(Boolean).map((subjectId) => {
+        const s = byId.get(subjectId);
+        return s ? { id: subjectId, code: s.code, name: s.name, credits: s.credits } : { id: subjectId, code: '', name: 'Subject no longer listed' };
+      }),
+    ])
+  );
+  return data;
+}
+
 async function getApplication(req, id) {
-  return detail(await loadApplication(req, id));
+  return withNames(await loadApplication(req, id));
 }
 
 /**
- * Everything the PDF needs: the full stored application, its uploaded documents and the
- * programme / academic-year names (the application only stores their ids).
+ * Everything the PDF needs: the full stored application with the class, academic year and chosen subjects
+ * by name (withNames), and its uploaded documents.
  */
 async function applicationPdfData(req, id) {
   const application = await loadApplication(req, id);
-  const [documents, required, program, academicYear] = await Promise.all([
+  const [data, documents, required] = await Promise.all([
+    withNames(application),
     AdmissionDocument.find({ applicationId: application._id }).sort({ type: 1 }),
     AdmissionDocument.requiredFor(application._id),
-    Program.findById(application.programId).select('name code').lean(),
-    AcademicYear.findById(application.academicYearId).select('label').lean(),
   ]);
   return {
-    application: detail(application),
+    application: data,
     documents: { required, documents: documents.map(documentView) },
-    program,
-    academicYear,
+    program: data.program,
+    academicYear: data.academicYear,
   };
 }
 
 async function submitApplication(req, id) {
   const application = await loadApplication(req, id);
+  // The form fields first (submit() names the empty ones), then the documents this applicant must upload.
+  if (application.isEditable() && !application.missingForSubmit().length) {
+    const missing = await AdmissionDocument.missingRequired(application._id);
+    if (missing.length) {
+      throw new AppError(
+        'Some required documents are not uploaded',
+        400,
+        missing.map((type) => ({ field: `documents.${type}`, message: `${DOCUMENT_LABELS[type] || type} is required` })),
+        'VALIDATION_ERROR'
+      );
+    }
+  }
+  const wasReturned = application.status === APPLICATION_STATUS.RETURNED;
   const updated = await application.submit();
   await auditSafe(req, {
     action: 'applicationSubmitted',
     entityType: 'application',
     entityId: updated._id,
     details: { applicationNumber: updated.applicationNumber },
+  });
+  await notifyApplicant(updated, {
+    title: wasReturned ? 'Corrected application received' : 'Application submitted',
+    message: `Your admission application ${updated.applicationNumber || ''} was ${wasReturned ? 'submitted again after correction' : 'submitted'}. The admission office will review your subjects and documents.`,
   });
   return detail(updated);
 }
@@ -515,6 +581,14 @@ async function chooseSubjects(req, id, picks) {
 
 async function approveSubjects(req, id) {
   const application = await loadApplication(req, id);
+  // Approving the subjects means approving the subjects the applicant actually chose (not only the group names).
+  const offered = await Application.offeredSubjects(application.programId, application.yearOfStudy || 1);
+  const offersSubjects = Object.values(offered || {}).some((list) => list && list.length);
+  const chosen = (application.subjects && application.subjects.nep) || {};
+  const hasPicks = SUBJECT_CATEGORIES.some((group) => (chosen[group] || []).length);
+  if (offersSubjects && !hasPicks) {
+    throw new AppError('The applicant has not chosen any subjects yet. Return the form so the subjects can be chosen.', 409);
+  }
   const updated = await application.approveSubjects({ byUserId: getActor(req).id });
   await auditSafe(req, {
     action: 'applicationSubjectsApproved',
@@ -536,17 +610,52 @@ async function listDocuments(req, id) {
     .map((item) => item.type)
     .filter((type) => byType.has(type) && byType.get(type).status !== DOCUMENT_STATUS.VERIFIED);
 
+  // One line per document of this application: the required ones (from the same rules the server checks), the optional
+  // ones, and anything else that was uploaded. An optional document that is not uploaded is listed but never "missing".
+  const requiredTypes = new Set(required.map((item) => item.type));
+  const rules = documentChecklist(documentDetailsOf(application)).map((item) => ({ ...item, required: requiredTypes.has(item.type) }));
+  for (const item of required) {
+    if (!rules.some((rule) => rule.type === item.type)) rules.push({ type: item.type, label: DOCUMENT_LABELS[item.type] || item.type, required: true, why: item.why, image: null });
+  }
+  for (const document of documents) {
+    if (!rules.some((rule) => rule.type === document.type)) rules.push({ type: document.type, label: DOCUMENT_LABELS[document.type] || document.type, required: false, why: 'uploaded', image: null });
+  }
+  const reviewerIds = [...new Set(documents.map((d) => d.reviewedByUserId).filter(Boolean).map(String))];
+  const reviewers = reviewerIds.length ? await User.find({ _id: { $in: reviewerIds } }).select('fullName').lean() : [];
+  const reviewerName = new Map((reviewers || []).map((u) => [String(u._id), u.fullName]));
+  const checklist = rules.map((rule) => {
+    const doc = byType.get(rule.type);
+    return {
+      ...rule,
+      uploaded: !!doc,
+      state: doc ? doc.status : rule.required ? 'missing' : 'notUploaded',
+      documentId: doc ? String(doc._id) : null,
+      fileName: doc ? doc.fileName : null,
+      mimeType: doc ? doc.mimeType : null,
+      sizeBytes: doc ? doc.sizeBytes : null,
+      uploadedAt: doc ? doc.updatedAt || doc.createdAt : null,
+      reviewNote: doc ? doc.reviewNote || null : null,
+      reviewedAt: doc ? doc.reviewedAt || null : null,
+      reviewedBy: doc && doc.reviewedByUserId
+        ? { id: String(doc.reviewedByUserId), name: reviewerName.get(String(doc.reviewedByUserId)) || null }
+        : null,
+    };
+  });
+
   return {
     required: required.map((item) => {
       const uploaded = byType.get(item.type);
       return {
         ...item,
+        label: DOCUMENT_LABELS[item.type] || item.type,
         uploaded: !!uploaded,
         status: uploaded ? uploaded.status : null,
       };
     }),
     missing,
     notVerified,
+    checklist,
+    documentsApproved: !!application.documentsApprovedAt,
     documents: documents.map(documentView),
   };
 }
@@ -666,10 +775,13 @@ async function verifyDocument(req, id, body) {
     entityId: document._id,
     details: { applicationId: String(application._id), type: document.type, note: body.note },
   });
-  await notify(application.applicantUserId, {
+  const label = DOCUMENT_LABELS[document.type] || document.type;
+  await notifyApplicant(application, {
     title: body.approve ? 'Document verified' : 'Document needs to be uploaded again',
-    message: body.approve ? `Your ${document.type} document was verified.` : `Your ${document.type} document was rejected${body.note ? `: ${body.note}` : '.'} Please upload it again.`,
+    message: body.approve ? `Your ${label} was verified.` : `Your ${label} was rejected${body.note ? `: ${body.note}` : '.'} Please upload it again.`,
     category: 'document', link: '/student/dashboard',
+    // Every verified document would be one email; only a rejection (the applicant must act) is emailed.
+    email: !body.approve,
   });
   return documentView(document);
 }
@@ -681,6 +793,11 @@ async function approveDocuments(req, id) {
     action: 'applicationDocumentsApproved',
     entityType: 'application',
     entityId: updated._id,
+  });
+  await notifyApplicant(updated, {
+    title: 'Documents approved',
+    message: `All required documents of your application ${updated.applicationNumber || ''} were verified and approved.`,
+    category: 'document',
   });
   return detail(updated);
 }
@@ -694,7 +811,14 @@ async function approveApplication(req, id) {
     entityId: updated._id,
     details: { feeAmountPaise: updated.feeAmountPaise, feeDueAt: updated.feeDueAt },
   });
-  await notify(updated.applicantUserId, { title: 'Application approved', message: `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`, category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, {
+    title: 'Application approved',
+    message: updated.status === APPLICATION_STATUS.FEE_PAID
+      ? `Your application ${updated.applicationNumber || ''} was approved. No admission fee is due; bring the printed form and original documents to the college.`
+      : `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`,
+    category: 'admission',
+    link: '/student/dashboard',
+  });
   return detail(updated);
 }
 
@@ -707,7 +831,7 @@ async function waitlistApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -720,7 +844,7 @@ async function returnApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -733,7 +857,7 @@ async function rejectApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -746,7 +870,7 @@ async function cancelApplication(req, id, body) {
     entityId: updated._id,
     details: { reason: body.reason },
   });
-  await notify(updated.applicantUserId, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -857,6 +981,7 @@ export {
   feeSummary,
   getApplication,
   applicationPdfData,
+  documentRules,
   submitApplication,
   getSubjects,
   chooseSubjects,

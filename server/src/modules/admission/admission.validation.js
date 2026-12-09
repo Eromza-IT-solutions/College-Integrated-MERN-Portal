@@ -54,6 +54,15 @@ const statsQuery = z
   })
   .strict();
 
+// The details the document list depends on, while the form is still being filled in.
+const documentRulesQuery = z
+  .object({
+    casteCategory: z.string().trim().max(40).optional(),
+    feesCategory: z.string().trim().max(40).optional(),
+    hasGap: z.enum(['true', 'false']).optional(),
+  })
+  .strict();
+
 const subjectsQuery = z
   .object({
     programId: objectId('programId'),
@@ -139,6 +148,7 @@ export {
   listQuery,
   statsQuery,
   subjectsQuery,
+  documentRulesQuery,
   subjectPicks,
   uploadBody,
   decisionBody,

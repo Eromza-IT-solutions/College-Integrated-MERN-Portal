@@ -69,6 +69,9 @@ function summary(application, extras = {}) {
 
 function detail(application) {
   const data = application.toObject ? application.toObject() : { ...application };
+  // Only the last four digits ever leave the server (for the printed form); the number itself stays encrypted.
+  const aadhaar = typeof data.aadhaarNumber === 'string' && /^\d{12}$/.test(data.aadhaarNumber) ? data.aadhaarNumber : null;
+  data.aadhaarMasked = aadhaar ? `XXXX XXXX ${aadhaar.slice(-4)}` : null;
   delete data.aadhaarNumber;
   if (data.student) delete data.student.mobileHash;
   delete data.__v;

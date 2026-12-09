@@ -128,6 +128,18 @@ export const DOCUMENT_TYPES = Object.freeze({
   "POLICE_REGISTRATION": "policeRegistration", "C_FORM": "cForm",
 });
 export const DOCUMENT_TYPES_VALUES = Object.values(DOCUMENT_TYPES);
+// How each document is named on the applicant form, the verification screen and the printed form.
+export const DOCUMENT_LABELS = Object.freeze({
+  aadhaar: 'Aadhaar Card', addressProof: 'Local Address Proof', originalLc: 'Original Leaving Certificate (L.C.)',
+  marksheet10: 'Mark Sheet (10th)', marksheet12: 'Mark Sheet (12th)', photo: 'Passport Size Photo', signature: 'Scanned Signature',
+  eligibilityForm: 'Eligibility Form', antiRagingForm: 'Anti-Ragging Form', undertakingForm: 'Undertaking Form',
+  gapCertificate: 'Gap Certificate / Affidavit', concessionForm: 'Concession Form', incomeCertificate: 'Income Certificate',
+  bankPassbook: 'Bank Passbook', domicileCertificate: 'Domicile Certificate', scholarshipForm: 'Scholarship Form',
+  casteCertificate: 'Caste Certificate', casteValidityCertificate: 'Caste Validity Certificate',
+  migrationCertificate: 'Migration Certificate', universityAdmissionLetter: 'University Admission Letter',
+  passportVisa: 'Passport & Visa', residentialProof: 'Residential Proof', policeRegistration: 'Police Registration',
+  cForm: 'C-Form',
+});
 export const DOCUMENT_STATUS = Object.freeze({"PENDING": "pending", "VERIFIED": "verified", "REJECTED": "rejected"});
 export const DOCUMENT_STATUS_VALUES = Object.values(DOCUMENT_STATUS);
 
