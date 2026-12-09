@@ -222,7 +222,7 @@ export default function ExamAdminLayout() {
         </div>
 
         {/* Navigation */}
-        <nav className="relative mt-7 flex-1 space-y-7 overflow-y-auto px-4 pb-6 [scrollbar-color:rgba(255,255,255,.2)_transparent] [scrollbar-width:thin]">
+        <nav className="sidebar-scroll relative mt-7 flex-1 space-y-7 overflow-y-auto px-4 pb-6">
           {navigation.map((group) => (
             <div key={group.title}>
               <div className="mb-3 flex items-center gap-2 px-3">

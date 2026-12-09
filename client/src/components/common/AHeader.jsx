@@ -80,12 +80,6 @@ export default function AHeader({ onMenuClick }) {
           </p>
         </div>
 
-        {/* Live Status */}
-        <div className="hidden shrink-0 items-center gap-2 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-xs font-semibold text-green-700 sm:flex">
-          <span className="h-2 w-2 rounded-full bg-green-500" />
-          Live
-        </div>
-
         {/* Notifications */}
         <NotificationBell />
 

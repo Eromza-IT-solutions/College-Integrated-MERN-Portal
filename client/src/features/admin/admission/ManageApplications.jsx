@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
   Clock,
@@ -14,9 +14,6 @@ import {
   ArrowUpRight,
   FileCheck,
   X,
-  Mail,
-  Phone,
-  MapPin,
   ChevronLeft,
   ChevronRight,
   UserCheck,
@@ -30,10 +27,13 @@ import {
   exportApplicationsCsv,
   fetchAdmissionOptions,
   fetchAdmissionStats,
+  fetchApplication,
+  fetchApplicationDocuments,
   fetchApplications,
   rejectApplication,
   returnApplication,
 } from "../../../services/admissionAdminApi";
+import ApplicationDetails from "./ApplicationDetails";
 import {
   academicYearLabel,
   askReason,
@@ -60,6 +60,8 @@ function ManageApplications() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
   const [selectedApplication, setSelectedApplication] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const detailRequest = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -120,6 +122,38 @@ function ManageApplications() {
   const totalMatching = listData?.meta?.total || 0;
   const totalPages = Math.max(1, listData?.meta?.totalPages || 1);
 
+  // Opens the full application: the table only carries the columns needed for the list,
+  // so the rest of the submitted details are fetched on demand.
+  const openApplication = (app) => {
+    const request = detailRequest.current + 1;
+    detailRequest.current = request;
+    setSelectedApplication(app);
+    setDetail({ application: app.raw, documents: null, loading: true, error: "" });
+    Promise.all([
+      fetchApplication(app.key),
+      fetchApplicationDocuments(app.key).catch(() => null),
+    ])
+      .then(([application, documents]) => {
+        if (detailRequest.current !== request) return;
+        setDetail({ application, documents, loading: false, error: "" });
+      })
+      .catch((err) => {
+        if (detailRequest.current !== request) return;
+        setDetail({
+          application: app.raw,
+          documents: null,
+          loading: false,
+          error: `Could not load the full application: ${err.message}`,
+        });
+      });
+  };
+
+  const closeApplication = () => {
+    detailRequest.current += 1;
+    setSelectedApplication(null);
+    setDetail(null);
+  };
+
   // Runs one workflow step on the server, then refreshes the table and the counts.
   const runAction = async (message, action) => {
     if (!selectedApplication || busy) return;
@@ -134,6 +168,11 @@ function ManageApplications() {
           if (!prev) return prev;
           const raw = { ...prev.raw, ...updated, id: prev.raw.id, program: prev.raw.program, documents: prev.raw.documents };
           return { ...prev, raw, status: decisionLabel(raw.status), reviewNote: raw.reviewNote };
+        });
+        setDetail((prev) => {
+          if (!prev) return prev;
+          const application = { ...prev.application, ...updated, _id: prev.application._id, id: prev.application.id };
+          return { ...prev, application };
         });
       }
     } catch (err) {
@@ -165,8 +204,10 @@ function ManageApplications() {
     runAction("Application returned to the applicant for correction.", (raw) => returnApplication(raw.id, note));
   };
 
-  const downloadPdf = () =>
-    downloadApplicationPdf(selectedApplication.raw).catch((err) => notify(err.message));
+  const downloadPdf = () => {
+    const application = detail?.application || selectedApplication.raw;
+    return downloadApplicationPdf(application).catch((err) => notify(err.message));
+  };
 
   const exportCSV = () => {
     exportApplicationsCsv().catch((err) => notify(err.message));
@@ -592,7 +633,7 @@ function ManageApplications() {
 
                   <td className="px-5 py-4 text-center">
                     <button
-                      onClick={() => setSelectedApplication(app)}
+                      onClick={() => openApplication(app)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#172951] transition hover:border-[#8E0018] hover:bg-[#8E0018] hover:text-white"
                     >
                       <Eye size={15} />
@@ -661,10 +702,10 @@ function ManageApplications() {
       {selectedApplication && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedApplication(null)}
+          onClick={closeApplication}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between bg-gradient-to-r from-[#172951] to-[#304C7C] p-5 text-white">
@@ -680,78 +721,62 @@ function ManageApplications() {
                 </p>
               </div>
               <button
-                onClick={() => setSelectedApplication(null)}
+                onClick={closeApplication}
                 className="rounded-lg bg-white/10 p-2 transition hover:bg-white/20"
+                aria-label="Close application details"
               >
                 <X size={20} />
               </button>
             </div>
 
             <div className="space-y-5 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-4">
                 <div>
                   <p className="text-xs text-slate-500">Application Status</p>
                   <span className={`mt-2 inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold ${statusStyles[selectedApplication.status]}`}>
                     {selectedApplication.status}
                   </span>
                 </div>
-                <div className="text-right">
+                <div>
                   <p className="text-xs text-slate-500">Applied Date</p>
                   <p className="mt-1 text-sm font-semibold text-[#172951]">
                     {new Date(`${selectedApplication.date}T00:00:00`).toLocaleDateString("en-IN")}
                   </p>
                 </div>
-              </div>
-
-              <div>
-                <h4 className="mb-3 font-bold text-[#172951]">
-                  Personal Information
-                </h4>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Detail icon={Mail} label="Email Address" value={selectedApplication.email} />
-                  <Detail icon={Phone} label="Phone Number" value={selectedApplication.phone} />
-                  <Detail icon={MapPin} label="City" value={selectedApplication.city} />
-                  <Detail icon={GraduationCap} label="Applied Course" value={`${selectedApplication.courseName} · Year ${selectedApplication.raw.yearOfStudy || 1} · ${yearLabel}`} />
-                  <Detail icon={ClipboardList} label="Qualification" value={selectedApplication.qualification} />
-                  <Detail icon={CheckCircle} label="Percentage" value={selectedApplication.percentage} />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-100 p-4">
-                <h4 className="mb-3 font-bold text-[#172951]">
-                  Document Verification
-                </h4>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-slate-500">
-                    Document status
-                  </span>
-                  <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+                <div>
+                  <p className="text-xs text-slate-500">Documents</p>
+                  <p className="mt-1 text-sm font-semibold text-[#172951]">
                     {selectedApplication.documents}
-                  </span>
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Student Category</p>
+                  <p className="mt-1 text-sm font-semibold text-[#172951]">
+                    {selectedApplication.category}
+                  </p>
                 </div>
                 {selectedApplication.reviewNote && (
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <span className="text-sm text-slate-500">
-                      Review Note
-                    </span>
-                    <span className="text-right text-sm font-semibold text-[#172951]">
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">Review Note</p>
+                    <p className="mt-1 break-words text-sm font-semibold text-[#172951]">
                       {selectedApplication.reviewNote}
-                    </span>
+                    </p>
                   </div>
                 )}
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="text-sm text-slate-500">
-                    Student Category
-                  </span>
-                  <span className="text-sm font-semibold text-[#172951]">
-                    {selectedApplication.category}
-                  </span>
-                </div>
               </div>
+
+              <ApplicationDetails
+                application={detail?.application || selectedApplication.raw}
+                program={selectedApplication.raw.program}
+                academicYear={{ label: yearLabel }}
+                documents={detail?.documents}
+                loading={detail?.loading}
+                error={detail?.error}
+              />
 
               <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-5 sm:flex-row">
                 <button
-                  onClick={() => setSelectedApplication(null)}
+                  onClick={closeApplication}
                   className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
                 >
                   Close
@@ -808,22 +833,6 @@ function ManageApplications() {
           {toast}
         </div>
       )}
-    </div>
-  );
-}
-
-function Detail({ icon: Icon, label, value }) {
-  return (
-    <div className="flex min-w-0 items-start gap-3">
-      <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
-        <Icon size={17} />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs text-slate-400">{label}</p>
-        <p className="mt-1 break-words text-sm font-semibold text-[#172951]">
-          {value}
-        </p>
-      </div>
     </div>
   );
 }

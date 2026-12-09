@@ -134,19 +134,6 @@ export default function TopNavbar({
   const bellRef = useDismiss(bellOpen, setBellOpen);
   const userRef = useDismiss(userOpen, setUserOpen);
 
-  // "Live" pill follows the real connection status
-  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
-  useEffect(() => {
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
-    return () => {
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
-    };
-  }, []);
-
   const heading = title === "Dashboard" ? "Student Dashboard" : title;
   const initials = student.name
     .split(" ")
@@ -185,19 +172,6 @@ export default function TopNavbar({
 
       {/* Search */}
       <PageSearch onNavigate={onNavigate} />
-
-      {/* Live status */}
-      <div
-        role="status"
-        className={`hidden items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold sm:flex ${
-          online
-            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-            : "border-slate-300 bg-slate-100 text-slate-600"
-        }`}
-      >
-        <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />
-        {online ? "Live" : "Offline"}
-      </div>
 
       {/* Notifications */}
       <div className="relative" ref={bellRef}>
