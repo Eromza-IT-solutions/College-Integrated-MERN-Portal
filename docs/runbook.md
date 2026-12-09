@@ -86,6 +86,19 @@ npm run seed:website-legacy                # writes what is missing
 
 Back up the database first. The import only adds missing items (matched by department code/title/slug), never overwrites or deletes, is safe to run again, and refuses to run when `NODE_ENV=production`. A Website Admin or Super Admin account must exist because it becomes the author. It does not run automatically.
 
+### Adding a department (and its faculty and courses) directly
+
+`add:department` writes one department, its faculty and its programmes into the same website content store the public pages read. Because it uses the same records the Website Admin screens use, the result also appears under Departments & Courses and Faculty Profiles and can be edited there. Start from `server/scripts/data/departments-to-insert.example.json`.
+
+```powershell
+npm run add:department -- --file scripts/data/my-departments.json --dry-run  # report only
+npm run add:department -- --file scripts/data/my-departments.json --apply    # write
+```
+
+It is a dry run unless `--apply` is passed, only adds missing items (matched by legacy id/slug/title, then department name), never overwrites, is safe to run again, and refuses to run when `NODE_ENV=production`. The department `stream` must be `Arts`, `Commerce` or `Science`; faculty and courses are linked by `meta.departmentRef`. The department profile fields that are not modelled yet (HOD, stats, achievements, contact) still come from the hard-coded page fallback.
+
+Departments created in **Super Admin → Academic Data → Departments** are also published to the public website. Choose the **Faculty / Stream** (`Arts`, `Commerce` or `Science`) so the department is listed on that public department page. Editing an existing department to add a stream creates or updates its public profile; deactivating the department hides it again. A department with no stream stays out of the public department pages.
+
 ## Data-integrity migration
 
 Run this when upgrading a database that predates active-only enrollment uniqueness, `Payment.examFormId` references, or persisted refund gateway IDs.

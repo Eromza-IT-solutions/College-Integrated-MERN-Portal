@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Download, Mail, Phone, MapPin, FileText } from "lucide-react";
+import { mergeSectionDocuments, useSectionDocuments } from "../sectionDocuments";
 
 /* ------------------------------------------------------------------ */
 /* DATA — edit here, the layout below does not need to change          */
@@ -47,6 +48,11 @@ const CREDIT_SHEET = `${SITE}/assets/pdf/exam/Credit_and_Grade_point_Calculation
 const EXAM_EMAIL = "examdep221@gmail.com";
 const EXAM_PHONE = "72760 11754";
 
+// Documents uploaded in Website Admin -> Section PDF Library are stored as website
+// content with meta.section "examinations" and one of these meta.subsection keys.
+// Anything published there replaces or extends the hard-coded lists above.
+const SECTION = "examinations";
+
 const TABS = [
   { id: "handbook", label: "Examination Handbook" },
   { id: "committee", label: "Examination Committee" },
@@ -71,6 +77,16 @@ function DownloadLink({ file }) {
   );
 }
 
+// The hard-coded rows use { title, date, file }; the shared merge helper uses
+// { label, url }. Convert so both can be rendered the same way.
+const asRows = (rows) => rows.map((row) => ({ ...row, label: row.title, url: row.file }));
+const dateText = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+};
+
 function DocList({ rows, empty }) {
   if (!rows.length) {
     return (
@@ -87,11 +103,11 @@ function DocList({ rows, empty }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i}>
+            <tr key={r.id ?? `${r.label}-${i}`}>
               <td>{i + 1}</td>
-              <td>{r.title}</td>
-              <td>{r.date}</td>
-              <td><DownloadLink file={r.file} /></td>
+              <td>{r.label}</td>
+              <td>{r.dateLabel || dateText(r.date) || "—"}</td>
+              <td><DownloadLink file={r.url} /></td>
             </tr>
           ))}
         </tbody>
@@ -100,9 +116,16 @@ function DocList({ rows, empty }) {
   );
 }
 
-function Panel({ id }) {
+function Panel({ id, documents }) {
+  const merged = (subsection, fallback) =>
+    mergeSectionDocuments(SECTION, subsection, documents, fallback);
+
   switch (id) {
-    case "handbook":
+    case "handbook": {
+      const handbooks = merged(
+        "handbook",
+        HANDBOOKS.map((h) => ({ label: h.name, url: h.file, programme: h.name })),
+      );
       return (
         <>
           <h2>Examination Handbook</h2>
@@ -112,11 +135,11 @@ function Panel({ id }) {
                 <tr><th>Sr.No</th><th>Name of Programme</th><th>Examination Handbook</th></tr>
               </thead>
               <tbody>
-                {HANDBOOKS.map((h, i) => (
-                  <tr key={h.name}>
+                {handbooks.map((h, i) => (
+                  <tr key={h.id ?? `${h.programme || h.label}-${i}`}>
                     <td>{i + 1}</td>
-                    <td>{h.name}</td>
-                    <td><DownloadLink file={h.file} /></td>
+                    <td>{h.programme || h.label}</td>
+                    <td><DownloadLink file={h.url} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -124,6 +147,7 @@ function Panel({ id }) {
           </div>
         </>
       );
+    }
 
     case "committee":
       return (
@@ -176,7 +200,7 @@ function Panel({ id }) {
       return (
         <>
           <h2>Examination Notices / Circulars</h2>
-          <DocList rows={NOTICES} empty="No examination notices have been published yet." />
+          <DocList rows={merged("notice", asRows(NOTICES))} empty="No examination notices have been published yet." />
           <p className="more"><a href="/notice">View all college notices / circulars →</a></p>
         </>
       );
@@ -185,7 +209,7 @@ function Panel({ id }) {
       return (
         <>
           <h2>Examination Timetable</h2>
-          <DocList rows={TIMETABLES} empty="The examination timetable will be displayed here once it is published." />
+          <DocList rows={merged("timetable", asRows(TIMETABLES))} empty="The examination timetable will be displayed here once it is published." />
         </>
       );
 
@@ -193,7 +217,7 @@ function Panel({ id }) {
       return (
         <>
           <h2>Internal Marks</h2>
-          <DocList rows={INTERNAL_MARKS} empty="Internal marks will be displayed here once they are published." />
+          <DocList rows={merged("internal-marks", asRows(INTERNAL_MARKS))} empty="Internal marks will be displayed here once they are published." />
         </>
       );
 
@@ -201,7 +225,7 @@ function Panel({ id }) {
       return (
         <>
           <h2>Results</h2>
-          <DocList rows={RESULTS} empty="Results will be displayed here once they are declared." />
+          <DocList rows={merged("result", asRows(RESULTS))} empty="Results will be displayed here once they are declared." />
         </>
       );
 
@@ -235,6 +259,7 @@ function Panel({ id }) {
 
 export default function ExaminationPage() {
   const [active, setActive] = useState("handbook");
+  const documents = useSectionDocuments(SECTION);
 
   return (
     <div className="exam">
@@ -270,7 +295,7 @@ export default function ExaminationPage() {
         </nav>
 
         <main className="content" role="tabpanel" key={active}>
-          <Panel id={active} />
+          <Panel id={active} documents={documents} />
         </main>
       </div>
     </div>

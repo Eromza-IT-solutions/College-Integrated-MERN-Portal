@@ -1,0 +1,39 @@
+{
+  "departments": [
+    {
+      "title": "Department of Data Science",
+      "stream": "Science",
+      "code": "DSC",
+      "_note": "imageUrl is optional. Use the /api/v1/website/files/... URL returned by the admin upload, or an https:// link. Omit it if there is no cover image.",
+      "summary": "Applied data science, analytics and artificial intelligence.",
+      "profile": "The Department of Data Science offers applied training in statistics, programming, machine learning and data visualisation. Replace this paragraph with the real department profile. It is stored as both the department body and meta.profile, which is what the public department page shows.",
+      "faculty": [
+        {
+          "name": "Dr. Example Faculty",
+          "designation": "Assistant Professor",
+          "qualification": "M.Sc., Ph.D. (Data Science)",
+          "specialization": "Machine Learning",
+          "experience": "8 years",
+          "email": "faculty@example.edu",
+          "phone": "9000000000"
+        }
+      ],
+      "courses": [
+        {
+          "name": "B.Sc. Data Science",
+          "level": "Undergraduate",
+          "duration": "3 Years",
+          "code": "DSC-1",
+          "summary": "Three-year undergraduate programme in data science."
+        },
+        {
+          "name": "M.Sc. Data Science",
+          "level": "Postgraduate",
+          "duration": "2 Years",
+          "code": "DSC-2",
+          "summary": "Two-year postgraduate programme in data science."
+        }
+      ]
+    }
+  ]
+}

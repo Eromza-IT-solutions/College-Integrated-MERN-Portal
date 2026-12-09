@@ -6,6 +6,7 @@ import User from '../src/models/User.js';
 import Teacher from '../src/models/Teacher.js';
 import AcademicYear from '../src/models/AcademicYear.js';
 import AuditLog from '../src/models/AuditLog.js';
+import WebsiteContent from '../src/models/WebsiteContent.js';
 import { prepareDatabase, appFor, buildWorld } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
@@ -38,10 +39,19 @@ describe('Super Admin management routes', () => {
     expect((await request(examAdmin()).get('/admin/programs')).status).toBe(403);
     expect((await request(superAdmin()).get('/admin/programs')).status).toBe(200);
 
-    const created = await request(superAdmin()).post('/admin/departments').send({ code: 'phy', name: 'Physics' });
+    const created = await request(superAdmin()).post('/admin/departments').send({ code: 'phy', name: 'Physics', stream: 'Science' });
     expect(created.status).toBe(201);
     expect(created.body.data.code).toBe('PHY');
+    expect(created.body.data.stream).toBe('Science');
     departmentId = created.body.data._id;
+
+    // The portals and the public website are two stores; creating a department
+    // also publishes its website profile so it appears on the Science page.
+    const profile = await WebsiteContent.findOne({ type: 'department', 'meta.academicDepartmentId': String(departmentId) });
+    expect(profile).toBeTruthy();
+    expect(profile.title).toBe('Physics');
+    expect(profile.category).toBe('Science');
+    expect(profile.status).toBe('published');
   });
 
   test('a program, subject and fee structure can be created', async () => {
@@ -79,6 +89,10 @@ describe('Super Admin management routes', () => {
     const updated = await request(superAdmin()).patch(`/admin/subjects/${subjectId}`).send({ name: 'Classical Mechanics' });
     expect(updated.status).toBe(200);
     expect(updated.body.data.name).toBe('Classical Mechanics');
+
+    // Changing the stream moves the department to the other public page.
+    expect((await request(superAdmin()).patch(`/admin/departments/${departmentId}`).send({ stream: 'Arts' })).status).toBe(200);
+    expect((await WebsiteContent.findOne({ type: 'department', 'meta.academicDepartmentId': String(departmentId) })).category).toBe('Arts');
 
     const deactivated = await request(superAdmin()).delete(`/admin/fee-structures/${feeId}`);
     expect(deactivated.status).toBe(200);

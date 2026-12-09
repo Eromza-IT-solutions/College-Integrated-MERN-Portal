@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SYLLABUS_SETS } from "./syllabusData";
+import { useSectionDocuments } from "../sectionDocuments";
 
 /**
  * Syllabus page – Abeda Inamdar Senior College
@@ -13,6 +14,8 @@ import { SYLLABUS_SETS } from "./syllabusData";
  */
 
 const serif = { fontFamily: "'Playfair Display', Georgia, 'Times New Roman', serif" };
+
+const normalise = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /* ---------- small pieces ---------- */
 
@@ -118,20 +121,46 @@ export default function Syllabus() {
   const [activeSet, setActiveSet] = useState(SYLLABUS_SETS[0].id);
   const [query, setQuery] = useState("");
   const [openMap, setOpenMap] = useState({}); // keyed "<set>:<faculty>"
+  const documents = useSectionDocuments("syllabus");
 
   const current = SYLLABUS_SETS.find((s) => s.id === activeSet);
   const searching = query.trim().length > 0;
 
-  // Filter programmes by search text; hide faculties with no matches.
-  const visible = useMemo(() => {
+  // Merge published "syllabus" documents into the grid: a document with a
+  // programme and year lands in that programme's cell. Anything that cannot be
+  // matched is listed separately so it still appears on the page.
+  const { faculties, leftover } = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return current.faculties
-      .map((f) => ({
-        ...f,
-        programmes: q ? f.programmes.filter((p) => p.name.toLowerCase().includes(q)) : f.programmes,
-      }))
-      .filter((f) => f.programmes.length > 0);
-  }, [current, query]);
+    const uploads = documents.filter((doc) => doc.subsection === activeSet);
+    const used = new Set();
+
+    const withUploads = (programme) => {
+      const cells = {};
+      for (const year of ["fy", "sy", "ty"]) {
+        const base = programme[year] ?? [];
+        const extra = uploads
+          .filter((doc) => doc.year === year && normalise(doc.programme) === normalise(programme.name))
+          .filter((doc) => !base.some((link) => link.url === doc.url));
+        extra.forEach((doc) => used.add(doc.id));
+        cells[year] = extra.length
+          ? [...base, ...extra.map((doc) => ({ label: doc.label, url: doc.url }))]
+          : base;
+      }
+      return { ...programme, ...cells };
+    };
+
+    return {
+      faculties: current.faculties
+        .map((faculty) => ({
+          ...faculty,
+          programmes: faculty.programmes
+            .map(withUploads)
+            .filter((programme) => !q || programme.name.toLowerCase().includes(q)),
+        }))
+        .filter((faculty) => faculty.programmes.length > 0),
+      leftover: uploads.filter((doc) => !used.has(doc.id)),
+    };
+  }, [current, query, documents, activeSet]);
 
   const isOpen = (faculty) => {
     if (searching) return true; // show matches straight away
@@ -200,14 +229,38 @@ export default function Syllabus() {
           <span className="font-semibold text-[#172854]">{current.title}</span> · {current.note}
         </p>
 
+        {/* Programmes are matched to a year; the rest (no year or unknown programme) still show here. */}
+        {leftover.length > 0 && (
+          <section className="mt-4 rounded-lg border border-[#d9deec] bg-white p-4 shadow-sm">
+            <h2 className="text-base font-semibold text-[#172854]" style={serif}>Uploaded syllabus documents</h2>
+            <ul className="mt-3 space-y-2">
+              {leftover.map((doc) => (
+                <li key={doc.id ?? doc.url} className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#e6eaf4] px-3 py-2 text-sm">
+                  <span className="font-medium text-[#0d1733]">
+                    {doc.label}{doc.programme ? ` · ${doc.programme}` : ""}
+                  </span>
+                  <a
+                    href={doc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#253f83] underline-offset-4 transition hover:text-[#8f0014] hover:underline"
+                  >
+                    <DownloadIcon /> Download
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* faculties */}
         <div className="mt-3 space-y-4">
-          {visible.length === 0 ? (
+          {faculties.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[#c9d0e3] bg-white p-10 text-center text-slate-500">
               No programme matches “{query}”. Try a shorter name.
             </div>
           ) : (
-            visible.map((f, i) => (
+            faculties.map((f, i) => (
               <FacultyPanel
                 key={`${activeSet}-${f.faculty}`}
                 id={`faculty-${activeSet}-${i}`}

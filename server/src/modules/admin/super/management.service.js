@@ -9,9 +9,11 @@ import Program from '../../../models/Program.js';
 import Subject from '../../../models/Subject.js';
 import Timetable from '../../../models/Timetable.js';
 import FeeStructure from '../../../models/FeeStructure.js';
+import WebsiteContent from '../../../models/WebsiteContent.js';
 import { hashPassword } from '../../../utils/password.js';
 import { validatePassword } from '../../../utils/passwordPolicy.js';
-import { ROLES, USER_STATUS, TEACHER_STATUS, ACADEMIC_YEAR_STATUS, ADMIN_CREATABLE_ROLES, REGISTRATION_STATE, DEPARTMENT_ROLES, STAFF_SECTION_LABELS } from '../../../utils/constants.js';
+import { slugify } from '../../../utils/slug.js';
+import { ROLES, USER_STATUS, TEACHER_STATUS, ACADEMIC_YEAR_STATUS, ADMIN_CREATABLE_ROLES, REGISTRATION_STATE, DEPARTMENT_ROLES, STAFF_SECTION_LABELS, WEBSITE_CONTENT_STATUS } from '../../../utils/constants.js';
 import { getActor } from '../../../middleware/requirePermission.js';
 import { scopeFilter, isInScope } from '../../../utils/scope.js';
 import { sectionStaffFilter, levelsOf, normalizeSection } from '../../../utils/sectionScope.js';
@@ -215,15 +217,97 @@ export async function deactivateTeacher(id) {
 // ---- departments ----
 export const listDepartments = (query) => list(Department, query.isActive === undefined ? {} : { isActive: query.isActive }, query, ['code', 'name'], { code: 1 });
 
-export async function createDepartment(body) {
+/*
+  A department exists twice: once for the portals (Department) and once for the public
+  website (WebsiteContent type "department"). The public page only lists a profile whose
+  category is Arts, Commerce or Science, so these helpers keep the pair in step.
+*/
+
+function departmentProfilePayload(department, authorUserId) {
+  const live = department.isActive !== false;
+  return {
+    type: 'department',
+    title: department.name,
+    category: department.stream || undefined,
+    status: live ? WEBSITE_CONTENT_STATUS.PUBLISHED : WEBSITE_CONTENT_STATUS.DRAFT,
+    isPublic: true,
+    publishedAt: live ? new Date() : undefined,
+    authorUserId,
+    meta: { code: department.code, academicDepartmentId: String(department._id) },
+  };
+}
+
+// The linked profile first; otherwise a legacy profile with the same title or web
+// address, so re-creating an existing department reuses its page instead of adding one.
+// Migrated profiles are titled "DEPARTMENT OF ENGLISH", so allow that prefix.
+function departmentTitlePattern(name) {
+  return new RegExp(`^(?:department of\\s+)?${escapeRegex(String(name).trim())}$`, 'i');
+}
+
+function findDepartmentProfile(department) {
+  return WebsiteContent.findOne({
+    type: 'department',
+    $or: [
+      { 'meta.academicDepartmentId': String(department._id) },
+      {
+        // A migrated profile that no academic department has claimed yet.
+        'meta.academicDepartmentId': { $exists: false },
+        $or: [
+          { slug: slugify(department.name) },
+          { title: departmentTitlePattern(department.name) },
+        ],
+      },
+    ],
+  });
+}
+
+function applyDepartmentToProfile(profile, department) {
+  const meta = profile.meta ? Object.fromEntries(profile.meta) : {};
+  meta.code = department.code;
+  meta.academicDepartmentId = String(department._id);
+  profile.meta = meta;
+  // Keep the heading of an imported legacy page; rename a profile this flow created.
+  if (!meta.legacyId) profile.title = department.name;
+  if (department.stream) profile.category = department.stream;
+  return profile;
+}
+
+async function syncDepartmentProfile(department, authorUserId, { createIfMissing = true } = {}) {
+  const profile = await findDepartmentProfile(department);
+  if (!profile) {
+    return createIfMissing && authorUserId
+      ? WebsiteContent.createWithSlug(departmentProfilePayload(department, authorUserId))
+      : null;
+  }
+  applyDepartmentToProfile(profile, department);
+  if (department.isActive === false) {
+    profile.status = WEBSITE_CONTENT_STATUS.DRAFT;
+  } else if (profile.status !== WEBSITE_CONTENT_STATUS.PUBLISHED) {
+    profile.status = WEBSITE_CONTENT_STATUS.PUBLISHED;
+    profile.publishedAt = profile.publishedAt || new Date();
+  }
+  await profile.save();
+  return profile;
+}
+
+export async function createDepartment(body, authorUserId) {
   if (body.hodUserId) {
     throw new AppError('A new department has no HOD yet. The HOD registers for the department and is approved by the Super Admin.', 400, [{ field: 'hodUserId', message: 'Not allowed on create' }], 'INVALID_HOD');
   }
+  let department;
   try {
-    return await Department.create(body);
+    department = await Department.create(body);
   } catch (err) {
     throw duplicate(err, { code: 'That department code is already used.' });
   }
+  try {
+    await syncDepartmentProfile(department, authorUserId);
+  } catch (err) {
+    // Keep the two stores together: if the public profile cannot be saved, undo the department.
+    await Department.deleteOne({ _id: department._id });
+    throw err;
+  }
+  return department;
 }
 
 async function checkHod(hodUserId, departmentId) {
@@ -235,20 +319,21 @@ async function checkHod(hodUserId, departmentId) {
   return user;
 }
 
-export async function updateDepartment(id, body) {
+export async function updateDepartment(id, body, authorUserId) {
   const department = mongoose.isValidObjectId(id) ? await Department.findById(id) : null;
   if (!department) throw notFound('Department');
   if (body.hodUserId) await checkHod(body.hodUserId, department._id);
-  for (const key of ['code', 'name', 'hodUserId', 'isActive']) if (body[key] !== undefined) department[key] = body[key];
+  for (const key of ['code', 'name', 'stream', 'hodUserId', 'isActive']) if (body[key] !== undefined) department[key] = body[key];
   try {
     await department.save();
   } catch (err) {
     throw duplicate(err, { code: 'That department code is already used.' });
   }
+  await syncDepartmentProfile(department, authorUserId);
   return department;
 }
 
-export async function deactivateDepartment(id) {
+export async function deactivateDepartment(id, authorUserId) {
   const department = mongoose.isValidObjectId(id) ? await Department.findById(id) : null;
   if (!department) throw notFound('Department');
   const [users, programs] = await Promise.all([
@@ -258,6 +343,7 @@ export async function deactivateDepartment(id) {
   if (users || programs) throw new AppError('Move or deactivate the department staff and programs first.', 409, undefined, 'DEPARTMENT_IN_USE');
   department.isActive = false;
   await department.save();
+  await syncDepartmentProfile(department, authorUserId, { createIfMissing: false });
   return department;
 }
 
