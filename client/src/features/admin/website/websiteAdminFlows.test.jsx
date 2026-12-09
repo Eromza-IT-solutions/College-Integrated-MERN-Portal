@@ -16,6 +16,7 @@ import ManageContent from "./ManageContent";
 import NoticesAndAnnouncements from "./NoticesAndAnnouncements";
 import FacultyProfiles from "./FacultyProfiles";
 import GalleryAndDocuments from "./GalleryAndDocuments";
+import SectionPdfLibrary from "./SectionPdfLibrary";
 import WebsiteAdminDashboard from "./WebsiteAdminDashboard";
 
 const ok = (data) => Promise.resolve({ data: { success: true, data } });
@@ -170,6 +171,54 @@ describe("Gallery & Documents", () => {
       })),
     );
     await waitFor(() => expect(http.post).toHaveBeenCalledWith("/website/content/g1/publish", {}));
+  });
+});
+
+describe("Section PDF Library", () => {
+  it("lists documents for the chosen section and uploads a new PDF under that section", async () => {
+    db.document = [
+      item({
+        id: "d1",
+        type: "document",
+        title: "Eligibility Checklist",
+        category: "Admissions / Prospectus",
+        status: "published",
+        publishedAt: "2026-11-01T00:00:00.000Z",
+        attachments: [{ name: "checklist.pdf", url: "/api/v1/website/files/aaaaaaaaaaaaaaaaaaaaaaaa.pdf", mimeType: "application/pdf", sizeBytes: 2048 }],
+        meta: { section: "admissions", subsection: "eligibility", order: "10" },
+      }),
+    ];
+    const { container } = renderPage(<SectionPdfLibrary />);
+
+    expect(await screen.findByText("Eligibility Checklist")).toBeInTheDocument();
+
+    http.post.mockImplementation((url, body) => {
+      if (url === "/website/uploads") {
+        return ok({ url: "/api/v1/website/files/bbbbbbbbbbbbbbbbbbbbbbbb.pdf", name: "handbook.pdf", mimeType: "application/pdf", sizeBytes: 4096, kind: "document" });
+      }
+      return ok({ id: "d2", status: url.endsWith("/publish") ? "published" : "draft", ...body });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Upload PDF/i }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. B.A. Examination Handbook 2026"), { target: { value: "Admission Handbook 2026" } });
+
+    const fileInput = container.querySelector('input[type="file"]');
+    const file = new File([new Uint8Array([0x25, 0x50])], "handbook.pdf", { type: "application/pdf" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Upload and publish/i }));
+
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith("/website/uploads", expect.any(FormData), expect.anything()));
+    await waitFor(() =>
+      expect(http.post).toHaveBeenCalledWith("/website/content", expect.objectContaining({
+        type: "document",
+        title: "Admission Handbook 2026",
+        category: "Admissions / Prospectus",
+        attachments: [{ name: "handbook.pdf", url: "/api/v1/website/files/bbbbbbbbbbbbbbbbbbbbbbbb.pdf", mimeType: "application/pdf", sizeBytes: 4096 }],
+        meta: expect.objectContaining({ section: "admissions", subsection: "eligibility" }),
+      })),
+    );
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith("/website/content/d2/publish", {}));
   });
 });
 

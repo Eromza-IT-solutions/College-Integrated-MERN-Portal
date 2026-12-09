@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ListChecks, ExternalLink, Download, FileText } from "lucide-react";
+import { mergeSectionDocuments, useSectionDocuments } from "../sectionDocuments";
 
 /* ------------------------------------------------------------------ */
 /* DATA                                                                */
@@ -67,20 +68,39 @@ function AdmissionSteps() {
   );
 }
 
-function PdfViewer({ tab }) {
+function PdfPanel({ tab, docs }) {
+  if (!docs.length) {
+    return (
+      <section className="process">
+        <h2>{tab.label}</h2>
+        <p className="empty"><FileText size={18} /> This document is not available yet.</p>
+      </section>
+    );
+  }
+  const [first, ...rest] = docs;
   return (
     <section className="viewer">
       <div className="viewer-bar">
-        <h2>{tab.label}</h2>
+        <h2>{first.label || tab.label}</h2>
         <div className="viewer-actions">
-          <a href={tab.file} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open in new tab</a>
-          <a href={tab.file} download><Download size={14} /> Download</a>
+          <a href={first.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open in new tab</a>
+          <a href={first.url} download><Download size={14} /> Download</a>
         </div>
       </div>
-      <iframe title={tab.label} src={`${tab.file}#view=FitH`} loading="lazy" />
+      <iframe title={first.label || tab.label} src={`${first.url}#view=FitH`} loading="lazy" />
       <p className="viewer-note">
-        Can't see the document? <a href={tab.file} target="_blank" rel="noopener noreferrer">Open the PDF</a> directly.
+        Can't see the document? <a href={first.url} target="_blank" rel="noopener noreferrer">Open the PDF</a> directly.
       </p>
+      {rest.length > 0 && (
+        <ul className="viewer-more">
+          {rest.map((doc) => (
+            <li key={doc.id ?? doc.url}>
+              <a href={doc.url} target="_blank" rel="noopener noreferrer">{doc.label}</a>
+              <a href={doc.url} download><Download size={13} /> Download</a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -104,6 +124,7 @@ function InfoPanel({ tab }) {
 
 export default function ProspectusPage() {
   const [active, setActive] = useState("process");
+  const admissionsDocs = useSectionDocuments("admissions");
   const current = TABS.find((t) => t.id === active);
 
   return (
@@ -138,7 +159,17 @@ export default function ProspectusPage() {
 
         <main className="content" key={active}>
           {current.type === "steps" && <AdmissionSteps />}
-          {current.type === "pdf" && <PdfViewer tab={current} />}
+          {current.type === "pdf" && (
+            <PdfPanel
+              tab={current}
+              docs={mergeSectionDocuments(
+                "admissions",
+                current.id,
+                admissionsDocs,
+                current.file ? [{ label: current.label, url: current.file }] : [],
+              )}
+            />
+          )}
           {current.type === "info" && <InfoPanel tab={current} />}
         </main>
       </div>
@@ -196,6 +227,10 @@ const css = `
 .viewer iframe{width:100%;height:78vh;min-height:480px;border:1px solid var(--line);background:#f6f7fb}
 .viewer-note{margin:10px 0 0;font-size:15px;color:#6b7080}
 .viewer-note a{color:var(--navy)}
+.viewer-more{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.viewer-more li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);background:#f8f9fd;font-size:16px}
+.viewer-more a{display:inline-flex;align-items:center;gap:6px;color:var(--navy);font-weight:600;text-decoration:none}
+.viewer-more a:hover{text-decoration:underline}
 
 .para{font-size:17.5px;line-height:1.75;color:#444a5e;text-align:justify}
 .empty{display:flex;align-items:center;gap:10px;margin:0;padding:18px;background:#f4f6fc;border:1px dashed #c4cbe3;color:#444a5e;font-size:17px}

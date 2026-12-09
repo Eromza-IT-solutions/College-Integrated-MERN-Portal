@@ -14,6 +14,7 @@ function WebsiteAdminLayout() {
     { label: "Departments & Courses", to: "/website-admin/departments" },
     { label: "Faculty Profiles", to: "/website-admin/faculty" },
     { label: "Gallery & Documents", to: "/website-admin/gallery" },
+    { label: "Section PDF Library", to: "/website-admin/documents" },
     { label: "Notices & Announcements", to: "/website-admin/notices" },
   ];
 

@@ -4,6 +4,7 @@ import { useAuth } from "../../hooks/useAuth";
 import {
   LayoutDashboard,
   FileText,
+  FileDown,
   GraduationCap,
   Users,
   Images,
@@ -26,6 +27,7 @@ export default function CSidebar({
     { label: "Departments & Courses", to: "/website-admin/departments", icon: GraduationCap },
     { label: "Faculty Profiles", to: "/website-admin/faculty", icon: Users },
     { label: "Gallery & Documents", to: "/website-admin/gallery", icon: Images },
+    { label: "Section PDF Library", to: "/website-admin/documents", icon: FileDown },
     { label: "Notices & Announcements", to: "/website-admin/notices", icon: Megaphone },
   ];
 

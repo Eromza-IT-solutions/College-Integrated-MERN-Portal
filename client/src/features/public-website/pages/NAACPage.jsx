@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { IQACLayout, DocSection, DocBar, EmptyNote, PdfViewer, useOpenDoc, PDF_BASE } from "./IQACShared";
+import { useSectionDocuments } from "../sectionDocuments";
 
 /*
   Each tab has `sections`. A section is either
@@ -44,7 +45,20 @@ const TABS = [
 export default function NAACPage() {
   const [active, setActive] = useState("composition");
   const [doc, openDoc, closeDoc] = useOpenDoc();
+  const documents = useSectionDocuments("naac");
   const tab = TABS.find((t) => t.id === active);
+
+  // Documents published under this tab in Website Admin -> Section PDF Library.
+  // Skip any whose label already appears in the hard-coded lists, so nothing doubles up.
+  const staticLabels = new Set(
+    tab.sections
+      .flatMap((section) => section.docs ?? (section.bar ? [section.bar] : []))
+      .map((entry) => entry.label.trim().toLowerCase()),
+  );
+  const tabDocs = documents
+    .filter((item) => item.subsection === tab.id)
+    .map((item) => ({ id: item.id, label: item.label, file: item.url }))
+    .filter((item) => !staticLabels.has(item.label.trim().toLowerCase()));
 
   const side = (
     <nav className="side" aria-label="IQAC / NAAC sections">
@@ -69,18 +83,25 @@ export default function NAACPage() {
     <IQACLayout title="IQAC/NAAC" side={side}>
       {doc ? (
         <PdfViewer doc={doc} onClose={closeDoc} />
-      ) : tab.sections.length ? (
-        tab.sections.map((s, i) =>
-          s.bar ? (
-            <DocBar key={i} doc={s.bar} onOpen={openDoc} />
-          ) : (
-            <DocSection key={i} title={s.title} docs={s.docs} onOpen={openDoc} />
-          )
-        )
       ) : (
         <>
-          <h2 className="panel-title">{tab.label}</h2>
-          <EmptyNote>Documents for “{tab.label}” will be displayed here soon.</EmptyNote>
+          {tab.sections.map((s, i) =>
+            s.bar ? (
+              <DocBar key={i} doc={s.bar} onOpen={openDoc} />
+            ) : (
+              <DocSection key={i} title={s.title} docs={s.docs} onOpen={openDoc} />
+            )
+          )}
+          {tabDocs.length > 0 && (
+            <DocSection
+              title={tab.sections.length ? "Uploaded documents" : tab.label}
+              docs={tabDocs}
+              onOpen={openDoc}
+            />
+          )}
+          {tab.sections.length === 0 && tabDocs.length === 0 && (
+            <EmptyNote>Documents for “{tab.label}” will be displayed here soon.</EmptyNote>
+          )}
         </>
       )}
     </IQACLayout>

@@ -7,6 +7,7 @@ import {
   USER_STATUS_VALUES,
   PROGRAM_LEVELS,
   PROGRAM_FACULTIES,
+  DEPARTMENT_STREAMS,
   SUBJECT_CATEGORIES,
   PAYMENT_PURPOSE_VALUES,
   DIVISION_TYPES,
@@ -71,6 +72,7 @@ const userUpdateBody = z.object({
 const departmentBody = z.object({
   code: z.string().trim().min(1).max(20).transform((v) => v.toUpperCase()),
   name: z.string().trim().min(2).max(160),
+  stream: z.enum(DEPARTMENT_STREAMS).optional(),
   hodUserId: objectId('hodUserId').nullable().optional(),
   isActive: z.boolean().optional(),
 }).strict();

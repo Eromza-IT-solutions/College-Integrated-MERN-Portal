@@ -22,6 +22,10 @@ import {
 
 const ACCENT = "#a3203c";
 
+// Matches the three public department pages; stored on the department and copied to
+// its public website profile so the page knows where to list it.
+const STREAMS = ["Arts", "Commerce", "Science"];
+
 const TABS = [
   { key: "departments", label: "Departments", singular: "department", icon: Building2, parent: null },
   { key: "courses", label: "Courses", singular: "course", icon: BookOpen, parent: { key: "departments", label: "Department" } },
@@ -33,7 +37,7 @@ const TABS = [
 const SEMESTERS = Array.from({ length: 12 }, (_, i) => i + 1);
 const humanize = (v) => String(v).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
 
-const mapDepartment = (d) => ({ id: d._id, code: d.code, name: d.name, active: d.isActive });
+const mapDepartment = (d) => ({ id: d._id, code: d.code, name: d.name, stream: d.stream || "", active: d.isActive });
 const mapCourse = (p, deptById) => ({
   id: p._id, code: p.code, name: p.name, active: p.isActive,
   parent: deptById[p.departmentId]?.code ?? "", level: p.level, faculty: p.faculty, durationYears: p.durationYears,
@@ -85,6 +89,7 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
   const [form, setForm] = useState({
     code: item?.code ?? "",
     name: item?.name ?? "",
+    stream: item?.stream ?? "",
     parent: item?.parent ?? parentOptions[0]?.code ?? "",
     level: item?.level ?? "",
     semester: item?.semester ? String(item.semester) : "1",
@@ -110,6 +115,7 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
     if (!code) next.code = "Enter a code";
     else if (existingCodes.includes(code)) next.code = "This code is already in use";
     if (!name) next.name = "Enter a name";
+    if (tab.key === "departments" && !isEdit && !form.stream) next.stream = "Choose a faculty / stream";
     if (tab.parent && !form.parent) next.parent = `Choose a ${tab.parent.label.toLowerCase()}`;
     if (tab.key === "courses" && !form.level) next.level = "Choose a level";
     setErrors(next);
@@ -119,6 +125,7 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
     try {
       await onSave({
         code, name, parent: tab.parent ? form.parent : undefined,
+        stream: tab.key === "departments" ? form.stream || undefined : undefined,
         level: form.level, semester: Number(form.semester), category: form.category,
       });
     } catch (err) {
@@ -178,6 +185,24 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
             />
             {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name}</p>}
           </div>
+
+          {tab.key === "departments" && (
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Faculty / Stream</label>
+              <select
+                value={form.stream}
+                onChange={(e) => setForm({ ...form, stream: e.target.value })}
+                className={inputCls(errors.stream)}
+              >
+                <option value="">Not set</option>
+                {STREAMS.map((stream) => <option key={stream} value={stream}>{stream}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                Chooses which public department page (Arts, Commerce or Science) lists this department.
+              </p>
+              {errors.stream && <p className="mt-1 text-xs text-rose-600">{errors.stream}</p>}
+            </div>
+          )}
 
           {tab.parent && (
             <div>
@@ -388,6 +413,7 @@ export default function AcademicData() {
   const save = async (values) => {
     const editing = modal?.item;
     const body = { code: values.code, name: values.name };
+    if (activeKey === "departments" && values.stream) body.stream = values.stream;
     if (activeKey === "courses") Object.assign(body, { departmentId: idOfParent(values.parent), level: values.level });
     if (activeKey === "subjects") Object.assign(body, { programId: idOfParent(values.parent), semester: values.semester, category: values.category });
     if (editing) await apiFor.update(editing.id, body);
