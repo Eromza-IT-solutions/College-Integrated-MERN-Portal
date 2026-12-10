@@ -37,6 +37,7 @@
     "seed:demo-applicant": "node scripts/seed-demo-applicant.js",
     "seed:website-content": "node scripts/seed-website-content.js",
     "seed:website-legacy": "node scripts/seed-website-legacy-content.js",
+    "add:department": "node scripts/add-department-direct.js",
     "seed:audit-logs": "node scripts/seed-sample-audit-logs.js",
     "create-super-admin": "node scripts/create-super-admin.js"
   },

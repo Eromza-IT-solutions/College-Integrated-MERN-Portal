@@ -117,6 +117,9 @@ const FacultyProfiles = lazy(
 const GalleryAndDocuments = lazy(
   () => import("../features/admin/website/GalleryAndDocuments"),
 );
+const SectionPdfLibrary = lazy(
+  () => import("../features/admin/website/SectionPdfLibrary"),
+);
 const NoticesAndAnnouncements = lazy(
   () => import("../features/admin/website/NoticesAndAnnouncements"),
 );
@@ -260,6 +263,7 @@ const ROLE_PAGES = {
     departments: DepartmentsAndCourses,
     faculty: FacultyProfiles,
     gallery: GalleryAndDocuments,
+    documents: SectionPdfLibrary,
     notices: NoticesAndAnnouncements,
   },
   admissionAdmin: {

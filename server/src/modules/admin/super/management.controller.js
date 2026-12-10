@@ -80,19 +80,19 @@ export const listDepartments = asyncHandler(async (req, res) => {
 });
 
 export const createDepartment = asyncHandler(async (req, res) => {
-  const department = await s.createDepartment(parse(departmentBody, req.body));
+  const department = await s.createDepartment(parse(departmentBody, req.body), req.user?.id);
   await audit(req, 'departmentCreated', 'department', department._id, { code: department.code });
   send(req, res, department, 201);
 });
 
 export const updateDepartment = asyncHandler(async (req, res) => {
-  const department = await s.updateDepartment(parse(idParam, req.params.id), parse(departmentUpdateBody, req.body));
+  const department = await s.updateDepartment(parse(idParam, req.params.id), parse(departmentUpdateBody, req.body), req.user?.id);
   await audit(req, 'departmentUpdated', 'department', department._id, { fields: Object.keys(req.body || {}) });
   send(req, res, department);
 });
 
 export const deactivateDepartment = asyncHandler(async (req, res) => {
-  const department = await s.deactivateDepartment(parse(idParam, req.params.id));
+  const department = await s.deactivateDepartment(parse(idParam, req.params.id), req.user?.id);
   await audit(req, 'departmentDeactivated', 'department', department._id);
   send(req, res, department);
 });

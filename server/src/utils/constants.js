@@ -164,6 +164,10 @@ export const WEBSITE_PROFILE_TYPES = Object.freeze(["department", "course", "fac
 export const WEBSITE_LIMITS = Object.freeze({ titleMax: 200, summaryMax: 500, bodyMax: 20000, attachmentsMax: 10, imagesMax: 60, slugMax: 80, categoryMax: 80, metaKeysMax: 30, metaValueMax: 2000, uploadMaxBytes: 10 * 1024 * 1024 });
 
 // ---- Fees and payments ----
+// ---- Departments ----
+// The three public department pages. A department's public website profile uses this
+// as its category, which is how the public pages decide where to list it.
+export const DEPARTMENT_STREAMS = Object.freeze(["Arts", "Commerce", "Science"]);
 // ---- Programs ----
 export const PROGRAM_LEVELS = Object.freeze(["Undergraduate", "Post Graduate", "Ph.D.", "Post-Doctoral", "UG Diploma", "PG Diploma", "Certificate Course"]);
 export const PROGRAM_FACULTIES = Object.freeze(["Arts and Humanities", "Science and Technology", "Commerce and Management"]);
