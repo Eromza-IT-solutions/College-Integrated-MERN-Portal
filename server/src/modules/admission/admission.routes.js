@@ -24,6 +24,8 @@ function uploadOne(req, res, next) {
 
 router.get('/options', requirePermission('applications', 'view'), controller.options);
 router.get('/subjects', requirePermission('applications', 'view'), controller.offeredSubjects);
+// Which documents an applicant with these details must / may upload (same rules as submit and document approval).
+router.get('/document-rules', requirePermission('applications', 'view'), controller.documentRules);
 
 // Dashboard counts and fee money for the admission office (all-scope roles only; checked in the service).
 router.get('/stats', requirePermission('applications', 'view'), controller.stats);

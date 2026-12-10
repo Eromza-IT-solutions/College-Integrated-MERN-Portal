@@ -42,6 +42,8 @@ import {
   documentState,
   toApplicationRow,
 } from "./admissionData";
+import ApplicationFormViewer from "./ApplicationFormViewer";
+import { downloadApplicationFormPdf } from "./applicationFormPdf";
 
 const statusStyles = {
   Pending: "bg-amber-50 text-amber-700 border-amber-200",
@@ -65,6 +67,7 @@ function ManageApplications() {
   const [currentPage, setCurrentPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
+  const [formFor, setFormFor] = useState(null); // application id whose complete form is open
 
   const itemsPerPage = 5;
 
@@ -204,9 +207,18 @@ function ManageApplications() {
     runAction("Application returned to the applicant for correction.", (raw) => returnApplication(raw.id, note));
   };
 
-  const downloadPdf = () => {
-    const application = detail?.application || selectedApplication.raw;
-    return downloadApplicationPdf(application).catch((err) => notify(err.message));
+  // The complete application form as a PDF (same form the applicant prints). If the browser cannot draw it,
+  // the server's text summary of the application is downloaded instead.
+  const downloadPdf = async () => {
+    const raw = selectedApplication.raw;
+    setBusy(true);
+    try {
+      await downloadApplicationFormPdf(raw.id || raw._id);
+    } catch {
+      await downloadApplicationPdf(raw).catch((err) => notify(err.message));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const exportCSV = () => {
@@ -783,8 +795,17 @@ function ManageApplications() {
                 </button>
 
                 <button
-                  onClick={downloadPdf}
+                  onClick={() => setFormFor(selectedApplication.raw.id || selectedApplication.raw._id)}
                   className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#172951] transition hover:bg-slate-50"
+                >
+                  <Eye size={17} />
+                  View Full Form
+                </button>
+
+                <button
+                  disabled={busy}
+                  onClick={downloadPdf}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#172951] transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   <Download size={17} />
                   PDF
@@ -827,6 +848,8 @@ function ManageApplications() {
           </div>
         </div>
       )}
+
+      {formFor && <ApplicationFormViewer applicationId={formFor} onClose={() => setFormFor(null)} />}
 
       {toast && (
         <div className="fixed bottom-6 right-6 z-[110] rounded-xl bg-[#142B50] px-5 py-3 text-sm font-medium text-white shadow-xl">

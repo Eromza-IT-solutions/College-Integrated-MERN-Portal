@@ -95,6 +95,33 @@ describe("Verify Documents", () => {
     expect(within(aadhaar).getByText("Missing")).toBeInTheDocument();
     expect(within(aadhaar).queryByRole("button", { name: "Verify" })).not.toBeInTheDocument();
   });
+
+  it("lists the server's checklist: missing only for required, optional uploads, reviewer and reject reason", async () => {
+    api.fetchApplicationDocuments.mockResolvedValue({
+      documents: [],
+      checklist: [
+        { type: "photo", label: "Passport Size Photo", required: true, uploaded: true, state: "pending", documentId: "doc-1", fileName: "me.jpg", mimeType: "image/jpeg" },
+        {
+          type: "casteCertificate", label: "Caste Certificate", required: true, uploaded: true, state: "rejected", documentId: "doc-2",
+          fileName: "caste.pdf", mimeType: "application/pdf", reviewNote: "Name does not match", reviewedAt: "2026-06-02T10:00:00Z", reviewedBy: { id: "u9", name: "Office Clerk" },
+        },
+        { type: "nonCreamyLayer", label: "Non-Creamy Layer Certificate", required: true, uploaded: false, state: "missing" },
+        { type: "addressProof", label: "Address Proof", required: false, uploaded: true, state: "pending", documentId: "doc-3", fileName: "bill.pdf", mimeType: "application/pdf" },
+        { type: "signature", label: "Scanned Signature", required: false, uploaded: false, state: "notUploaded" },
+      ],
+    });
+    renderPage(<VerifyDocuments />);
+    await openRow("Rahul Patil", /review/i);
+
+    const caste = (await screen.findByText("Caste Certificate")).closest("div.flex.flex-col");
+    expect(within(caste).getByText("Rejected")).toBeInTheDocument();
+    expect(within(caste).getByText(/Reason: Name does not match · Rejected by Office Clerk on/)).toBeInTheDocument();
+    const ncl = screen.getByText("Non-Creamy Layer Certificate").closest("div.flex.flex-col");
+    expect(within(ncl).getByText("Missing")).toBeInTheDocument();
+    expect(screen.getByText("Address Proof (optional)")).toBeInTheDocument();
+    expect(screen.queryByText(/Scanned Signature/)).not.toBeInTheDocument(); // optional and not uploaded: not listed
+    expect(screen.getByText("4 Documents")).toBeInTheDocument();
+  });
 });
 
 describe("Admission Status", () => {

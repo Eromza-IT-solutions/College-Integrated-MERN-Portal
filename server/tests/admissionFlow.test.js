@@ -466,8 +466,19 @@ describe('admission API', () => {
     );
   });
 
+  test('submit refuses a complete form while a required document is not uploaded', async () => {
+    const row = addApplication({ applicantUserId: applicantA });
+
+    const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.photo' })]);
+    expect(applications[String(row._id)].status).toBe('draft');
+  });
+
   test('submit assigns an application number and moves the form to submitted', async () => {
     const row = addApplication({ applicantUserId: applicantA });
+    await AdmissionDocument.create({ applicationId: row._id, type: 'photo', fileName: 'p.jpg', mimeType: 'image/jpeg', sizeBytes: 10, storageKey: 'admissions/x/p.jpg' });
 
     const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
 

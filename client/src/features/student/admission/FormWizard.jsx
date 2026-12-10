@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Save, CheckCircle2, UploadCloud, Printer, Download, Eye, X } from "lucide-react";
 import {
-  STEPS, getValue, isDisabled, isRequired, optionsOf, stepFields, validateStep, validateAll, completion, sheetRows,
+  STEPS, CLASSES, OFFERED_SUBJECTS, SUBJECT_GROUP_LABELS, getValue, isDisabled, isRequired, optionsOf, stepFields, validateStep,
+  validateAll, completion, sheetRows, setDocumentRules, setOfferedSubjects,
 } from "./AdmissionSchema";
 import { Card, Notice, useAdmission } from "./AdmissionShared";
+import { fetchDocumentRules, fetchOfferedSubjects } from "../../../services/admissionFormApi";
+
+const DOC_STATE = { pending: "Uploaded · waiting for verification", verified: "Verified by the admission office", rejected: "Rejected" };
 
 /* ------------------------------------------------------------------ */
 /* One form field                                                      */
@@ -14,8 +18,8 @@ function FileField({ fld, v, set, error, label }) {
   const input = useRef();
   const [msg, setMsg] = useState("");
 
-  // The college needs the photo at exactly 80 x 100 pixels and the signature at 80 x 50 (the server checks this too).
-  const SIZE = { photo: [80, 100], signature: [80, 50] }[fld.id];
+  // Exact pixel size where the server's rules ask for one (photo 80 x 100, signature 80 x 50; the server checks this too).
+  const SIZE = fld.image ? [fld.image.width, fld.image.height] : null;
 
   const pick = (file) => {
     if (!file) return;
@@ -43,14 +47,19 @@ function FileField({ fld, v, set, error, label }) {
   };
 
   const problem = error || msg;
+  // Review state of a file already on the server (a newly chosen file replaces it and is reviewed again).
+  const review = val && !val.file && val.status ? DOC_STATE[val.status] : "";
   return (
     <div className={"field wide" + (problem ? " bad" : "")}>
       <span className="lbl">{label}</span>
       <div className="drop">
-        {val ? <img className="thumb" src={val.data} alt="" /> : <span className="thumb"><UploadCloud size={22} /></span>}
+        {val?.data ? <img className="thumb" src={val.data} alt="" /> : <span className="thumb"><UploadCloud size={22} /></span>}
         <div className="meta">
           <b>{val ? val.name : "No file chosen"}</b>
-          <small>{val ? `${val.size} KB` : "JPEG / JPG · under 500 KB"}</small>
+          <small>
+            {val ? `${val.size} KB` : `JPEG / JPG · under 500 KB${SIZE ? ` · exactly ${SIZE[0]} x ${SIZE[1]} px` : ""}`}
+            {review ? ` · ${review}${val.status === "rejected" && val.reviewNote ? `: ${val.reviewNote}` : ""}` : ""}
+          </small>
         </div>
         <input ref={input} type="file" accept="image/jpeg" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = ""; }} />
         <button type="button" id={`f-${fld.id}`} className="mini" onClick={() => input.current.click()}>{val ? "Replace" : "Choose file"}</button>
@@ -61,13 +70,54 @@ function FileField({ fld, v, set, error, label }) {
   );
 }
 
-function Field({ fld, v, set, error }) {
+/** The subjects of the chosen class, grouped by NEP category; the applicant ticks the ones they take. */
+function SubjectsField({ fld, v, set, error, label, state }) {
+  const chosen = v.nep || {};
+  const groups = Object.keys(SUBJECT_GROUP_LABELS).filter((group) => OFFERED_SUBJECTS[group]?.length);
+  const toggle = (group, subject) => {
+    const id = String(subject._id || subject.id);
+    const list = chosen[group] || [];
+    const next = list.some((s) => s.id === id)
+      ? list.filter((s) => s.id !== id)
+      : [...list, { id, code: subject.code, name: subject.name }];
+    set(fld.id, { ...chosen, [group]: next });
+  };
+  return (
+    <div className={"field wide" + (error ? " bad" : "")}>
+      <span className="lbl" id={`f-${fld.id}`} tabIndex={-1}>{label}</span>
+      {state === "loading" && <small className="h">Loading the subjects of this class…</small>}
+      {state === "error" && <small className="e">The subject list could not be loaded. Check your connection and choose the class again.</small>}
+      {state === "ready" && !groups.length && (
+        <small className="h">{v.class ? "No subjects are listed for this class yet. The admission office will assign them." : "Select your class first"}</small>
+      )}
+      {groups.map((group) => (
+        <div key={group} role="group" aria-label={SUBJECT_GROUP_LABELS[group]} style={{ marginTop: 8 }}>
+          <small className="h" style={{ display: "block", fontWeight: 600 }}>{SUBJECT_GROUP_LABELS[group]}</small>
+          {OFFERED_SUBJECTS[group].map((subject) => {
+            const id = String(subject._id || subject.id);
+            return (
+              <label key={id} className="check">
+                <input type="checkbox" checked={(chosen[group] || []).some((s) => s.id === id)} onChange={() => toggle(group, subject)} />
+                {subject.code} – {subject.name}
+              </label>
+            );
+          })}
+        </div>
+      ))}
+      {error && <small className="e">{error}</small>}
+    </div>
+  );
+}
+
+function Field({ fld, v, set, error, subjectsState }) {
   const val = getValue(fld, v);
   const disabled = isDisabled(fld, v);
   const req = isRequired(fld, v);
   const id = `f-${fld.id}`;
   const cls = "field" + (fld.wide ? " wide" : "") + (error ? " bad" : "");
   const label = <>{fld.label} {req && <span className="req" aria-hidden="true">*</span>}</>;
+
+  if (fld.type === "nep") return <SubjectsField fld={fld} v={v} set={set} error={error} label={label} state={subjectsState} />;
 
   if (fld.type === "checkbox") {
     return (
@@ -120,7 +170,7 @@ function Field({ fld, v, set, error }) {
         inputMode={fld.inputMode} maxLength={fld.maxLength} autoComplete="off"
         onChange={(e) => set(fld.id, fld.inputMode === "numeric" ? e.target.value.replace(/\D/g, "") : e.target.value)}
       />
-      {error ? <small className="e">{error}</small> : fld.hint ? <small className="h">{fld.hint}</small> : null}
+      {error ? <small className="e">{error}</small> : fld.hintIf?.(v) || fld.hint ? <small className="h">{fld.hintIf?.(v) || fld.hint}</small> : null}
     </div>
   );
 }
@@ -156,6 +206,48 @@ export default function FormWizard({ mode = "fill" }) {
     if (mounted.current) top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     mounted.current = true;
   }, [step]);
+
+  // The documents to upload depend on the caste category, the fees category and a gap: ask the server's rules again
+  // whenever one of them changes. Files already chosen or uploaded are kept; fields that no longer apply are hidden.
+  const [rulesState, setRulesState] = useState("loading");
+  const hasGap = v?.gap ? v.gap !== "No Gap" : false;
+  useEffect(() => {
+    let live = true;
+    setRulesState("loading");
+    fetchDocumentRules({ casteCategory: v?.casteCategory, feesCategory: v?.feesCategory, hasGap })
+      .then((rules) => {
+        if (!live) return;
+        setDocumentRules(rules);
+        setRulesState("ready");
+      })
+      .catch(() => live && setRulesState("error"));
+    return () => { live = false; };
+  }, [v?.casteCategory, v?.feesCategory, hasGap]);
+
+  // The subjects offered for the chosen class (first semester), from the server's subject list.
+  const [subjectsState, setSubjectsState] = useState("ready");
+  const classId = CLASSES.find((c) => c.name === v?.class)?.id || "";
+  useEffect(() => {
+    let live = true;
+    if (!classId) {
+      setOfferedSubjects({});
+      setSubjectsState("ready");
+      return undefined;
+    }
+    setSubjectsState("loading");
+    fetchOfferedSubjects(classId)
+      .then((groups) => {
+        if (!live) return;
+        setOfferedSubjects(groups);
+        setSubjectsState("ready");
+      })
+      .catch(() => {
+        if (!live) return;
+        setOfferedSubjects({});
+        setSubjectsState("error");
+      });
+    return () => { live = false; };
+  }, [classId]);
 
   /* ---- guards ---- */
   if (!done && !busy && !update && application) {
@@ -215,7 +307,7 @@ export default function FormWizard({ mode = "fill" }) {
   const set = (id, val) => {
     setV((p) => {
       const n = { ...p, [id]: val };
-      if (id === "class") { n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; }
+      if (id === "class") { n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; n.nep = {}; }
       if (id === "mainGroup") {
         if (n.majorGroup === val) n.majorGroup = "";
         if (n.minorGroup === val) n.minorGroup = "";
@@ -232,7 +324,16 @@ export default function FormWizard({ mode = "fill" }) {
     if (first) setTimeout(() => document.getElementById(`f-${first}`)?.focus(), 50);
   };
 
+  // The document steps cannot be checked until the server's document list has arrived.
+  const rulesProblem = () => {
+    if (rulesState === "ready") return "";
+    return rulesState === "loading"
+      ? "The list of documents to upload is still loading. Please wait a moment."
+      : "The list of documents to upload could not be loaded. Check your connection and try again.";
+  };
+
   const next = () => {
+    if (STEPS[step].docs && rulesProblem()) return setNotice(rulesProblem());
     const er = validateStep(STEPS[step], v);
     setErrors((p) => ({ ...p, ...er }));
     const n = Object.keys(er).length;
@@ -257,11 +358,12 @@ export default function FormWizard({ mode = "fill" }) {
   };
 
   const submit = async () => {
+    if (rulesProblem()) return setNotice(rulesProblem());
     const er = validateAll(v);
     const n = Object.keys(er).length;
     if (n) {
       setErrors(er);
-      const si = STEPS.findIndex((s) => s.fields.some((x) => er[x.id]));
+      const si = STEPS.findIndex((s) => stepFields(s, v).some((x) => er[x.id]));
       setStep(si);
       setNotice(`${n} field${n > 1 ? "s need" : " needs"} attention before you can submit.`);
       return focusFirst(er);
@@ -313,9 +415,10 @@ export default function FormWizard({ mode = "fill" }) {
           <p className="lead" style={{ margin: "4px 0 0" }}>Fields marked <span style={{ color: "#9b1230" }}>*</span> are required.</p>
           <div className="fields">
             {stepFields(cur, v).map((fld) => (
-              <Field key={fld.id} fld={fld} v={v} set={set} error={errors[fld.id]} />
+              <Field key={fld.id} fld={fld} v={v} set={set} error={errors[fld.id]} subjectsState={subjectsState} />
             ))}
           </div>
+          {cur.docs && rulesState !== "ready" && <p className="lead" style={{ marginTop: 12 }}>{rulesProblem()}</p>}
         </>
       ) : (
         <>

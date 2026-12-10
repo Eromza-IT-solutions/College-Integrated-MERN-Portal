@@ -83,14 +83,26 @@ describe('PDF document builders', () => {
     expect(sheet.toString('latin1')).toContain('CS101');
     expect(sheet.toString('latin1')).toContain(SAMPLE_NOTICE);
 
-    const application = applicationPdf({
-      applicationNumber: 'APP-2026-0001',
-      status: 'submitted',
-      student: { fullName: 'Test Applicant' },
-    });
-    expect(application.toString('latin1')).toContain('APP-2026-0001');
-    expect(application.toString('latin1')).toContain('Test Applicant');
-    expect(application.toString('latin1')).toContain(SAMPLE_NOTICE);
+    const application = applicationPdf(
+      {
+        applicationNumber: 'APP-2026-0001',
+        status: 'submitted',
+        programId: '64b000000000000000000001',
+        academicYearId: '64b000000000000000000002',
+        student: { fullName: 'Test Applicant' },
+        subjectChoices: { major: [{ code: 'CS101', name: 'Programming' }] },
+      },
+      { program: { name: 'B.Sc. Computer Science', code: 'BDPSCS' }, academicYear: { label: '2026-27' } },
+    );
+    const text = application.toString('latin1');
+    expect(text).toContain('APP-2026-0001');
+    expect(text).toContain('Test Applicant');
+    // Readable names, never the raw ids, and no "sample" label on an admission form.
+    expect(text).toContain('B.Sc. Computer Science');
+    expect(text).toContain('2026-27');
+    expect(text).toContain('CS101 - Programming');
+    expect(text).not.toContain('64b000000000000000000001');
+    expect(text).not.toContain(SAMPLE_NOTICE);
   });
 
   test('report builder includes summary, rows and the sample notice', () => {

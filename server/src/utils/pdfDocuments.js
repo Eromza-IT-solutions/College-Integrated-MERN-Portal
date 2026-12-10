@@ -81,6 +81,31 @@ function documentRows(documents) {
   return rows;
 }
 
+/** The class as "Name (CODE)", e.g. "Bachelor of Commerce (BCOM)". */
+const classText = (program = {}) =>
+  program.name ? `${program.name}${program.code ? ` (${program.code})` : ''}` : dash(program.code);
+
+// The subject groups in the order and with the names the admission form uses.
+const SUBJECT_GROUP_LABELS = [
+  ['major', 'Major subjects'],
+  ['minor', 'Minor subjects'],
+  ['openElective', 'Open Elective (OE) subjects'],
+  ['vsc', 'Vocational Skill Course (VSC) subjects'],
+  ['sec', 'Skill Enhancement Course (SEC) subjects'],
+  ['aec', 'Ability Enhancement Course (AEC) subjects'],
+  ['iks', 'Indian Knowledge System (IKS) subjects'],
+  ['vec', 'Value Education Course (VEC) subjects'],
+  ['ccProject', 'Co-curricular / Project (CC) subjects'],
+];
+
+/** One row per subject group the applicant chose from, listing each subject as "CODE - Name". */
+function subjectChoiceRows(choices = {}) {
+  return SUBJECT_GROUP_LABELS.filter(([group]) => choices[group] && choices[group].length).map(([group, label]) => [
+    label,
+    choices[group].map((s) => [s.code, s.name].filter(Boolean).join(' - ')).join('; '),
+  ]);
+}
+
 /**
  * Every submitted detail, in the same order and with the same labels as the student's admission form.
  * Used by the admission office PDF so it matches what the applicant downloaded.
@@ -95,7 +120,7 @@ function applicationSections(application = {}, context = {}) {
   const subjects = application.subjects || {};
   const program = context.program || {};
   const year = context.academicYear || {};
-  const classLabel = [program.name, program.code].filter(Boolean).join(' ');
+  const classLabel = classText(program);
 
   const sections = [
     {
@@ -230,6 +255,7 @@ function applicationSections(application = {}, context = {}) {
       ['Main Group', dash(subjects.mainGroup)],
       ['Major Groups', dash(subjects.majorGroup)],
       ['Minor Groups', dash(subjects.minorGroup)],
+      ...subjectChoiceRows(application.subjectChoices),
     ],
   });
 
@@ -352,7 +378,7 @@ function applicationPdf(application, context = {}) {
   const name = [student.firstName, student.middleName, student.surname].filter(Boolean).join(' ') || student.fullName;
   const program = context.program || {};
   const year = context.academicYear || {};
-  const classLabel = [program.name, program.code].filter(Boolean).join(' ');
+  const classLabel = classText(program);
 
   const lines = [
     `Application number: ${dash(application.applicationNumber)}`,
@@ -372,11 +398,9 @@ function applicationPdf(application, context = {}) {
     lines.push('');
   });
 
-  lines.push('This is a sample admission application acknowledgement for demonstration purposes.');
-
   return buildPdf({
     title: 'Admission application',
-    subtitle: 'SAMPLE / NOT AN OFFICIAL COLLEGE DOCUMENT - APPLICATION ACKNOWLEDGEMENT',
+    subtitle: `Abeda Inamdar Senior College - Application ${dash(application.applicationNumber)}`,
     lines,
   });
 }
