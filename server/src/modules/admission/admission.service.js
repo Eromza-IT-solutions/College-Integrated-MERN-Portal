@@ -595,6 +595,10 @@ async function approveSubjects(req, id) {
     entityType: 'application',
     entityId: updated._id,
   });
+  await notify(updated.applicantUserId, {
+    title: 'Subject selection approved', message: 'Your subject selection was approved.',
+    category: 'admission', link: '/student/dashboard', entityType: 'application', entityId: updated._id,
+  });
   return detail(updated);
 }
 

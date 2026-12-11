@@ -207,6 +207,12 @@ const rateLimitHashSecret =
     config.SESSION_SECRET || 'test-only-secret-not-for-real-use'
   ).update('eromza:rate-limit-hash:v1').digest('hex');
 
+/** "2,1" -> [1, 2] (ascending). Bad or empty input gives the fallback. */
+function numberList(value, fallback) {
+  const list = String(value ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0);
+  return (list.length ? [...new Set(list)] : fallback).sort((a, b) => a - b);
+}
+
 function positiveNumber(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -282,5 +288,11 @@ export default {
     batchSize: positiveNumber(process.env.JOB_BATCH_SIZE, 100),
     // absence emails stuck in "pending" (server stopped while sending) are marked failed so the teacher can retry
     absenceEmailRecoveryIntervalMs: positiveNumber(process.env.ABSENCE_EMAIL_RECOVERY_INTERVAL_MS, 10 * 60 * 1000),
+    // in-app reminders (see jobs/notificationReminders.js)
+    feeReminderIntervalMs: positiveNumber(process.env.FEE_REMINDER_INTERVAL_MS, 60 * 60 * 1000),
+    feeReminderDaysBefore: numberList(process.env.FEE_REMINDER_DAYS_BEFORE, [1, 2]), // days before the due date; fractions allowed (0.5)
+    lowAttendanceIntervalMs: positiveNumber(process.env.LOW_ATTENDANCE_INTERVAL_MS, 24 * 60 * 60 * 1000),
+    attendanceThresholdPercent: Math.min(100, positiveNumber(process.env.ATTENDANCE_THRESHOLD_PERCENT, 75)),
+    attendanceMinLectures: positiveNumber(process.env.ATTENDANCE_MIN_LECTURES, 5), // do not judge a subject before this many lectures
   },
 };

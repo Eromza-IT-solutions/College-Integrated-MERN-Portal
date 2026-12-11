@@ -121,6 +121,7 @@ const applicationSchema = new Schema(
     documentsApprovedByUserId: oid('User', { default: null }),
     approvedAt: Date, // the form approval: the fee is now due
     waitlistedAt: Date,
+    waitlistFollowUpSentAt: Date,
     // The admission fee, fixed when the form is approved.
     feeStructureId: oid('FeeStructure', { default: null }),
     feeAmountPaise: { type: Number, min: 0 },
