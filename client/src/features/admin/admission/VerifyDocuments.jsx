@@ -58,9 +58,29 @@ function fileKind(mimeType = "") {
   return "File";
 }
 
-// One line per required document (uploaded or still missing), plus any extra uploads.
+const reviewedText = (item) => {
+  if (!item.reviewedAt || item.state === "pending") return "";
+  const by = item.reviewedBy?.name ? ` by ${item.reviewedBy.name}` : "";
+  return `${item.state === "rejected" ? "Rejected" : "Verified"}${by} on ${new Date(item.reviewedAt).toLocaleDateString("en-IN")}`;
+};
+
+// One line per document that applies to the application, from the server's checklist (the same rules the server
+// checks): required documents, uploaded or missing, then optional documents the applicant chose to upload.
 function toDocumentList(detail) {
   if (!detail) return [];
+  if (Array.isArray(detail.checklist)) {
+    return detail.checklist
+      .filter((item) => item.required || item.uploaded)
+      .map((item) => ({
+        key: item.type,
+        name: `${item.label || DOCUMENT_LABELS[item.type] || item.type}${item.required ? "" : " (optional)"}`,
+        type: item.uploaded ? fileKind(item.mimeType) : "Not uploaded",
+        status: item.uploaded ? STATUS_LABEL[item.state] || "Pending" : "Missing",
+        docId: item.documentId || null,
+        note: [item.state === "rejected" && item.reviewNote ? `Reason: ${item.reviewNote}` : "", reviewedText(item)].filter(Boolean).join(" · ") || null,
+        fileName: item.fileName || null,
+      }));
+  }
   const byType = new Map((detail.documents || []).map((doc) => [doc.type, doc]));
   const types = [
     ...(detail.required || []).map((item) => item.type),

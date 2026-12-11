@@ -262,6 +262,13 @@ describe('document review and the approval workflow', () => {
     expect(replaced.status).toBe(201);
     expect(replaced.body.data.status).toBe('pending');
 
+    // The subjects can only be approved once the applicant has chosen real subjects of the class.
+    const offered = await as(flowApplicant).get(`/api/v1/admissions/applications/${app._id}/subjects`);
+    expect(offered.status).toBe(200);
+    const [group, list] = Object.entries(offered.body.data.offered).find(([, subjects]) => subjects.length);
+    const picked = await as(flowApplicant).put(`/api/v1/admissions/applications/${app._id}/subjects`).send({ [group]: [String(list[0]._id)] });
+    expect(picked.status).toBe(200);
+
     // Back in the queue (as the applicant's submit would do), then the office reviews it again.
     await Application.updateOne({ _id: app._id }, { $set: { status: 'submitted' } });
     const current = await as(admissionAdmin).get(`/api/v1/admissions/applications/${app._id}/documents`);

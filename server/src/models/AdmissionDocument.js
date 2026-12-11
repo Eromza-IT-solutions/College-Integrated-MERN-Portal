@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import * as C from '../utils/constants.js';
-import { requiredDocuments } from '../utils/documentRules.js';
+import { requiredDocuments, documentChecklist, documentDetailsOf } from '../utils/documentRules.js';
 
 // One uploaded file of an application: Aadhaar, address proof, L.C., marksheets, photo or signature.
 // The file itself lives in file storage (decided later); this record keeps its details and review state.
@@ -39,11 +39,14 @@ admissionDocumentSchema.pre('validate', function checkImageSize() {
 admissionDocumentSchema.statics.requiredFor = async function requiredFor(applicationId, { session } = {}) {
   const app = await this.db.model('Application').findById(applicationId).select('feesCategory student.casteCategory lastExam.hasGap').session(session || null);
   if (!app) return [];
-  return requiredDocuments({
-    casteCategory: app.student && app.student.casteCategory,
-    feesCategory: app.feesCategory,
-    hasGap: !!(app.lastExam && app.lastExam.hasGap),
-  });
+  return requiredDocuments(documentDetailsOf(app));
+};
+
+/** Every document this application may upload, required ones first (see documentChecklist in utils/documentRules.js). */
+admissionDocumentSchema.statics.checklistFor = async function checklistFor(applicationId, { session } = {}) {
+  const app = await this.db.model('Application').findById(applicationId).select('feesCategory student.casteCategory lastExam.hasGap').session(session || null);
+  if (!app) return [];
+  return documentChecklist(documentDetailsOf(app));
 };
 
 /** Which required documents an application still lacks (list of document types). */
