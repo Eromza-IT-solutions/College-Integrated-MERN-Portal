@@ -1,58 +1,18 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Download, Mail, Phone, MapPin, FileText } from "lucide-react";
 import { mergeSectionDocuments, useSectionDocuments } from "../sectionDocuments";
+import { useApiData } from "../../../hooks/useApiData";
+import { fetchAllPublic, fetchPublicSiteSettings } from "../publicContent";
+import { fetchPublicCatalog } from "../publicCatalogApi";
 
 /* ------------------------------------------------------------------ */
-/* DATA — edit here, the layout below does not need to change          */
+/* DATA — everything below is read from the database                   */
 /* ------------------------------------------------------------------ */
 
-const SITE = "https://abedainamdarcollege.org.in";
-
-// Add the PDF link for each programme in `file` (e.g. "/pdf/exam/handbook-ba.pdf").
-// Rows with an empty `file` show "Not available" instead of a dead link.
-const HANDBOOKS = [
-  { name: "BA", file: "" },
-  { name: "MA", file: "" },
-  { name: "BCOM", file: "" },
-  { name: "BBA(CA)", file: "" },
-  { name: "BBA", file: "" },
-  { name: "B.VOC. Retail Management", file: "" },
-  { name: "MCOM", file: "" },
-  { name: "B.SC.Regular", file: "" },
-  { name: "B.Sc. Computer Science", file: "" },
-  { name: "BCA Science", file: "" },
-  { name: "B.Voc. Data Science", file: "" },
-  { name: "M.Sc.", file: "" },
-];
-
-const CORE_STAFF = [
-  ["Prof. Dr. Shaila Bootwala", ["Principal,", "Chief Controller of Examination"], ["M.COM., M. Phil.,", "Ph.D."]],
-  ["Dr. Aftab Alam", ["Controller of Examination"], ["M.A. MPM,", "Ph.D.(Economics)"]],
-  ["Mr. Asif Shaikh", ["Deputy Controller of Examination"], ["M.Sc., B.Ed."]],
-];
-
-const SUPPORT_STAFF = [
-  ["Mr. Nayeem A. Shaikh", "Clerk", "B.Sc."],
-  ["Ms. Summaiya I. Shaikh", "Clerk", "M.Com."],
-  ["Mr. Amin C. Shaikh", "Peon", "B. Com."],
-  ["Mr. Sahil M. Shaikh", "Peon", "M.Com."],
-];
-
-// Lists the college posts during the year. Shape: { title, date: "DD/MM/YYYY", file }
-const NOTICES = [];
-const TIMETABLES = [];
-const INTERNAL_MARKS = [];
-const RESULTS = [];
-
-const CREDIT_SHEET = `${SITE}/assets/pdf/exam/Credit_and_Grade_point_Calculation_Sheet.pdf`;
-const EXAM_EMAIL = "examdep221@gmail.com";
-const EXAM_PHONE = "72760 11754";
+const SECTION = "examinations";
 
 // Documents uploaded in Website Admin -> Section PDF Library are stored as website
 // content with meta.section "examinations" and one of these meta.subsection keys.
-// Anything published there replaces or extends the hard-coded lists above.
-const SECTION = "examinations";
-
 const TABS = [
   { id: "handbook", label: "Examination Handbook" },
   { id: "committee", label: "Examination Committee" },
@@ -60,9 +20,51 @@ const TABS = [
   { id: "timetable", label: "Examination Timetable" },
   { id: "marks", label: "Internal Marks" },
   { id: "results", label: "Results" },
-  { id: "credit", label: "Credit and Grade point Calculation Sheet", href: CREDIT_SHEET },
+  { id: "credit", label: "Credit and Grade point Calculation Sheet" },
   { id: "contact", label: "Contact Us" },
 ];
+
+// The examination cell staff are faculty profiles whose department is "Examination".
+// Keeping them as ordinary faculty records means the Website Admin can edit them on
+// the Faculty Profiles screen; they are not shown on any department page.
+const toExamStaff = (item) => ({
+  id: item.id,
+  name: item.title,
+  designation: item.meta?.designation || "",
+  qualification: item.meta?.qualification || "",
+  email: item.meta?.email || "",
+  phone: item.meta?.phone || "",
+});
+
+function useExamStaff() {
+  const { data } = useApiData(() =>
+    fetchAllPublic("faculty")
+      .then((items) =>
+        (items ?? [])
+          .filter((item) => String(item.category ?? "").trim().toLowerCase() === "examination")
+          .map(toExamStaff),
+      )
+      .catch(() => []),
+  );
+  return data ?? [];
+}
+
+// The handbook table lists every programme the college offers; a programme gets a
+// download link only when a handbook document for it is published.
+function useProgrammes() {
+  const { data } = useApiData(() => fetchPublicCatalog().catch(() => []));
+  return useMemo(() => {
+    const seen = new Map();
+    for (const department of data ?? []) {
+      for (const programme of department.programs ?? []) {
+        if (programme.name && !seen.has(programme.name.toLowerCase())) {
+          seen.set(programme.name.toLowerCase(), programme.name);
+        }
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }, [data]);
+}
 
 /* ------------------------------------------------------------------ */
 /* Small building blocks                                               */
@@ -77,9 +79,6 @@ function DownloadLink({ file }) {
   );
 }
 
-// The hard-coded rows use { title, date, file }; the shared merge helper uses
-// { label, url }. Convert so both can be rendered the same way.
-const asRows = (rows) => rows.map((row) => ({ ...row, label: row.title, url: row.file }));
 const dateText = (value) => {
   if (!value) return "";
   const date = new Date(value);
@@ -116,15 +115,15 @@ function DocList({ rows, empty }) {
   );
 }
 
-function Panel({ id, documents }) {
-  const merged = (subsection, fallback) =>
+function Panel({ id, documents, staff, programmes, address }) {
+  const merged = (subsection, fallback = []) =>
     mergeSectionDocuments(SECTION, subsection, documents, fallback);
 
   switch (id) {
     case "handbook": {
       const handbooks = merged(
         "handbook",
-        HANDBOOKS.map((h) => ({ label: h.name, url: h.file, programme: h.name })),
+        programmes.map((name) => ({ label: name, programme: name, url: "" })),
       );
       return (
         <>
@@ -164,35 +163,31 @@ function Panel({ id, documents }) {
           </p>
           <p className="callout">
             For all exam related queries students can contact the examination cell.
-            <br />
-            <Mail size={14} /> Examination Email Id: <a href={`mailto:${EXAM_EMAIL}`}>{EXAM_EMAIL}</a>
-            <br />
-            <Phone size={14} /> Mob. No: <a href={`tel:+91${EXAM_PHONE.replace(/\s/g, "")}`}>{EXAM_PHONE}</a>
           </p>
 
-          <div className="tbl-wrap">
-            <table>
-              <thead>
-                <tr><th>Sr. No.</th><th>Name of the staff</th><th>Designation</th><th>Qualification</th></tr>
-              </thead>
-              <tbody>
-                {CORE_STAFF.map(([n, d, q], i) => (
-                  <tr key={n}>
-                    <td>{i + 1}.</td>
-                    <td>{n}</td>
-                    <td>{d.map((l, k) => <div key={k}>{l}</div>)}</td>
-                    <td>{q.map((l, k) => <div key={k}>{l}</div>)}</td>
-                  </tr>
-                ))}
-                <tr className="band"><td colSpan={4}>Supporting Staff</td></tr>
-                {SUPPORT_STAFF.map(([n, d, q], i) => (
-                  <tr key={n}>
-                    <td>{i + 1}.</td><td>{n}</td><td>{d}</td><td>{q}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {staff.length === 0 ? (
+            <p className="empty">
+              <FileText size={18} /> Examination staff details will be added soon.
+            </p>
+          ) : (
+            <div className="tbl-wrap">
+              <table>
+                <thead>
+                  <tr><th>Sr. No.</th><th>Name of the staff</th><th>Designation</th><th>Qualification</th></tr>
+                </thead>
+                <tbody>
+                  {staff.map((person, i) => (
+                    <tr key={person.id ?? person.name}>
+                      <td>{i + 1}.</td>
+                      <td>{person.name}</td>
+                      <td>{person.designation || "—"}</td>
+                      <td>{person.qualification || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       );
 
@@ -200,7 +195,7 @@ function Panel({ id, documents }) {
       return (
         <>
           <h2>Examination Notices / Circulars</h2>
-          <DocList rows={merged("notice", asRows(NOTICES))} empty="No examination notices have been published yet." />
+          <DocList rows={merged("notice")} empty="No examination notices have been published yet." />
           <p className="more"><a href="/notice">View all college notices / circulars →</a></p>
         </>
       );
@@ -209,7 +204,7 @@ function Panel({ id, documents }) {
       return (
         <>
           <h2>Examination Timetable</h2>
-          <DocList rows={merged("timetable", asRows(TIMETABLES))} empty="The examination timetable will be displayed here once it is published." />
+          <DocList rows={merged("timetable")} empty="The examination timetable will be displayed here once it is published." />
         </>
       );
 
@@ -217,7 +212,7 @@ function Panel({ id, documents }) {
       return (
         <>
           <h2>Internal Marks</h2>
-          <DocList rows={merged("internal-marks", asRows(INTERNAL_MARKS))} empty="Internal marks will be displayed here once they are published." />
+          <DocList rows={merged("internal-marks")} empty="Internal marks will be displayed here once they are published." />
         </>
       );
 
@@ -225,28 +220,55 @@ function Panel({ id, documents }) {
       return (
         <>
           <h2>Results</h2>
-          <DocList rows={merged("result", asRows(RESULTS))} empty="Results will be displayed here once they are declared." />
+          <DocList rows={merged("result")} empty="Results will be displayed here once they are declared." />
         </>
       );
 
-    case "contact":
+    case "credit":
+      return (
+        <>
+          <h2>Credit and Grade Point Calculation Sheet</h2>
+          <DocList rows={merged("credit")} empty="The credit and grade point calculation sheet will be published here." />
+        </>
+      );
+
+    case "contact": {
+      const contacts = staff.filter((person) => person.email || person.phone);
       return (
         <>
           <h2>Contact Us</h2>
           <p>For all exam related queries students can contact the examination cell.</p>
-          <ul className="contact">
-            <li><Mail size={18} /><span>Examination Email Id<br /><a href={`mailto:${EXAM_EMAIL}`}>{EXAM_EMAIL}</a></span></li>
-            <li><Phone size={18} /><span>Mobile<br /><a href={`tel:+91${EXAM_PHONE.replace(/\s/g, "")}`}>{EXAM_PHONE}</a></span></li>
-            <li>
-              <MapPin size={18} />
-              <span>
-                Abeda Inamdar College, 2390-B, K.B. Hidayatullah Road, Azam Campus, Camp, Pune 411001, Maharashtra,
-                India.
-              </span>
-            </li>
-          </ul>
+          {contacts.length === 0 ? (
+            <p className="empty">
+              <FileText size={18} /> Examination contact details will be added soon.{" "}
+              <a href="/contact">See the college contact page.</a>
+            </p>
+          ) : (
+            <ul className="contact">
+              {contacts.map((person) => (
+                <li key={person.id ?? person.name}>
+                  <Mail size={18} />
+                  <span>
+                    {person.name}
+                    {person.designation ? ` — ${person.designation}` : ""}
+                    <br />
+                    {person.email && <a href={`mailto:${person.email}`}>{person.email}</a>}
+                    {person.email && person.phone ? <br /> : null}
+                    {person.phone && (
+                      <a href={`tel:+91${person.phone.replace(/\s/g, "")}`}>{person.phone}</a>
+                    )}
+                  </span>
+                </li>
+              ))}
+              <li>
+                <MapPin size={18} />
+                <span>{address || "The college address is available on the Contact page."}</span>
+              </li>
+            </ul>
+          )}
         </>
       );
+    }
 
     default:
       return null;
@@ -260,6 +282,9 @@ function Panel({ id, documents }) {
 export default function ExaminationPage() {
   const [active, setActive] = useState("handbook");
   const documents = useSectionDocuments(SECTION);
+  const staff = useExamStaff();
+  const programmes = useProgrammes();
+  const { data: site } = useApiData(() => fetchPublicSiteSettings().catch(() => ({})));
 
   return (
     <div className="exam">
@@ -274,28 +299,22 @@ export default function ExaminationPage() {
           <ul role="tablist">
             {TABS.map((t) => (
               <li key={t.id}>
-                {t.href ? (
-                  <a className="tab" href={t.href} target="_blank" rel="noopener noreferrer">
-                    {t.label}
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={active === t.id}
-                    className={"tab" + (active === t.id ? " active" : "")}
-                    onClick={() => setActive(t.id)}
-                  >
-                    {t.label}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={active === t.id}
+                  className={"tab" + (active === t.id ? " active" : "")}
+                  onClick={() => setActive(t.id)}
+                >
+                  {t.label}
+                </button>
               </li>
             ))}
           </ul>
         </nav>
 
         <main className="content" role="tabpanel" key={active}>
-          <Panel id={active} documents={documents} />
+          <Panel id={active} documents={documents} staff={staff} programmes={programmes} address={site?.collegeAddress} />
         </main>
       </div>
     </div>

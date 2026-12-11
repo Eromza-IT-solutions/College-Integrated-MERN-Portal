@@ -194,9 +194,55 @@ describe('departments, courses and faculty profiles', () => {
     expect(stats.course.published).toBe(1);
     expect(stats.faculty).toMatchObject({ total: 1, draft: 1 });
 
-    // the academic department records are read-only for the website admin
+    // the website admin manages the same academic catalogue as the super admin
     expect((await web.get('/api/v1/admin/departments')).status).toBe(200);
-    expect((await web.post('/api/v1/admin/departments').send({ name: 'X', code: 'X' })).status).toBe(403);
+    const created = await web.post('/api/v1/admin/departments').send({ name: 'Website Dept', code: 'WEB' });
+    expect(created.status).toBe(201);
+    const departmentId = created.body.data._id;
+    expect((await web.patch(`/api/v1/admin/departments/${departmentId}`).send({ name: 'Website Dept Updated' })).status).toBe(200);
+    expect((await web.delete(`/api/v1/admin/departments/${departmentId}`)).status).toBe(200);
+  });
+
+  test('stream toppers stay on the home page and department toppers stay on their own profile', async () => {
+    const web = await signIn('web');
+    const dept = await web.post('/api/v1/admin/departments').send({ code: 'TPR', name: 'Topper Department', stream: 'Science' });
+    expect(dept.status).toBe(201);
+    const departmentId = dept.body.data._id;
+
+    const streamTopper = await web.post('/api/v1/admin/toppers').send({
+      name: 'Stream Star', stream: 'Arts', course: 'B.A.', academicYear: '2025-26',
+    });
+    expect(streamTopper.status).toBe(201);
+    expect(streamTopper.body.data).toMatchObject({ stream: 'Arts', departmentId: null });
+
+    const departmentTopper = await web.post('/api/v1/admin/toppers').send({
+      name: 'Department Star', departmentId, course: 'B.Sc.', academicYear: '2025-26', semester: 'Semester I',
+    });
+    expect(departmentTopper.status).toBe(201);
+    // The department decides the stream, so the two records cannot diverge.
+    expect(departmentTopper.body.data).toMatchObject({ stream: 'Science', academicYear: '2025-26', semester: 'Semester I' });
+    expect(String(departmentTopper.body.data.departmentId)).toBe(String(departmentId));
+
+    const list = await web.get('/api/v1/admin/toppers');
+    expect(list.status).toBe(200);
+    expect(list.body.data.map((topper) => topper.name)).toEqual(expect.arrayContaining(['Stream Star', 'Department Star']));
+
+    const home = await request(testApp()).get('/api/v1/public-catalog/toppers');
+    expect(home.status).toBe(200);
+    const homeNames = home.body.data.toppers.map((topper) => topper.name);
+    expect(homeNames).toContain('Stream Star');
+    expect(homeNames).not.toContain('Department Star');
+    expect(home.body.data.toppers.find((topper) => topper.name === 'Stream Star').stream).toBe('Arts');
+
+    const profile = await request(testApp()).get('/api/v1/public-catalog/departments/TPR');
+    expect(profile.status).toBe(200);
+    expect(profile.body.data.toppers).toHaveLength(1);
+    expect(profile.body.data.toppers[0]).toMatchObject({
+      name: 'Department Star', course: 'B.Sc.', stream: 'Science', academicYear: '2025-26', semester: 'Semester I',
+    });
+
+    expect((await web.delete(`/api/v1/admin/toppers/${departmentTopper.body.data._id}`)).status).toBe(200);
+    expect((await request(testApp()).get('/api/v1/public-catalog/departments/TPR')).body.data.toppers).toHaveLength(0);
   });
 });
 

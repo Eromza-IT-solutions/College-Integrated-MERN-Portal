@@ -123,6 +123,8 @@ const SectionPdfLibrary = lazy(
 const NoticesAndAnnouncements = lazy(
   () => import("../features/admin/website/NoticesAndAnnouncements"),
 );
+
+const Toppers = lazy(() => import("../features/admin/website/Toppers"));
 const Applications = lazy(
   () => import("../features/admin/admission/ManageApplications"),
 );
@@ -260,11 +262,13 @@ const ROLE_PAGES = {
   },
   websiteAdmin: {
     content: ManageContent,
+    academic: AcademicData,
     departments: DepartmentsAndCourses,
     faculty: FacultyProfiles,
     gallery: GalleryAndDocuments,
     documents: SectionPdfLibrary,
     notices: NoticesAndAnnouncements,
+    toppers: Toppers,
   },
   admissionAdmin: {
     applications: Applications,
@@ -363,8 +367,10 @@ function PublicLogoutRoute({ children }) {
   const { user, logout } = useAuth();
   const signedOutUserId = useRef(null);
 
-  // Visiting any public page while signed in means the user left the portal. End the
-  // server session too, so clicking "Login" asks for credentials again on shared computers.
+  // Only the sign-in / password-recovery pages end an existing session, so "Login" always asks for
+  // credentials again (useful on a shared computer). Ordinary public pages — home, departments,
+  // syllabus, notices, ... — must NOT log the user out: browsing the public site while signed in is
+  // normal, and it used to kill the portal session in every open tab.
   useEffect(() => {
     if (!user || signedOutUserId.current === user.id) return;
     signedOutUserId.current = user.id;
@@ -396,7 +402,7 @@ export default function AppRoutes() {
       }
     >
       <Routes>
-        <Route element={<PublicLogoutRoute><PublicLayout /></PublicLogoutRoute>}>
+        <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/gallery" element={<GalleryPage />} />
           <Route path="/syllabus" element={<SyllabusPage />} />
@@ -417,17 +423,14 @@ export default function AppRoutes() {
           <Route path="/iqac/nirf" element={<NIRFPage />} />
           <Route path="/contact" element={<ContactPage />} />
         </Route>
-        <Route
-  path="/student-instructions"
-  element={<PublicLogoutRoute><StudentInstructionsPage /></PublicLogoutRoute>}
-/>
+        <Route path="/student-instructions" element={<StudentInstructionsPage />} />
         <Route path="/login" element={<PublicLogoutRoute><LoginRoute /></PublicLogoutRoute>} />
         <Route path="/forgot-password" element={<PublicLogoutRoute><ForgotPassword /></PublicLogoutRoute>} />
         <Route path="/reset-password" element={<PublicLogoutRoute><ResetPassword /></PublicLogoutRoute>} />
-        <Route path="/student-register" element={<PublicLogoutRoute><StudentRegisterFlow /></PublicLogoutRoute>} />
-        <Route path="/verify-email" element={<PublicLogoutRoute><StudentRegistration /></PublicLogoutRoute>} />
-        <Route path="/teacher-login" element={<PublicLogoutRoute><TeacherLogin /></PublicLogoutRoute>} />
-        <Route path="/teacher-register" element={<PublicLogoutRoute><TeacherRegistration /></PublicLogoutRoute>} />
+        <Route path="/student-register" element={<StudentRegisterFlow />} />
+        <Route path="/verify-email" element={<StudentRegistration />} />
+        <Route path="/teacher-login" element={<TeacherLogin />} />
+        <Route path="/teacher-register" element={<TeacherRegistration />} />
         <Route path="/app" element={<RoleRedirect />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
         {/* The old applicant pages were removed; old links open the student portal. */}

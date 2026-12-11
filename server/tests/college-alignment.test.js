@@ -210,7 +210,7 @@ describe('FeeStructure with fee lines', () => {
 
 // ---------------------------------------------------------------------------------------------
 describe('required documents by category', () => {
-  const base = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar'];
+  const base = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'addressProof', 'aadhaar'];
 
   test('open category: the everyday set only', () => {
     expect(types(requiredDocuments({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }))).toEqual(base);

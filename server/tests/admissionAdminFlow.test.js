@@ -24,7 +24,7 @@ import { prepareDatabase, buildWorld } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
 
-const REQUIRED = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar'];
+const REQUIRED = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'addressProof', 'aadhaar'];
 const FEE_PAISE = 1500000;
 
 let mongod;

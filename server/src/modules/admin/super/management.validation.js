@@ -8,6 +8,7 @@ import {
   PROGRAM_LEVELS,
   PROGRAM_FACULTIES,
   DEPARTMENT_STREAMS,
+  TOPPER_SEMESTERS,
   SUBJECT_CATEGORIES,
   PAYMENT_PURPOSE_VALUES,
   DIVISION_TYPES,
@@ -26,6 +27,40 @@ const search = z.string().trim().max(120).optional();
 const active = z.enum(['true', 'false']).transform((v) => v === 'true').optional();
 const atLeastOne = (o) => Object.keys(o).length > 0;
 const staffRoles = [ROLES.WEBSITE_ADMIN, ROLES.ADMISSION_ADMIN, ROLES.EXAM_ADMIN, ROLES.SUPER_ADMIN];
+
+// A link may be absolute (https) or a path on our own site. Matches the model rule.
+const urlText = z.string().trim().max(2048)
+  .regex(/^(https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/, 'Links must start with https:// or /')
+  .optional().or(z.literal(''));
+const departmentContact = z.object({
+  email: z.string().trim().email().max(254).optional().or(z.literal('')),
+  phone: z.string().trim().max(30).optional().or(z.literal('')),
+  location: z.string().trim().max(200).optional().or(z.literal('')),
+}).strict();
+const departmentStat = z.object({ label: z.string().trim().min(1).max(120) }).strict();
+const departmentHod = z.object({
+  name: z.string().trim().max(160).optional().or(z.literal('')),
+  education: z.string().trim().max(200).optional().or(z.literal('')),
+  experience: z.string().trim().max(120).optional().or(z.literal('')),
+  email: z.string().trim().max(254).optional().or(z.literal('')),
+  phone: z.string().trim().max(30).optional().or(z.literal('')),
+  imageUrl: z.string().trim().max(2048)
+    .regex(/^(https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/, 'Links must start with https:// or /')
+    .optional().or(z.literal('')),
+}).strict();
+const departmentAchievement = z.object({
+  name: z.string().trim().min(1).max(160),
+  cls: z.string().trim().max(120).optional().or(z.literal('')),
+  text: z.string().trim().max(1000).optional().or(z.literal('')),
+  imageUrl: z.string().trim().max(2048)
+    .regex(/^(https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/, 'Links must start with https:// or /')
+    .optional().or(z.literal('')),
+}).strict();
+
+const programAdmissionContact = z.object({
+  name: z.string().trim().max(160).optional().or(z.literal('')),
+  phone: z.string().trim().max(30).optional().or(z.literal('')),
+}).strict();
 
 const listQuery = z.object({ search, isActive: active, ...pageFields }).strict();
 // Programs can be filtered by department and level; subjects by program, semester and category.
@@ -75,8 +110,44 @@ const departmentBody = z.object({
   stream: z.enum(DEPARTMENT_STREAMS).optional(),
   hodUserId: objectId('hodUserId').nullable().optional(),
   isActive: z.boolean().optional(),
+  // public profile
+  tagline: z.string().trim().max(300).optional().or(z.literal('')),
+  summary: z.string().trim().max(2000).optional().or(z.literal('')),
+  description: z.string().trim().max(20000).optional().or(z.literal('')),
+  imageUrl: urlText,
+  profileImageUrl: urlText,
+  location: z.string().trim().max(200).optional().or(z.literal('')),
+  contact: departmentContact.optional(),
+  hod: departmentHod.optional(),
+  stats: z.array(departmentStat).max(12).optional(),
+  achievements: z.array(departmentAchievement).max(60).optional(),
+  displayOrder: z.number().int().min(0).max(9999).optional(),
 }).strict();
 const departmentUpdateBody = departmentBody.partial().refine(atLeastOne, 'Send at least one field to change');
+
+const topperListQuery = z.object({
+  search,
+  isActive: active,
+  ...pageFields,
+  stream: z.enum(DEPARTMENT_STREAMS).optional(),
+  departmentId: objectId('departmentId').optional(),
+}).strict();
+const topperBody = z.object({
+  name: z.string().trim().min(1).max(160),
+  course: z.string().trim().max(160).optional().or(z.literal('')),
+  stream: z.enum(DEPARTMENT_STREAMS).nullable().optional(),
+  departmentId: objectId('departmentId').nullable().optional(),
+  academicYear: z.string().trim().regex(/^\d{4}-\d{2,4}$/, 'Academic year must look like 2025-26').optional().or(z.literal('')),
+  semester: z.enum(TOPPER_SEMESTERS).optional(),
+  rank: z.string().trim().max(240).optional().or(z.literal('')),
+  marks: z.string().trim().max(40).optional().or(z.literal('')),
+  year: z.string().trim().max(20).optional().or(z.literal('')),
+  award: z.string().trim().max(240).optional().or(z.literal('')),
+  imageUrl: urlText,
+  displayOrder: z.number().int().min(0).max(9999).optional(),
+  isActive: z.boolean().optional(),
+}).strict();
+const topperUpdateBody = topperBody.partial().refine(atLeastOne, 'Send at least one field to change');
 
 const academicYearBody = z.object({
   label: z.string().trim().regex(/^\d{4}-\d{2}$/, 'Label must look like 2026-27'),
@@ -99,6 +170,13 @@ const programBody = z.object({
   level: z.enum(PROGRAM_LEVELS),
   durationYears: z.number().int().min(1).max(10).optional(),
   isActive: z.boolean().optional(),
+  // public profile
+  note: z.string().trim().max(500).optional().or(z.literal('')),
+  description: z.string().trim().max(5000).optional().or(z.literal('')),
+  specialisation: z.string().trim().max(160).optional().or(z.literal('')),
+  displayDuration: z.string().trim().max(60).optional().or(z.literal('')),
+  displayOrder: z.number().int().min(0).max(9999).optional(),
+  admissionContacts: z.array(programAdmissionContact).max(20).optional(),
 }).strict();
 const programUpdateBody = programBody.partial().refine(atLeastOne, 'Send at least one field to change');
 
@@ -194,6 +272,7 @@ export {
   academicYearBody, academicYearUpdateBody,
   programBody, programUpdateBody, programListQuery,
   subjectBody, subjectUpdateBody, subjectListQuery,
+  topperBody, topperUpdateBody, topperListQuery,
   feeStructureBody, feeStructureUpdateBody,
   teacherBody, teacherUpdateBody,
   idParam, parse,

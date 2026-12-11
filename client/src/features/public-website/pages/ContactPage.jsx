@@ -1,60 +1,27 @@
-import { useState } from 'react';
-import { CheckCircle2, AlertCircle, Loader2, MessageCircle, Phone } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, AlertCircle, Loader2, MessageCircle } from 'lucide-react';
+import { useApiData } from '../../../hooks/useApiData';
+import { fetchPublicCatalog } from '../publicCatalogApi';
+import { fetchPublicSiteSettings } from '../publicContent';
 
 /* ------------------------------ Page content ------------------------------ */
-const IGNOU_CONTACT = { name: 'Dr Ibrahim Jahagirdar', phone: '9209194303' };
-const ADMISSION_HOURS = '10:00 AM to 05:00 PM';
-const WHATSAPP_NUMBER = '919209194303'; // country code + number, no "+" (change if needed)
-
-const COURSES = {
-  undergraduate: [
-    { id: 1, course: 'B.A.', incharge: ['Ms. Shaikh Shabana', 'Mr Ajaj Bagwan'], contact: ['9881024133', '8379927383'] },
-    { id: 2, course: 'B.Com.', incharge: ['Ms. Nazia Maldar'], contact: ['9405954806'] },
-    { id: 3, course: 'B.Sc.', incharge: ['Dr. Naseem Deshpande'], contact: ['9420496820', '9881325707'] },
-    {
-      id: 4,
-      course: 'B.Sc. CA (Formerly BCA)',
-      incharge: ['Mr Mohsin Tamboli', 'Ms. Summaiya Tamboli', 'Ms. Farzaan Nadaf'],
-      contact: ['9096777860', '9096636862', '8087611469'],
-    },
-    { id: 5, course: 'B.Sc. CS', incharge: ['Ms. Sana Shaikh'], contact: ['8446451754', '9403190799'] },
-    {
-      id: 6,
-      course: 'B.Com. (CA) (Formerly BBACA)',
-      incharge: ['Ms. Sameena Jamadar', 'Ms. Huma Sayyed', 'Ms. Ashwini Thopte'],
-      contact: ['9175360687', '9096450132', '9850912493'],
-    },
-    {
-      id: 7,
-      course: 'B.Com. BM (Formerly BBA)',
-      incharge: ['Ms. Ameena Sabooni', 'Dr. Yaseen Shaikh'],
-      contact: ['9561644370', '9021346007'],
-    },
-  ],
-  postgraduate: [
-    { id: 1, course: 'M.Com', incharge: ['Dr Sadia Merchant', 'Dr Aqueel Ahmed'], contact: ['9850814515', '8483977084'] },
-    { id: 2, course: 'M.Sc Maths', incharge: ['Yashwant Madke'], contact: ['8830726741'] },
-    { id: 3, course: 'M.Sc Chemistry', incharge: ['Siraj Shaikh'], contact: ['9922570014'] },
-    { id: 4, course: 'M.Sc Microbiology', incharge: ['Ms Shilpa Tambe'], contact: ['8446128170'] },
-    { id: 5, course: 'M.Sc Comp Sc', incharge: ['Saba Shaikh', 'Soleha Sayyed'], contact: ['8329882257', '7768027958'] },
-    { id: 6, course: 'M.A English', incharge: ['Dr Mukul Joshi'], contact: ['9822966161'] },
-    { id: 7, course: 'M.A Economics', incharge: ['Dr. Aftab Alam'], contact: ['9011261591'] },
-    { id: 8, course: 'M.A Urdu', incharge: ['Mehjabeen Shaikh'], contact: ['7263044987'] },
-    { id: 9, course: 'M.A Sociology', incharge: ['Shafia Shaikh'], contact: ['9503676576'] },
-    { id: 10, course: 'M.A Pol. Sci.', incharge: ['Ali Malegaonkar'], contact: ['9049741447'] },
-  ],
-};
 
 const TABS = [
-  { key: 'undergraduate', label: 'Undergraduate' },
-  { key: 'postgraduate', label: 'Post Graduate' },
+  { key: 'ug', label: 'Undergraduate' },
+  { key: 'pg', label: 'Post Graduate' },
 ];
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 const EMPTY_FORM = { name: '', email: '', phone: '', subject: '', query: '' };
 
+// Everything that is not a postgraduate award is grouped as undergraduate.
+const isPostgraduate = (level) => /post|ph\.?\s?d|pg\s+diploma|doctoral/i.test(String(level ?? ''));
+
 /* ------------------------------ Course table ------------------------------ */
-function CourseTable({ rows }) {
+function CourseTable({ rows, loading }) {
+  if (loading) {
+    return <p className="py-10 text-center text-sm text-slate-500">Loading admission contacts…</p>;
+  }
   if (rows.length === 0) {
     return <p className="py-10 text-center text-sm text-slate-500">Contact details will be available soon.</p>;
   }
@@ -71,15 +38,17 @@ function CourseTable({ rows }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.id} className={i % 2 === 0 ? 'bg-slate-50' : 'bg-[#14234b]/[0.05]'}>
+            <tr key={`${r.course}-${i}`} className={i % 2 === 0 ? 'bg-slate-50' : 'bg-[#14234b]/[0.05]'}>
               <td className="border border-slate-200 px-3 py-2.5 align-top">{r.id}</td>
               <td className="border border-slate-200 px-3 py-2.5 align-top">{r.course}</td>
               <td className="border border-slate-200 px-3 py-2.5 align-top">
+                {r.incharge.length === 0 && <span className="text-slate-400">—</span>}
                 {r.incharge.map((n) => (
                   <div key={n}>{n}</div>
                 ))}
               </td>
               <td className="border border-slate-200 px-3 py-2.5 align-top">
+                {r.contact.length === 0 && <span className="text-slate-400">—</span>}
                 {r.contact.map((c) => (
                   <div key={c}>
                     <a href={`tel:+91${c}`} className="hover:text-[#a8212f] hover:underline">
@@ -211,22 +180,66 @@ function EnquiryForm({ subjects }) {
 
 /* ---------------------------------- Page ---------------------------------- */
 export default function AdmissionEnquiry() {
-  const [tab, setTab] = useState('undergraduate');
-  const subjects = [...COURSES.undergraduate, ...COURSES.postgraduate].map((c) => c.course);
+  const [tab, setTab] = useState('ug');
+  const [rows, setRows] = useState({ ug: [], pg: [] });
+  const [subjects, setSubjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  // Contact details come from System Settings, so the college can change them without a code change.
+  const { data: site } = useApiData(() => fetchPublicSiteSettings().catch(() => ({})));
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicCatalog()
+      .then((departments) => {
+        if (!active) return;
+        const programs = (departments ?? []).flatMap((department) => department.programs ?? []);
+
+        const names = new Map();
+        for (const program of programs) {
+          if (program.name) names.set(program.name.toLowerCase(), program.name);
+        }
+        setSubjects([...names.values()].sort((a, b) => a.localeCompare(b)));
+
+        const toRow = (program, index) => ({
+          id: index + 1,
+          course: program.name,
+          incharge: (program.admissionContacts ?? []).map((contact) => contact.name).filter(Boolean),
+          contact: (program.admissionContacts ?? []).map((contact) => contact.phone).filter(Boolean),
+        });
+        const withContacts = programs.filter((program) =>
+          (program.admissionContacts ?? []).some((contact) => contact.phone),
+        );
+        setRows({
+          ug: withContacts.filter((program) => !isPostgraduate(program.level)).map(toRow),
+          pg: withContacts.filter((program) => isPostgraduate(program.level)).map(toRow),
+        });
+      })
+      .catch(() => {
+        // Leave the tables empty; the page still works for a generic enquiry.
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         {/* Left: contacts + course table */}
         <section aria-label="Admission contacts">
-          <p className="text-lg font-bold uppercase leading-snug text-red-600 sm:text-xl">
-            For IGNOU related queries contact only: {IGNOU_CONTACT.name} :{' '}
-            <a href={`tel:+91${IGNOU_CONTACT.phone}`} className="hover:underline">
-              {IGNOU_CONTACT.phone}
-            </a>
-          </p>
+          {site?.ignouContactPhone && (
+            <p className="text-lg font-bold uppercase leading-snug text-red-600 sm:text-xl">
+              For IGNOU related queries contact only: {site.ignouContactName || 'the IGNOU cell'} :{' '}
+              <a href={`tel:+91${site.ignouContactPhone}`} className="hover:underline">
+                {site.ignouContactPhone}
+              </a>
+            </p>
+          )}
           <p className="mt-3 text-lg font-bold uppercase leading-snug text-slate-800 sm:text-xl">
-            For admission enquiry contact ({ADMISSION_HOURS})
+            For admission enquiry contact{site?.admissionHours ? ` (${site.admissionHours})` : ''}
           </p>
 
           <div className="mt-6" role="tablist" aria-label="Course level">
@@ -259,7 +272,7 @@ export default function AdmissionEnquiry() {
               aria-labelledby={`tab-${tab}`}
               className="border border-slate-200 bg-slate-50/60 p-3 sm:p-5"
             >
-              <CourseTable rows={COURSES[tab]} />
+              <CourseTable rows={rows[tab] ?? []} loading={loading} />
             </div>
           </div>
         </section>
@@ -274,20 +287,22 @@ export default function AdmissionEnquiry() {
       </div>
 
       {/* Floating WhatsApp button */}
-      <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Message us on WhatsApp"
-        className="fixed bottom-6 right-5 z-40 flex items-center gap-3"
-      >
-        <span className="hidden rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-md sm:block">
-          Message us
-        </span>
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white shadow-lg transition hover:scale-105 hover:bg-green-600">
-          <MessageCircle className="h-7 w-7" />
-        </span>
-      </a>
+      {site?.whatsappNumber && (
+        <a
+          href={`https://wa.me/${site.whatsappNumber}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Message us on WhatsApp"
+          className="fixed bottom-6 right-5 z-40 flex items-center gap-3"
+        >
+          <span className="hidden rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-md sm:block">
+            Message us
+          </span>
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white shadow-lg transition hover:scale-105 hover:bg-green-600">
+            <MessageCircle className="h-7 w-7" />
+          </span>
+        </a>
+      )}
     </main>
   );
 }

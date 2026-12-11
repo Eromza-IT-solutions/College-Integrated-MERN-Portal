@@ -38,6 +38,13 @@
     "seed:website-content": "node scripts/seed-website-content.js",
     "seed:website-legacy": "node scripts/seed-website-legacy-content.js",
     "add:department": "node scripts/add-department-direct.js",
+    "import:college-catalog": "node scripts/import-college-catalog.js",
+    "assign:department-streams": "node scripts/assign-department-streams.js",
+    "retire:placeholders": "node scripts/retire-placeholder-departments.js",
+    "reconcile:departments": "node scripts/reconcile-department-refs.js",
+    "backup": "node scripts/backup-database.js",
+    "restore": "node scripts/restore-database.js",
+    "import:public-documents": "node scripts/import-public-documents.js",
     "seed:audit-logs": "node scripts/seed-sample-audit-logs.js",
     "create-super-admin": "node scripts/create-super-admin.js"
   },

@@ -1,5 +1,6 @@
-﻿import { cleanup, render, screen } from "@testing-library/react";
+﻿import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../context/AuthContext";
 import AppRoutes from "./AppRoutes";
@@ -69,6 +70,11 @@ describe("admin role routes", () => {
   it("renders website faculty route", async () => {
     renderRoute("websiteAdmin", "/website-admin/faculty");
     await expectPageHeading("Faculty Profiles");
+  });
+
+  it("renders website university toppers route", async () => {
+    renderRoute("websiteAdmin", "/website-admin/toppers");
+    await expectPageHeading("University Toppers");
   });
 
   it("renders website gallery route", async () => {
@@ -188,6 +194,76 @@ describe("teacher and student secondary routes", () => {
       await expectPageHeading(heading);
     },
   );
+});
+
+// A signed-in user who logs out really loses the session, so the context drops the user. This lets
+// the /login route render the sign-in form after PublicLogoutRoute has ended the session.
+function renderRouteWithLogout(role, path) {
+  const logout = vi.fn().mockResolvedValue();
+  const base = authValue(role);
+
+  function SignedInRoutes() {
+    const [user, setUser] = useState(base.user);
+    return (
+      <AuthContext.Provider
+        value={{
+          ...base,
+          user,
+          isAuthenticated: Boolean(user),
+          logout: vi.fn(async () => {
+            logout();
+            setUser(null);
+          }),
+        }}
+      >
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    );
+  }
+
+  render(<SignedInRoutes />);
+  return { logout };
+}
+
+describe("signed-in users on public pages", () => {
+  it("keeps the session while browsing the public site", async () => {
+    const { logout } = renderRouteWithLogout("websiteAdmin", "/student-instructions");
+    // Wait for the lazy public page to replace the suspense fallback.
+    await waitFor(() => expect(screen.queryByText("Loading workspace...")).toBeNull());
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it("ends the session when the login page is opened", async () => {
+    // The login page paints a canvas captcha; jsdom has no 2D context.
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      fillText: vi.fn(),
+    });
+    try {
+      const { logout } = renderRouteWithLogout("websiteAdmin", "/login");
+      await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+      expect(await screen.findByRole("button", { name: /sign in/i })).toBeInTheDocument();
+    } finally {
+      canvas.mockRestore();
+    }
+  });
+
+  it("ends the session when a password-recovery page is opened", async () => {
+    const { logout } = renderRouteWithLogout("websiteAdmin", "/forgot-password");
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+    // The page renders for the (now signed-out) visitor instead of the portal dashboard.
+    expect(await screen.findByRole("heading", { name: /forgot password/i })).toBeInTheDocument();
+  });
 });
 
 describe("role dashboard routes", () => {

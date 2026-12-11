@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Save, CheckCircle2, UploadCloud, Printer, Downlo
 import {
   STEPS, getValue, isDisabled, isRequired, optionsOf, stepFields, validateStep, validateAll, completion, sheetRows,
 } from "./AdmissionSchema";
-import { Card, Notice, useAdmission } from "./AdmissionShared";
+import { Card, Notice, Pill, useAdmission } from "./AdmissionShared";
 
 /* ------------------------------------------------------------------ */
 /* One form field                                                      */
@@ -215,6 +215,7 @@ export default function FormWizard({ mode = "fill" }) {
   const set = (id, val) => {
     setV((p) => {
       const n = { ...p, [id]: val };
+      if (id === "programLevel") { n.class = ""; n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; }
       if (id === "class") { n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; }
       if (id === "mainGroup") {
         if (n.majorGroup === val) n.majorGroup = "";
@@ -329,7 +330,12 @@ export default function FormWizard({ mode = "fill" }) {
                   <button type="button" className="mini" onClick={() => goTo(i)}>Edit</button>
                 </header>
                 <dl>
-                  {sec.rows.map(([l, val]) => <div key={l}><dt>{l}</dt><dd>{val}</dd></div>)}
+                  {sec.rows.map(([l, val]) => (
+                    <div key={l}>
+                      <dt>{l}</dt>
+                      <dd>{sec.id === "subjects" && val !== "Not provided" ? <Pill>{val}</Pill> : val}</dd>
+                    </div>
+                  ))}
                   {sec.files.map(([l, f]) => <div key={l}><dt>{l}</dt><dd>{f ? `✓ ${f.name}` : "Not uploaded"}</dd></div>)}
                 </dl>
               </section>

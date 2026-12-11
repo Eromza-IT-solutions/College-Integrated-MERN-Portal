@@ -11,6 +11,25 @@ export function setAdmissionClasses(list) {
   CLASSES.splice(0, CLASSES.length, ...(list || []));
 }
 
+// Admission form "Select Program" categories -> program levels coming from the server.
+// Ph.D. / Post-Doctoral are research programmes, so they appear under PG.
+export const PROGRAM_LEVELS = [
+  { value: "UG", label: "UG (Undergraduate)", levels: ["Undergraduate"] },
+  { value: "PG", label: "PG (Post Graduate)", levels: ["Post Graduate", "Ph.D.", "Post-Doctoral"] },
+  { value: "Certificate", label: "Certificate", levels: ["Certificate Course"] },
+  { value: "Diploma", label: "Diploma", levels: ["UG Diploma", "PG Diploma"] },
+];
+const levelOfProgram = (programLevel) => PROGRAM_LEVELS.find((p) => p.value === programLevel)?.levels || [];
+export const programLevelOfClass = (className) => {
+  const level = CLASSES.find((c) => c.name === className)?.level;
+  return PROGRAM_LEVELS.find((p) => p.levels.includes(level))?.value || "";
+};
+const classesForProgram = (programLevel) => {
+  const levels = levelOfProgram(programLevel);
+  if (!levels.length) return [];
+  return CLASSES.filter((c) => levels.includes(c.level)).map((c) => c.name);
+};
+
 // Same departments as the college website's Departments pages
 export const DEPARTMENTS = {
   Arts: ["English", "Political Science", "Sociology", "Psychology", "Economics", "Marathi", "Hindi", "Urdu", "Arabic", "History"],
@@ -65,7 +84,11 @@ export const STEPS = [
   {
     id: "admission", title: "Admission Form Information", short: "Admission",
     fields: [
-      sel("class", "Select Class", () => CLASSES.map((c) => c.name)),
+      sel("programLevel", "Select Program", PROGRAM_LEVELS.map((p) => p.label), { hint: "Choose UG / PG / Certificate / Diploma first" }),
+      sel("class", "Select Class", (v) => {
+        const code = PROGRAM_LEVELS.find((p) => p.label === v.programLevel)?.value;
+        return code ? classesForProgram(code) : [];
+      }, { hint: "Select a program first" }),
       sel("admissionType", "Admission Type", ADMISSION_TYPES),
       f("section", "Section", "text", { readOnly: true, auto: (v) => sectionOf(v) }),
       f("classShown", "Class", "text", { readOnly: true, auto: (v) => v.class || "" }),
@@ -197,7 +220,7 @@ export const STEPS = [
     id: "documents", title: "Upload Required Documents", short: "Documents",
     fields: [
       file("docAadhaar", "1) Aadhar Card", { req: false }),
-      file("docAddress", "2) Local Address Proof", { req: false }),
+      file("docAddress", "2) Local Address Proof"),
       file("docLc", "3) Original L.C."),
       file("docMark10", "4) Xerox Mark Sheet (10th)"),
       file("docMark12", "5) Xerox Mark Sheet (12th)"),
@@ -215,6 +238,7 @@ export const STEPS = [
 export const INITIAL_VALUES = {
   country: "India", birthCountry: "India", nationality: "Indian", marital: "Single", handicap: "No",
   nameFormat: "Surname First Middle", passportNA: true, sameAddress: false, noMiddle: false,
+  programLevel: "",
 };
 
 /* ------------------------------------------------------------------ */
@@ -271,14 +295,31 @@ export function completion(v) {
   return { filled, total, pct: total ? Math.round((filled / total) * 100) : 0 };
 }
 
+const REVIEW_EMPTY = "Not provided";
+
 /** Human-readable rows for the print / download sheet and the review step. */
 export function sheetRows(values) {
-  return STEPS.map((s) => ({
-    id: s.id,
-    title: s.title,
-    rows: stepFields(s, values)
-      .filter((x) => x.type !== "checkbox" && x.type !== "file")
-      .map((x) => [x.label, getValue(x, values) || "—"]),
-    files: stepFields(s, values).filter((x) => x.type === "file").map((x) => [x.label, values[x.id] || null]),
-  }));
+  return STEPS.map((s) => {
+    if (s.id === "subjects") {
+      const picks = [
+        ["Main Group", values.mainGroup],
+        ["Major Groups", values.majorGroup],
+        ["Minor Groups", values.minorGroup],
+      ].filter(([, v]) => v);
+      return {
+        id: s.id,
+        title: s.title,
+        rows: picks.length ? picks : [["Selected subjects", REVIEW_EMPTY]],
+        files: [],
+      };
+    }
+    return {
+      id: s.id,
+      title: s.title,
+      rows: stepFields(s, values)
+        .filter((x) => x.type !== "checkbox" && x.type !== "file")
+        .map((x) => [x.label, getValue(x, values) || REVIEW_EMPTY]),
+      files: stepFields(s, values).filter((x) => x.type === "file").map((x) => [x.label, values[x.id] || null]),
+    };
+  });
 }

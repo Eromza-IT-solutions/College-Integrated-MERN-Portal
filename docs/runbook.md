@@ -95,9 +95,71 @@ npm run add:department -- --file scripts/data/my-departments.json --dry-run  # r
 npm run add:department -- --file scripts/data/my-departments.json --apply    # write
 ```
 
-It is a dry run unless `--apply` is passed, only adds missing items (matched by legacy id/slug/title, then department name), never overwrites, is safe to run again, and refuses to run when `NODE_ENV=production`. The department `stream` must be `Arts`, `Commerce` or `Science`; faculty and courses are linked by `meta.departmentRef`. The department profile fields that are not modelled yet (HOD, stats, achievements, contact) still come from the hard-coded page fallback.
+It is a dry run unless `--apply` is passed, only adds missing items (matched by legacy id/slug/title, then department name), never overwrites, is safe to run again, and refuses to run when `NODE_ENV=production`. The department `stream` must be `Arts`, `Commerce` or `Science`; faculty and courses are linked by `meta.departmentRef`. It writes the website content store only. The public Departments pages now read the academic catalogue instead, so create or edit an academic department in **Academic Data** (see below) for the public profile.
 
 Departments created in **Super Admin → Academic Data → Departments** are also published to the public website. Choose the **Faculty / Stream** (`Arts`, `Commerce` or `Science`) so the department is listed on that public department page. Editing an existing department to add a stream creates or updates its public profile; deactivating the department hides it again. A department with no stream stays out of the public department pages.
+
+### Importing the college catalogue (departments, programmes, subjects)
+
+The public Departments pages, the programme lists and the examination handbooks read the academic catalogue (`departments`, `programs`, `subjects`), not the website content store. `import:college-catalog` loads that catalogue from the parsed data under `server/scripts/data/`.
+
+```powershell
+npm run import:college-catalog                       # dry run, reports only
+npm run import:college-catalog -- --apply            # insert missing rows
+npm run import:college-catalog -- --apply --update   # also refresh existing rows and re-link programmes
+```
+
+It is add-only unless `--update` is passed, safe to run again, and refuses to run when `NODE_ENV=production`. Back up first. Departments, programmes and subjects are then edited by Super Admin and Website Admin in **Academic Data**; deactivating a record hides it from the public site without deleting it.
+
+### Retiring the bootstrap department placeholders
+
+If the database was seeded with placeholder departments (`ART`, `SCI`, `BBM`, `ANM`, `TST`) before the real catalogue existed, retire them after the import. A programme still attached to a placeholder is moved to a real department first, then the placeholder is deactivated (never deleted).
+
+```powershell
+npm run retire:placeholders            # dry run
+npm run retire:placeholders -- --apply
+```
+
+### Re-aligning records after the real departments are imported
+
+`reconcile:departments` fixes the academic records and demo staff accounts that still point at a retired placeholder after programmes moved to a real department (for example English records copied onto `ART`).
+
+```powershell
+npm run reconcile:departments            # dry run
+npm run reconcile:departments -- --apply
+```
+
+Both cleanup scripts are dry runs unless `--apply`, idempotent, and refuse to run when `NODE_ENV=production`.
+
+## Backups and restore
+
+A backup is a folder holding the **whole MongoDB database**, the **uploaded files** (`UPLOAD_DIR`, default `server/uploads`), and a copy of `server/.env`. The database is the source of truth; the uploads and the encryption key in `.env` are needed for full disaster recovery, because an encrypted field cannot be read after a restore without `FIELD_ENCRYPTION_KEY`. All three belong to the same backup.
+
+Take a backup before any migration or seed that changes live data. A backup does not create a second database or cluster; it writes files on disk. The folder defaults to `backups/` at the repository root and is git-ignored.
+
+```powershell
+cd server
+npm run backup
+npm run backup -- --out D:\backups\before-upgrade   # choose the folder
+npm run backup -- --no-env --no-uploads             # database only
+```
+
+The command writes `db/` (the `mongodump` output), `uploads/`, `env/server.env`, and `manifest.json` with the document counts, then prints the totals. It never overwrites an existing backup folder. The `.env` copy contains secrets: keep the backup private and store the encryption key separately (see `docs/pii-storage.md`).
+
+Restore is a dry run unless `--apply` is passed; it prints what it would do and writes nothing. On `NODE_ENV=production` it also needs `--yes`, and you should take a fresh backup first because `mongorestore --drop` replaces the collections present in the dump.
+
+```powershell
+cd server
+npm run restore -- --from ..\backups\eromza_dev-2026-12-10T13-40-10                # dry run
+npm run restore -- --from <dir> --apply                                            # restore the database
+npm run restore -- --from <dir> --apply --uploads --env                            # also files and .env
+```
+
+Restoring `--uploads` first copies the current uploads to `backups/uploads-before-restore-<time>`; restoring `--env` first copies the current `.env` to `backups/env-before-restore-<time>`. Restart the server after restoring `.env`.
+
+Both commands need `mongodump` and `mongorestore` on `PATH`, or `MONGO_TOOLS_DIR` pointing at their `bin` folder. They are downloaded by `npm run verify:restore-drill` and detected automatically from the OS temp folder. Install the [MongoDB Database Tools](https://www.mongodb.com/try/download/database-tools) if they are missing.
+
+`npm run backup` and `npm run restore` wrap the raw commands used in the migration sections below; the raw `mongodump`/`mongorestore` forms still work.
 
 ## Data-integrity migration
 
@@ -106,7 +168,8 @@ Run this when upgrading a database that predates active-only enrollment uniquene
 1. Take a verified backup.
 
 ```powershell
-mongodump --uri $env:MONGODB_URI --out .\backups\pre-data-integrity
+cd server
+npm run backup -- --out ..\backups\pre-data-integrity
 ```
 
 2. Run the dry run. It never changes data; it reports duplicate active enrollments, payment/exam-form disagreements, unresolved refunds, and planned index changes.
@@ -136,7 +199,8 @@ npm run migrate:data-integrity -- --apply
 Rollback: restore the backup taken in step 1. This is the safe rollback because the apply step changes documents and indexes.
 
 ```powershell
-mongorestore --uri $env:MONGODB_URI --drop .\backups\pre-data-integrity
+cd server
+npm run restore -- --from ..\backups\pre-data-integrity --apply --yes
 ```
 
 For an index-only rollback on a database with no duplicate enrollment rows, drop `uniq_enrollment_active` and recreate `{ studentId: 1, subjectId: 1, semester: 1 }` as unique.
@@ -145,7 +209,7 @@ For an index-only rollback on a database with no duplicate enrollment rows, drop
 
 Run this before loading real applicant data, or when upgrading a database that still holds plaintext Aadhaar numbers, mobile numbers or dates of birth. The decision, field list and key-management rules are in `docs/pii-storage.md`.
 
-1. Take a verified backup and back up `FIELD_ENCRYPTION_KEY` in the secrets manager plus the named custodian's escrow copy. Both must exist before real data; see `docs/pii-storage.md`.
+1. Take a verified backup (`npm run backup`, from the `server` folder) and back up `FIELD_ENCRYPTION_KEY` in the secrets manager plus the named custodian's escrow copy. Both must exist before real data; see `docs/pii-storage.md`.
 2. Run the dry run (`npm run migrate:pii-encryption`) and review the per-collection counts, including blind-index updates.
 3. Apply with `MIGRATION_BACKUP_CONFIRMED=yes`, then re-run the dry run; it must report zero plaintext values and zero blind-index updates. Re-running `--apply` is safe after a crash.
 4. For key rotation, keep the old key in `FIELD_ENCRYPTION_PREVIOUS_KEYS`, use a new `FIELD_ENCRYPTION_KEY_ID`, and run `npm run migrate:pii-encryption -- --apply --rewrap`. Dry-run first and again afterwards; the final run must report zero old-key values.

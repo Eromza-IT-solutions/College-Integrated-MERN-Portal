@@ -168,6 +168,8 @@ export const WEBSITE_LIMITS = Object.freeze({ titleMax: 200, summaryMax: 500, bo
 // The three public department pages. A department's public website profile uses this
 // as its category, which is how the public pages decide where to list it.
 export const DEPARTMENT_STREAMS = Object.freeze(["Arts", "Commerce", "Science"]);
+// A department topper is chosen for one academic year; the year has two semesters.
+export const TOPPER_SEMESTERS = Object.freeze(["Semester I", "Semester II", "Full Year"]);
 // ---- Programs ----
 export const PROGRAM_LEVELS = Object.freeze(["Undergraduate", "Post Graduate", "Ph.D.", "Post-Doctoral", "UG Diploma", "PG Diploma", "Certificate Course"]);
 export const PROGRAM_FACULTIES = Object.freeze(["Arts and Humanities", "Science and Technology", "Commerce and Management"]);

@@ -1,5 +1,5 @@
 import http from "./http";
-import { CLASSES, DEPARTMENTS, INITIAL_VALUES, setAdmissionClasses } from "../features/student/admission/AdmissionSchema";
+import { CLASSES, DEPARTMENTS, INITIAL_VALUES, PROGRAM_LEVELS, programLevelOfClass, setAdmissionClasses } from "../features/student/admission/AdmissionSchema";
 
 // The admission form of the student portal, for an applicant (registered, not admitted yet).
 // The server keeps one application per applicant: draft -> submitted -> approved -> fee paid -> admitted.
@@ -41,6 +41,7 @@ export async function loadAdmissionOptions() {
   const classes = (options?.programs || []).map((p) => ({
     id: String(p._id || p.id),
     name: p.name,
+    level: p.level || "",
     section: sectionOfDepartment(deptName.get(String(p.departmentId)) || ""),
   }));
   setAdmissionClasses(classes);
@@ -115,6 +116,7 @@ function fromServer(app, programName) {
   const sub = app.subjects || {};
   return {
     ...INITIAL_VALUES,
+    programLevel: PROGRAM_LEVELS.find((p) => p.value === programLevelOfClass(programName))?.label || "",
     class: programName || "",
     admissionType: str(app.admissionType), divisionType: str(app.divisionType), feesCategory: str(app.feesCategory),
     abcId: str(app.abcId), aadhaar: "",

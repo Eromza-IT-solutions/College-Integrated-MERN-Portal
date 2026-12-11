@@ -7,6 +7,7 @@ import AcademicYear from '../../../models/AcademicYear.js';
 import Counter from '../../../models/Counter.js';
 import Program from '../../../models/Program.js';
 import Subject from '../../../models/Subject.js';
+import Topper from '../../../models/Topper.js';
 import Timetable from '../../../models/Timetable.js';
 import FeeStructure from '../../../models/FeeStructure.js';
 import WebsiteContent from '../../../models/WebsiteContent.js';
@@ -323,7 +324,12 @@ export async function updateDepartment(id, body, authorUserId) {
   const department = mongoose.isValidObjectId(id) ? await Department.findById(id) : null;
   if (!department) throw notFound('Department');
   if (body.hodUserId) await checkHod(body.hodUserId, department._id);
-  for (const key of ['code', 'name', 'stream', 'hodUserId', 'isActive']) if (body[key] !== undefined) department[key] = body[key];
+  const departmentFields = [
+    'code', 'name', 'stream', 'hodUserId', 'isActive',
+    'tagline', 'summary', 'description', 'imageUrl', 'profileImageUrl',
+    'location', 'contact', 'hod', 'stats', 'achievements', 'displayOrder',
+  ];
+  for (const key of departmentFields) if (body[key] !== undefined) department[key] = body[key];
   try {
     await department.save();
   } catch (err) {
@@ -404,7 +410,12 @@ export async function updateProgram(id, body) {
   const program = mongoose.isValidObjectId(id) ? await Program.findById(id) : null;
   if (!program) throw notFound('Program');
   if (body.departmentId !== undefined) await mustExist(Department, body.departmentId, 'Department');
-  for (const key of ['name', 'code', 'departmentId', 'faculty', 'level', 'durationYears', 'isActive']) {
+  const programFields = [
+    'name', 'code', 'departmentId', 'faculty', 'level', 'durationYears', 'isActive',
+    'note', 'description', 'specialisation', 'displayDuration', 'displayOrder',
+    'admissionContacts',
+  ];
+  for (const key of programFields) {
     if (body[key] !== undefined) program[key] = body[key];
   }
   try {
@@ -463,6 +474,56 @@ export async function deactivateSubject(id) {
   subject.isActive = false;
   await subject.save();
   return subject;
+}
+
+// ---- toppers ----
+export function listToppers(query) {
+  const filter = {};
+  if (query.isActive !== undefined) filter.isActive = query.isActive;
+  if (query.stream) filter.stream = query.stream;
+  if (query.departmentId) filter.departmentId = query.departmentId;
+  return list(Topper, filter, query, ['name', 'course', 'rank', 'award'], { displayOrder: 1, academicYear: -1, year: -1, name: 1 });
+}
+
+/** A department topper inherits its stream from the department it belongs to. */
+async function resolveTopperScope(body) {
+  if (!body.departmentId) return { departmentId: null, stream: body.stream || null };
+  const department = await mustExist(Department, body.departmentId, 'Department');
+  return { departmentId: department._id, stream: department.stream || null };
+}
+
+export async function createTopper(body) {
+  const scope = await resolveTopperScope(body);
+  return Topper.create({ ...body, ...scope });
+}
+
+export async function updateTopper(id, body) {
+  const topper = mongoose.isValidObjectId(id) ? await Topper.findById(id) : null;
+  if (!topper) throw notFound('Topper');
+
+  if (body.departmentId !== undefined) {
+    const scope = await resolveTopperScope(body);
+    topper.departmentId = scope.departmentId;
+    topper.stream = scope.stream;
+  } else if (body.stream !== undefined && !topper.departmentId) {
+    // A department topper always keeps the stream of its department. Only
+    // stream-level toppers can be moved between streams directly.
+    topper.stream = body.stream || null;
+  }
+
+  for (const key of ['name', 'course', 'rank', 'marks', 'year', 'academicYear', 'semester', 'award', 'imageUrl', 'displayOrder', 'isActive']) {
+    if (body[key] !== undefined) topper[key] = body[key];
+  }
+  await topper.save();
+  return topper;
+}
+
+export async function deactivateTopper(id) {
+  const topper = mongoose.isValidObjectId(id) ? await Topper.findById(id) : null;
+  if (!topper) throw notFound('Topper');
+  topper.isActive = false;
+  await topper.save();
+  return topper;
 }
 
 // ---- fee structures ----
