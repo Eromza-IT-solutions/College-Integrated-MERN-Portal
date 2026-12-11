@@ -46,7 +46,7 @@ const applicationSchema = new Schema(
     admissionType: pick(C.ADMISSION_TYPES),
     divisionType: pick(C.DIVISION_TYPES),
     feesCategory: pick(C.FEES_CATEGORIES),
-    abcId: text, // Academic Bank of Credits / APAAR ID
+    abcId: text, // Academic Bank of Credits / APAAR ID (one field), 12 digits. Required on submit.
     // Personal data: encrypted at rest and not returned unless a query asks for it with .select('+aadhaarNumber').
     aadhaarNumber: { ...encryptedDigits(12, 'Aadhaar number'), select: false },
 
@@ -105,8 +105,15 @@ const applicationSchema = new Schema(
       nep: { type: new Schema(nepShape, { _id: false }), default: () => ({}) },
     },
 
+    // ---- Form progress (saved with a draft so the applicant resumes on the same step) ----
+    // step: the step shown when the draft was saved; furthestStep: the furthest step reached. 0-based form step indexes.
+    formProgress: {
+      step: { type: Number, min: 0, max: 20, validate: { validator: (v) => v == null || Number.isInteger(v), message: 'Form step must be a whole number' } },
+      furthestStep: { type: Number, min: 0, max: 20, validate: { validator: (v) => v == null || Number.isInteger(v), message: 'Form step must be a whole number' } },
+    },
+
     // ---- Workflow ----
-    status: { type: String, enum: C.APPLICATION_STATUS_VALUES, default: C.APPLICATION_STATUS.DRAFT, index: true },
+    status:{ type: String, enum: C.APPLICATION_STATUS_VALUES, default: C.APPLICATION_STATUS.DRAFT, index: true },
     // Assigned the first time the application is submitted.
     applicationNumber: { type: String, trim: true },
     submittedAt: Date,
@@ -154,6 +161,9 @@ applicationSchema.pre('save', function syncMobileBlindIndex() {
 
 // Cross-field rules that hold even in a draft.
 applicationSchema.pre('validate', function crossChecks() {
+  // The ABC / APAAR ID is checked when it is set or changed, so an older application whose ID does not fit the format
+  // still saves when other details change.
+  if (this.isModified('abcId') && this.abcId && !/^\d{12}$/.test(this.abcId)) this.invalidate('abcId', 'ABC ID / APAAR ID must be 12 digits');
   const e = this.lastExam;
   if (e && e.obtainedMarks != null && e.outOfMarks != null && e.obtainedMarks > e.outOfMarks) {
     this.invalidate('lastExam.obtainedMarks', 'Obtained marks cannot be more than out-of marks');
@@ -172,6 +182,22 @@ applicationSchema.pre('validate', function crossChecks() {
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== '';
 
+// Every passport field the applicant form asks for (all of them are required there once the passport applies).
+const FOREIGN_PASSPORT_FIELDS = [
+  'passportType', 'country', 'countryCode', 'number', 'placeOfIssue', 'issueDate', 'expiryDate',
+  'visaNo', 'visaNature', 'visaIssuedAt', 'visaEntries', 'visaIssueDate', 'visaExpiryDate',
+  'universityLetterNo', 'universityLetterDate', 'universityIdNo', 'residencePermitNo', 'residencePermitFrom',
+  'residencePermitTill', 'fsisId',
+];
+
+// What a missing field means, where "Required" is not enough.
+const MISSING_MESSAGES = {
+  'passport.notApplicable': 'Passport details are required for foreign students (fees category N.R.I., SAARC or FOREIGNER)',
+  abcId: 'ABC ID / APAAR ID is required',
+};
+const missingMessage = (field) => MISSING_MESSAGES[field] || 'Required';
+applicationSchema.statics.missingMessage = missingMessage;
+
 /** Names of required fields that are still empty. Used when the applicant presses Submit. */
 applicationSchema.methods.missingForSubmit = function missingForSubmit(extra = {}) {
   const s = this.student || {};
@@ -181,7 +207,7 @@ applicationSchema.methods.missingForSubmit = function missingForSubmit(extra = {
   const aadhaar = extra.aadhaarNumber !== undefined ? extra.aadhaarNumber : this.aadhaarNumber;
   const checks = {
     admissionType: this.admissionType, divisionType: this.divisionType, feesCategory: this.feesCategory,
-    aadhaarNumber: aadhaar,
+    aadhaarNumber: aadhaar, abcId: this.abcId,
     'student.surname': s.surname, 'student.firstName': s.firstName,
     'student.middleName': s.noMiddleName ? 'n/a' : s.middleName,
     'student.nameCombination': s.nameCombination, 'student.fullName': s.fullName, 'student.gender': s.gender,
@@ -205,13 +231,17 @@ applicationSchema.methods.missingForSubmit = function missingForSubmit(extra = {
     'lastExam.passingYear': e.passingYear, 'lastExam.obtainedMarks': e.obtainedMarks,
     'lastExam.outOfMarks': e.outOfMarks, 'lastExam.percentage': e.percentage, 'lastExam.result': e.result,
     'lastExam.attempt': e.attempt, 'lastExam.seatNo': e.seatNo,
+    // The Main Group comes from the class (see mainGroupOf). The major and minor subjects themselves are checked with
+    // subjectProblems(), because they depend on the class's subject list.
     'subjects.mainGroup': this.subjects && this.subjects.mainGroup,
-    'subjects.majorGroup': this.subjects && this.subjects.majorGroup,
-    'subjects.minorGroup': this.subjects && this.subjects.minorGroup,
   };
   if (p.isAlumni === undefined || p.isAlumni === null) checks['parent.isAlumni'] = null;
   if (e.hasGap === undefined || e.hasGap === null) checks['lastExam.hasGap'] = null;
-  if (!pp.notApplicable) {
+  if (C.PASSPORT_REQUIRED_FEES_CATEGORIES.includes(this.feesCategory)) {
+    // Foreign students: every passport, visa and residence detail, and "not applicable" is not an answer.
+    if (pp.notApplicable !== false) checks['passport.notApplicable'] = null;
+    for (const path of FOREIGN_PASSPORT_FIELDS) checks[`passport.${path}`] = pp[path];
+  } else if (!pp.notApplicable) {
     Object.assign(checks, {
       'passport.passportType': pp.passportType, 'passport.country': pp.country, 'passport.countryCode': pp.countryCode,
       'passport.number': pp.number, 'passport.placeOfIssue': pp.placeOfIssue, 'passport.issueDate': pp.issueDate,
@@ -244,7 +274,7 @@ applicationSchema.methods.submit = async function submit({ session } = {}) {
   if (missing.length) {
     const err = new Error('Some required details are missing');
     err.statusCode = 400;
-    err.errors = missing.map((field) => ({ field, message: 'Required' }));
+    err.errors = missing.map((field) => ({ field, message: missingMessage(field) }));
     throw err;
   }
   if (!this.applicationNumber) {
@@ -302,8 +332,54 @@ applicationSchema.methods.chooseSubjects = async function chooseSubjects(picks, 
   if (errors.length) throw new AppError('Some subjects cannot be chosen', 400, errors);
   const next = {};
   for (const g of C.SUBJECT_CATEGORIES) next[g] = (picks[g] || []).map(String);
+  // The compulsory major subjects of the class are always part of the choice: a request that leaves one out (or a draft
+  // saved before the subjects step) still gets every one of them. They cannot be removed.
+  const offered = await this.constructor.offeredSubjects(this.programId, this.yearOfStudy || 1);
+  const compulsory = compulsorySubjects(offered);
+  for (const sub of compulsory) {
+    if (!next.major.includes(String(sub._id))) next.major.push(String(sub._id));
+  }
   this.set('subjects.nep', next);
+  // The "Major Groups" / "Minor Groups" text of the form (printed form, student record) follows the chosen subjects.
+  const nameOf = new Map([...found, ...compulsory].map((s) => [String(s._id), s.name]));
+  const names = (group) => next[group].map((subjectId) => nameOf.get(subjectId)).filter(Boolean).join(', ');
+  this.set('subjects.majorGroup', names('major'));
+  this.set('subjects.minorGroup', names('minor'));
   return this.save({ session });
+};
+
+/** The compulsory subjects in an offeredSubjects() list: every major subject that is not an elective. */
+function compulsorySubjects(offered = {}) {
+  return ((offered && offered.major) || []).filter((sub) => sub && !sub.isElective);
+}
+applicationSchema.statics.compulsorySubjects = compulsorySubjects;
+
+/**
+ * What is wrong with the chosen subjects before the form is submitted: a compulsory major subject that is missing, no
+ * minor subject although the class offers some, or a pick the class no longer offers. [{ field, message }], empty when fine.
+ * A class without any subjects listed yet has nothing to check (the admission office assigns them).
+ */
+applicationSchema.methods.subjectProblems = async function subjectProblems() {
+  const offered = (await this.constructor.offeredSubjects(this.programId, this.yearOfStudy || 1)) || {};
+  const chosen = (this.subjects && this.subjects.nep) || {};
+  const ids = (group) => (chosen[group] || []).map((value) => String(value && value._id ? value._id : value));
+  const problems = [];
+  const major = new Set(ids('major'));
+  for (const sub of compulsorySubjects(offered)) {
+    if (!major.has(String(sub._id))) problems.push({ field: 'subjects.nep.major', message: `${sub.code} ${sub.name} is compulsory` });
+  }
+  if ((offered.minor || []).length && !ids('minor').length) {
+    problems.push({ field: 'subjects.nep.minor', message: 'Choose at least one minor subject' });
+  }
+  const offeredIds = new Set(Object.values(offered).flat().filter(Boolean).map((sub) => String(sub._id)));
+  if (offeredIds.size) {
+    for (const group of C.SUBJECT_CATEGORIES) {
+      if (ids(group).some((subjectId) => !offeredIds.has(subjectId))) {
+        problems.push({ field: `subjects.nep.${group}`, message: 'A chosen subject is no longer offered for this class. Choose the subjects again.' });
+      }
+    }
+  }
+  return problems;
 };
 
 // ---------------------------------------------------------------------------------------------

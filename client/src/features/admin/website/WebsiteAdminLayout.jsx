@@ -16,6 +16,8 @@ function WebsiteAdminLayout() {
     { label: "Gallery & Documents", to: "/website-admin/gallery" },
     { label: "Section PDF Library", to: "/website-admin/documents" },
     { label: "Notices & Announcements", to: "/website-admin/notices" },
+    { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts" },
+    { label: "Enquiries", to: "/website-admin/enquiries" },
   ];
 
   return (

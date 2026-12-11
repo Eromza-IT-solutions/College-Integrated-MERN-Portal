@@ -8,6 +8,7 @@ import {
   BarChart3,
   ClipboardList,
   BookOpen,
+  Inbox,
   LogOut,
   Menu,
   X,
@@ -37,6 +38,7 @@ const MENU = [
   { id: "reports", label: "Reports & Analytics", icon: BarChart3, path: "/reports" },
   { id: "audit", label: "Audit Logs", icon: ClipboardList, path: "/audit-logs" },
   { id: "academic", label: "Academic Data", icon: BookOpen, path: "/academic-data" },
+  { id: "enquiries", label: "Enquiries", icon: Inbox, path: "/enquiries" },
 ];
 
 export default function Sidebar({ activeItem = "dashboard", onNavigate, onLogout,menuItems = MENU, }) {

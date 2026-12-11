@@ -5,7 +5,8 @@
 /* open for admission, loaded from the server.                         */
 /* ------------------------------------------------------------------ */
 
-// Programmes open for admission: [{ id, name, section }]. Filled from the server by setAdmissionClasses().
+// Programmes open for admission: [{ id, name, section, mainGroup }]. Filled from the server by setAdmissionClasses().
+// mainGroup is the class's Main Group as the server sets it (its faculty, or its department's name).
 export const CLASSES = [];
 export function setAdmissionClasses(list) {
   CLASSES.splice(0, CLASSES.length, ...(list || []));
@@ -27,6 +28,18 @@ export function setOfferedSubjects(groups) {
   Object.assign(OFFERED_SUBJECTS, groups || {});
 }
 const offeredCount = () => Object.values(OFFERED_SUBJECTS).reduce((n, list) => n + (list?.length || 0), 0);
+const subjectId = (s) => String(s?._id || s?.id);
+/** The compulsory subjects of the chosen class: every major subject that is not an elective (the server's rule too). */
+export const compulsorySubjects = () => (OFFERED_SUBJECTS.major || []).filter((s) => !s.isElective);
+export const isCompulsory = (group, subject) => group === "major" && compulsorySubjects().some((s) => subjectId(s) === subjectId(subject));
+/** The picks with every compulsory subject of the class added (nothing else changes). */
+export function withCompulsory(nep = {}) {
+  const major = [...(nep.major || [])];
+  for (const s of compulsorySubjects()) {
+    if (!major.some((x) => x.id === subjectId(s))) major.push({ id: subjectId(s), code: s.code, name: s.name });
+  }
+  return { ...nep, major };
+}
 
 // NEP subject categories (server SUBJECT_CATEGORIES), in the order the form lists them.
 export const SUBJECT_GROUP_LABELS = {
@@ -59,6 +72,13 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const ADMISSION_TYPES = ["Provisional"];
 const DIVISION_TYPES = ["P.N.G.", "Grantable"];
 const FEES_CATEGORIES = ["PAYING", "OTHER STATE", "N.R.I.", "SAARC", "FOREIGNER", "PM J&K SCH."];
+// Foreign students (server PASSPORT_REQUIRED_FEES_CATEGORIES): the passport details are compulsory for them.
+export const PASSPORT_REQUIRED_FEES_CATEGORIES = ["N.R.I.", "SAARC", "FOREIGNER"];
+export const passportRequired = (v) => PASSPORT_REQUIRED_FEES_CATEGORIES.includes(v?.feesCategory);
+// Server ADDRESS_PROOF_TYPES: what the Local Address Proof upload is.
+export const ADDRESS_PROOF_TYPES = ["Light Bill", "Aadhaar", "Ration Card"];
+// Server NAME_COMBINATIONS.
+export const NAME_FORMATS = ["Surname First Middle", "First Middle Surname", "Surname First (no middle)", "First Surname (no middle)"];
 const GENDERS = ["Male", "Female", "Transgender"];
 const MARITAL_STATUSES = ["Single", "Married", "Divorced", "Separated", "Widow/Widower"];
 const HANDICAPS = ["No", "Acid Attack Victim", "Autism Spectrum Disorder", "Blind", "Cerebral Palsy", "Chronic Neurological Conditions", "Deaf", "Dumb", "Dwarfism", "Hearing Imairment", "Hemophilia", "Intellectual Disability - Mentally", "L.D.", "Leprosy Cured Persons", "Locomotor Disability", "Low Vision/Partial Blind", "Mental Illness", "Multiple Disabilities", "Multiple Sclerosis", "Muscular Dystrophy", "Orthopedic", "Orthopedic Disability", "Parkinsons Disease", "Sickle Cell Disease", "Spastic", "Specific Learning Disability", "Speech and Language Disability", "Thalassemia / Cancer"];
@@ -87,14 +107,33 @@ const dt = (id, label, o = {}) => f(id, label, "date", o);
 const file = (id, label, o = {}) => f(id, label, "file", o);
 
 export const sectionOf = (v) => CLASSES.find((c) => c.name === v.class)?.section || "";
-const composeName = (v) => {
-  const parts = v.nameFormat === "First Middle Surname"
-    ? [v.firstName, v.noMiddle ? "" : v.middleName, v.surname]
-    : [v.surname, v.firstName, v.noMiddle ? "" : v.middleName];
-  return parts.filter(Boolean).join(" ").trim();
-};
+/** The Main Group of the chosen class, as the server gives it (never chosen by the applicant). */
+export const mainGroupOf = (v) => CLASSES.find((c) => c.name === v.class)?.mainGroup || "";
 
-const notNA = (v) => !v.passportNA;
+/**
+ * The student's full name in the chosen format: "Khan Aafiya Tauhid" (Surname First Middle), "Aafiya Tauhid Khan"
+ * (First Middle Surname), "Khan Aafiya" / "Aafiya Khan" (the two formats without the middle name). The middle name is
+ * left out when "I don't have middle name" is ticked. Empty parts and extra spaces are dropped.
+ */
+export function composeName(v = {}) {
+  const clean = (x) => String(x ?? "").trim().replace(/\s+/g, " ");
+  const surname = clean(v.surname);
+  const first = clean(v.firstName);
+  const middle = v.noMiddle ? "" : clean(v.middleName);
+  const order = {
+    "Surname First Middle": [surname, first, middle],
+    "First Middle Surname": [first, middle, surname],
+    "Surname First (no middle)": [surname, first],
+    "First Surname (no middle)": [first, surname],
+  }[v.nameFormat] || [surname, first, middle];
+  return order.filter(Boolean).join(" ");
+}
+// The fields the generated full name is built from: changing one of them builds the name again.
+export const NAME_PARTS = ["surname", "firstName", "middleName", "noMiddle", "nameFormat"];
+/** The full name to show and save: the applicant's own correction once they edited it, otherwise the generated one. */
+export const fullNameOf = (v = {}) => (v.fullNameEdited ? String(v.fullName ?? "") : composeName(v));
+
+const notNA = (v) => passportRequired(v) || !v.passportNA;
 const pp = (field) => ({ ...field, showIf: notNA });
 
 export const STEPS = [
@@ -107,11 +146,12 @@ export const STEPS = [
       f("classShown", "Class", "text", { readOnly: true, auto: (v) => v.class || "" }),
       sel("divisionType", "Division Type", DIVISION_TYPES),
       sel("feesCategory", "Fees Category", FEES_CATEGORIES),
-      f("abcId", "Acad. Bank of Credits (ABC ID) / APAAR ID", "text", { req: false, pattern: P12, msg: "ABC ID must be 12 digits", inputMode: "numeric", maxLength: 12 }),
+      f("abcId", "Acad. Bank of Credits (ABC ID) / APAAR ID", "text", { pattern: P12, msg: "ABC ID / APAAR ID must be 12 digits", inputMode: "numeric", maxLength: 12 }),
       f("aadhaar", "Aadhaar Card Number", "text", {
         pattern: P12, msg: "Aadhaar must be 12 digits", inputMode: "numeric", maxLength: 12,
-        // Already saved on the server (it is never sent back): only needed again to change it.
-        reqIf: (v) => !v.aadhaarMasked,
+        // Always required. A number already saved on the server (it is never sent back) counts as filled in, so it is
+        // only typed again to change it.
+        savedIf: (v) => !!v.aadhaarMasked,
         hintIf: (v) => (v.aadhaarMasked ? `Saved as ${v.aadhaarMasked}. Leave empty to keep it.` : ""),
       }),
     ],
@@ -123,8 +163,8 @@ export const STEPS = [
       f("firstName", "Student's First Name"),
       f("middleName", "Student's Middle Name", "text", { reqIf: (v) => !v.noMiddle, disabledIf: (v) => v.noMiddle }),
       f("noMiddle", "I don't have middle name", "checkbox", { req: false }),
-      sel("nameFormat", "Full Name Format", ["Surname First Middle", "First Middle Surname"]),
-      f("fullName", "Student's Full Name (As per last mark sheet)", "text", { auto: composeName, hint: "Filled automatically — edit if it differs from your mark sheet" }),
+      sel("nameFormat", "Full Name Format (name as per last mark sheet)", NAME_FORMATS),
+      f("fullName", "Student's Full Name (As per last mark sheet)", "text", { auto: fullNameOf, editable: true, hint: "Filled automatically — edit if it differs from your mark sheet" }),
       sel("gender", "Gender", GENDERS),
       f("addr1", "Student's Address Line One (Local Address)", "text", { wide: true }),
       f("addr2", "Student's Address Line Two (Local Address)", "text", { wide: true }),
@@ -203,7 +243,8 @@ export const STEPS = [
   {
     id: "passport", title: "Passport Information", short: "Passport",
     fields: [
-      f("passportNA", "Click Here if Not Applicable to You", "checkbox", { req: false }),
+      // Foreign students (fees category N.R.I. / SAARC / FOREIGNER) must fill in the passport: no "not applicable" box for them.
+      f("passportNA", "Click Here if Not Applicable to You", "checkbox", { req: false, showIf: (v) => !passportRequired(v) }),
       pp(sel("passportType", "Passport Type", PASSPORT_TYPES)),
       pp(sel("passCountry", "Country", COUNTRIES)),
       pp(f("countryCode", "Country Code")),
@@ -229,10 +270,10 @@ export const STEPS = [
   {
     id: "subjects", title: "Subject's Information", short: "Subjects",
     fields: [
-      sel("mainGroup", "Main Group", (v) => DEPARTMENTS[sectionOf(v)] || [], { hint: "Select your class first" }),
-      sel("majorGroup", "Major Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup)),
-      sel("minorGroup", "Minor Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup && d !== v.majorGroup)),
-      // The actual subjects (from the class's subject list), saved with PUT /admissions/applications/:id/subjects.
+      // Follows the class chosen in step 1 (the server sets and checks it the same way); never chosen by hand.
+      f("mainGroup", "Main Group", "text", { readOnly: true, auto: (v) => mainGroupOf(v) || v.mainGroup || "", hintIf: (v) => (v.class ? "" : "Select your class first") }),
+      // The subjects of the class (from its subject list), saved with PUT /admissions/applications/:id/subjects:
+      // Major Groups = the compulsory major subjects (always ticked), Minor Groups = the minor subjects the applicant picks.
       f("nep", "Subjects", "nep", { wide: true, reqIf: () => offeredCount() > 0 }),
     ],
   },
@@ -273,6 +314,8 @@ export const isDisabled = (fld, v) => !!(fld.readOnly || fld.disabledIf?.(v) || 
 export function getValue(fld, v) {
   if (fld.copyFrom && v.sameAddress) return v[fld.copyFrom] ?? "";
   if (fld.readOnly && fld.auto) return fld.auto(v);
+  // Generated but editable (the full name): auto() itself returns the applicant's correction once they made one.
+  if (fld.editable && fld.auto) return fld.auto(v);
   if (fld.auto) return v[fld.id] ?? fld.auto(v);
   if (fld.type === "checkbox") return !!v[fld.id];
   return v[fld.id] ?? "";
@@ -282,20 +325,52 @@ export const stepFields = (step, v, rules = DOCUMENT_RULES) => fieldsOf(step, ru
 const empty = (val) => val === "" || val == null || val === false;
 const emptyFor = (fld, val) => (fld.type === "nep" ? nepCount(val) === 0 : empty(val));
 
+/** What is wrong with the chosen subjects (the server checks the same on submit), or "". */
+export function subjectProblem(nep = {}) {
+  const major = new Set((nep.major || []).map((s) => s.id));
+  const missing = compulsorySubjects().filter((s) => !major.has(subjectId(s)));
+  if (missing.length) return `Compulsory subject${missing.length > 1 ? "s" : ""} missing: ${missing.map((s) => s.code).join(", ")}`;
+  if ((OFFERED_SUBJECTS.minor || []).length && !(nep.minor || []).length) return "Choose at least one minor subject";
+  return "";
+}
+
+/**
+ * The Local Address Proof must say which document it is. A file already on the server keeps its type; choosing another
+ * type means the matching document has to be uploaded again.
+ */
+export function addressProofProblem(file, proofType) {
+  if (!file) return "";
+  if (!ADDRESS_PROOF_TYPES.includes(proofType)) return "Select the Local Address Proof document type";
+  if (!file.file && file.proofType !== proofType) {
+    return file.proofType
+      ? `This file was uploaded as ${file.proofType}. Choose the ${proofType} file to replace it.`
+      : `Choose the ${proofType} file again so its document type is saved.`;
+  }
+  return "";
+}
+
 export function validateStep(step, v) {
   const errors = {};
   for (const fld of stepFields(step, v)) {
     if (fld.type === "checkbox" || isDisabled(fld, v)) continue;
     const val = getValue(fld, v);
-    if (isRequired(fld, v) && emptyFor(fld, val)) {
+    if (isRequired(fld, v) && emptyFor(fld, val) && !fld.savedIf?.(v)) {
       errors[fld.id] = fld.type === "file" ? "Please upload this document" : fld.type === "nep" ? "Choose your subjects" : "This field is required";
       continue;
     }
     if (emptyFor(fld, val)) continue;
-    if (fld.type === "nep") continue;
+    if (fld.type === "nep") {
+      const problem = subjectProblem(val);
+      if (problem) errors[fld.id] = problem;
+      continue;
+    }
     // A document the admission office rejected must be replaced before the form is sent again.
     if (fld.type === "file") {
       if (val.status === "rejected" && !val.file) errors[fld.id] = `Rejected${val.reviewNote ? `: ${val.reviewNote}` : ""}. Please upload a new file.`;
+      else if (fld.docType === "addressProof") {
+        const problem = addressProofProblem(val, v.addressProofType);
+        if (problem) errors[fld.id] = problem;
+      }
       continue;
     }
     if (fld.pattern && !fld.pattern.test(String(val).replace(/\s/g, ""))) errors[fld.id] = fld.msg || "Invalid value";
@@ -317,7 +392,7 @@ export function completion(v) {
       if (fld.type === "checkbox" || fld.readOnly || isDisabled(fld, v)) continue;
       if (fld.type === "nep" && !isRequired(fld, v) && !nepCount(getValue(fld, v))) continue;
       total += 1;
-      if (!emptyFor(fld, getValue(fld, v))) filled += 1;
+      if (!emptyFor(fld, getValue(fld, v)) || fld.savedIf?.(v)) filled += 1;
     }
   }
   return { filled, total, pct: total ? Math.round((filled / total) * 100) : 0 };
@@ -354,6 +429,11 @@ export function sheetRows(values, rules = DOCUMENT_RULES) {
       }),
     files: stepFields(s, values, rules)
       .filter((x) => x.type === "file")
-      .map((x) => [`${x.label}${x.req ? "" : " (optional)"}`, values[x.id] || null]),
+      .map((x) => {
+        const val = values[x.id] || null;
+        // The Local Address Proof shows which document it is.
+        const shown = val && x.docType === "addressProof" && values.addressProofType ? { ...val, name: `${val.name} (${values.addressProofType})` } : val;
+        return [`${x.label}${x.req ? "" : " (optional)"}`, shown];
+      }),
   }));
 }

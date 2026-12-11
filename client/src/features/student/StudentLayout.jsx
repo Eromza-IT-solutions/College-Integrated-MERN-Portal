@@ -37,7 +37,7 @@ import {
   saveMyAbcId, uploadMyPhoto, requestRevaluation, payStudentDues,
 } from "../../services/studentPortalApi";
 import { setApplicantMode } from "../../services/studentApi";
-import { saveApplicantApplication } from "../../services/admissionFormApi";
+import { saveApplicantApplication, saveApplicantDraft } from "../../services/admissionFormApi";
 import { PaymentsProvider } from "./payments/PaymentsShared";
 import BrochureCodes from "./payments/BrochureCodes";
 import PayAdmissionFee from "./payments/PayAdmissionFee";
@@ -114,12 +114,19 @@ export default function StudentLayout() {
   academicYear={admWs.data?.academicYear}
   initialApplication={admWs.data?.application || null}
   initialDraft={admWs.data?.draft || null}
+  initialDraftId={admWs.data?.draftId || null}
+  initialProgress={admWs.data?.draftProgress || null}
+  onSaveDraft={(payload) =>
+    isApplicant
+      ? saveApplicantDraft(payload)
+      : Promise.reject(new Error("Your admission is already confirmed. Please contact the admission office to change your details."))
+  }
   fees={admWs.data?.fees}
   dates={admWs.data?.dates}
   onPayFee={() => setActivePage("payments/pay-admission-fee")}
   onSubmitApplication={(app) =>
     isApplicant
-      ? saveApplicantApplication({ values: app.values, previous: app.id ? app : null, draftId: admWs.data?.draftId }).then((saved) => {
+      ? saveApplicantApplication({ values: app.values, previous: app.id ? app : null, draftId: app.draftId || admWs.data?.draftId }).then((saved) => {
           payWs.reload();
           return saved;
         })

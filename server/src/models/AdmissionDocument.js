@@ -14,6 +14,9 @@ const admissionDocumentSchema = new mongoose.Schema(
     width: { type: Number, min: 1 }, // pixels, checked for photo and signature
     height: { type: Number, min: 1 },
     storageKey: { type: String, required: true, trim: true }, // where the file is kept
+    // Local Address Proof only: which document was uploaded (Light Bill / Aadhaar / Ration Card).
+    // Older address proofs have none; the applicant is asked to choose it and upload again.
+    proofType: { type: String, enum: { values: C.ADDRESS_PROOF_TYPES, message: '{PATH} has an unknown value' } },
     status: { type: String, enum: C.DOCUMENT_STATUS_VALUES, default: C.DOCUMENT_STATUS.PENDING },
     reviewedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     reviewedAt: Date,
@@ -29,6 +32,9 @@ admissionDocumentSchema.pre('validate', function checkImageSize() {
   const rule = C.DOCUMENT_RULES.size[this.type];
   if (rule && this.width != null && this.height != null && (this.width !== rule.width || this.height !== rule.height)) {
     this.invalidate('width', `${this.type} must be ${rule.width}x${rule.height} pixels`);
+  }
+  if (this.proofType && this.type !== C.DOCUMENT_TYPES.ADDRESS_PROOF) {
+    this.invalidate('proofType', 'A document type is only chosen for the Local Address Proof');
   }
   if (this.status === C.DOCUMENT_STATUS.REJECTED && !this.reviewNote) {
     this.invalidate('reviewNote', 'Say why the document was rejected');

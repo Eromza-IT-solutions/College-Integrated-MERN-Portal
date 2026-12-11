@@ -71,11 +71,16 @@ export function AdmissionProvider({
   onSubmitApplication, // async (application) => void — send to your backend here
   initialApplication = null,
   initialDraft = null, // values of an application saved but not submitted yet
+  initialDraftId = null, // server id of that draft
+  initialProgress = null, // { step, furthestStep } the draft was saved on
+  onSaveDraft, // async ({ values, draftId, progress }) => { draftId, values, progress } — saves without submitting
 }) {
   const [draft, setDraft] = useState(() => ({ ...INITIAL_VALUES, ...(initialDraft || {}) }));
   const [application, setApplication] = useState(() =>
     initialApplication ? { ...initialApplication, values: { ...INITIAL_VALUES, ...(initialApplication.values || {}) } } : null,
   );
+  const [draftId, setDraftId] = useState(initialDraftId);
+  const [progress, setProgress] = useState(initialProgress);
   const now = useNow();
 
   const go = (id) => (onNavigate ? onNavigate(id) : (window.location.href = ROUTES[id]));
@@ -83,10 +88,21 @@ export function AdmissionProvider({
   // onSubmitApplication saves to the server and answers with the saved application (real number, status and dates).
   const submitApplication = async (values) => {
     const app = { ref: "", submittedOn: new Date().toISOString(), updatedOn: null, statusIndex: 1, values };
-    const saved = await onSubmitApplication?.(app);
+    const saved = await onSubmitApplication?.({ ...app, draftId });
     const final = saved ? { ...app, ...saved, values: { ...values, ...(saved.values || {}) } } : app;
     setApplication(final);
     return final;
+  };
+  // Saves the form as a draft on the server (status stays "draft"). Throws when the server refuses, so the caller
+  // never reports success for a draft that was not saved.
+  const saveDraft = async (values, nextProgress) => {
+    if (!onSaveDraft) throw new Error("Saving a draft is not available.");
+    const saved = await onSaveDraft({ values, draftId, progress: nextProgress });
+    setDraftId(saved.draftId);
+    setProgress(saved.progress || nextProgress || null);
+    const merged = { ...INITIAL_VALUES, ...saved.values };
+    setDraft(merged);
+    return merged;
   };
   const updateApplication = async (values) => {
     const next = { ...application, values, updatedOn: new Date().toISOString() };
@@ -96,7 +112,7 @@ export function AdmissionProvider({
   };
 
   return (
-    <Ctx.Provider value={{ student, academicYear, dates, fees, draft, setDraft, application, submitApplication, updateApplication, onPayFee, now, go }}>
+    <Ctx.Provider value={{ student, academicYear, dates, fees, draft, setDraft, draftId, progress, saveDraft, application, submitApplication, updateApplication, onPayFee, now, go }}>
       {children}
     </Ctx.Provider>
   );

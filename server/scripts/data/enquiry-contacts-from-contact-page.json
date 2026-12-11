@@ -1,0 +1,22 @@
+{
+  "_note": "Copied unchanged from the hard-coded table that was in client/src/features/public-website/pages/ContactPage.jsx (before 2026-12-10). The college has NOT re-verified these names and numbers. Check them before running the import with --apply. section: UG = Undergraduate tab, PG = Post Graduate tab. No programme links are set: link each row to its programme in Website Admin > Enquiry Contacts after importing.",
+  "contacts": [
+    { "section": "UG", "displayOrder": 1, "courseName": "B.A.", "inCharges": ["Ms. Shaikh Shabana", "Mr Ajaj Bagwan"], "contacts": ["9881024133", "8379927383"] },
+    { "section": "UG", "displayOrder": 2, "courseName": "B.Com.", "inCharges": ["Ms. Nazia Maldar"], "contacts": ["9405954806"] },
+    { "section": "UG", "displayOrder": 3, "courseName": "B.Sc.", "inCharges": ["Dr. Naseem Deshpande"], "contacts": ["9420496820", "9881325707"] },
+    { "section": "UG", "displayOrder": 4, "courseName": "B.Sc. CA (Formerly BCA)", "inCharges": ["Mr Mohsin Tamboli", "Ms. Summaiya Tamboli", "Ms. Farzaan Nadaf"], "contacts": ["9096777860", "9096636862", "8087611469"] },
+    { "section": "UG", "displayOrder": 5, "courseName": "B.Sc. CS", "inCharges": ["Ms. Sana Shaikh"], "contacts": ["8446451754", "9403190799"] },
+    { "section": "UG", "displayOrder": 6, "courseName": "B.Com. (CA) (Formerly BBACA)", "inCharges": ["Ms. Sameena Jamadar", "Ms. Huma Sayyed", "Ms. Ashwini Thopte"], "contacts": ["9175360687", "9096450132", "9850912493"] },
+    { "section": "UG", "displayOrder": 7, "courseName": "B.Com. BM (Formerly BBA)", "inCharges": ["Ms. Ameena Sabooni", "Dr. Yaseen Shaikh"], "contacts": ["9561644370", "9021346007"] },
+    { "section": "PG", "displayOrder": 1, "courseName": "M.Com", "inCharges": ["Dr Sadia Merchant", "Dr Aqueel Ahmed"], "contacts": ["9850814515", "8483977084"] },
+    { "section": "PG", "displayOrder": 2, "courseName": "M.Sc Maths", "inCharges": ["Yashwant Madke"], "contacts": ["8830726741"] },
+    { "section": "PG", "displayOrder": 3, "courseName": "M.Sc Chemistry", "inCharges": ["Siraj Shaikh"], "contacts": ["9922570014"] },
+    { "section": "PG", "displayOrder": 4, "courseName": "M.Sc Microbiology", "inCharges": ["Ms Shilpa Tambe"], "contacts": ["8446128170"] },
+    { "section": "PG", "displayOrder": 5, "courseName": "M.Sc Comp Sc", "inCharges": ["Saba Shaikh", "Soleha Sayyed"], "contacts": ["8329882257", "7768027958"] },
+    { "section": "PG", "displayOrder": 6, "courseName": "M.A English", "inCharges": ["Dr Mukul Joshi"], "contacts": ["9822966161"] },
+    { "section": "PG", "displayOrder": 7, "courseName": "M.A Economics", "inCharges": ["Dr. Aftab Alam"], "contacts": ["9011261591"] },
+    { "section": "PG", "displayOrder": 8, "courseName": "M.A Urdu", "inCharges": ["Mehjabeen Shaikh"], "contacts": ["7263044987"] },
+    { "section": "PG", "displayOrder": 9, "courseName": "M.A Sociology", "inCharges": ["Shafia Shaikh"], "contacts": ["9503676576"] },
+    { "section": "PG", "displayOrder": 10, "courseName": "M.A Pol. Sci.", "inCharges": ["Ali Malegaonkar"], "contacts": ["9049741447"] }
+  ]
+}

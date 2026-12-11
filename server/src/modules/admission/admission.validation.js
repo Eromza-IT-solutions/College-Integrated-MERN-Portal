@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import AppError from '../../utils/AppError.js';
 import {
+  ADDRESS_PROOF_TYPES,
   APPLICATION_STATUS_VALUES,
   DOCUMENT_TYPES_VALUES,
 } from '../../utils/constants.js';
@@ -81,6 +82,12 @@ const uploadBody = z
     }),
     width: z.coerce.number().int().min(1).optional(),
     height: z.coerce.number().int().min(1).optional(),
+    // Local Address Proof only (required for it; checked in the service).
+    proofType: z
+      .enum(ADDRESS_PROOF_TYPES, {
+        errorMap: () => ({ message: `proofType must be one of: ${ADDRESS_PROOF_TYPES.join(', ')}` }),
+      })
+      .optional(),
   })
   .strict();
 

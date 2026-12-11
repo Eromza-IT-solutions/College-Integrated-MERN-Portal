@@ -13,6 +13,7 @@ const ACTIVE_ITEM_BY_PATH = {
   "/reports": "reports",
   "/audit-logs": "audit",
   "/academic-data": "academic",
+  "/enquiries": "enquiries",
 };
 
 export default function SuperAdminLayout() {

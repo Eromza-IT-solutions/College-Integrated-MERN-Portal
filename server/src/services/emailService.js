@@ -220,6 +220,30 @@ Review the request here: ${link}`;
   return sendEmail({ to, subject: `New ${roleLabel} registration waiting for approval`, text, html });
 }
 
+// Tells a HOD that a public enquiry arrived for their department. Holds no visitor contact details or message:
+// the HOD signs in to read them.
+export function sendEnquiryNotificationEmail({ to, recipientName, referenceNumber, visitorName, departmentName, programName, submittedOn, link }) {
+  const course = programName || 'General enquiry (no specific course)';
+  const text =
+`Hello ${recipientName},
+
+A new student enquiry has arrived for your department.
+
+Reference: ${referenceNumber}
+Name: ${visitorName}
+Department: ${departmentName}
+Course of interest: ${course}
+Submitted: ${submittedOn}
+
+Sign in to view and answer it: ${link}`;
+  const html =
+`<p>Hello ${escapeHtml(recipientName)},</p>
+<p>A new student enquiry has arrived for your department.</p>
+<p><b>Reference:</b> ${escapeHtml(referenceNumber)}<br><b>Name:</b> ${escapeHtml(visitorName)}<br><b>Department:</b> ${escapeHtml(departmentName)}<br><b>Course of interest:</b> ${escapeHtml(course)}<br><b>Submitted:</b> ${escapeHtml(submittedOn)}</p>
+<p><a href="${escapeHtml(link)}">Sign in to view the enquiry</a></p>`;
+  return sendEmail({ to, subject: `New Student Enquiry ${referenceNumber}`, text, html });
+}
+
 export function sendStaffRegistrationDecisionEmail({ to, fullName, roleLabel, approved, reason, loginLink }) {
   const text = approved
     ? `Hello ${fullName},\n\nYour ${roleLabel} registration for the EROMZA College Portal has been approved. You can now sign in with the email and password you registered with:\n\n${loginLink}`

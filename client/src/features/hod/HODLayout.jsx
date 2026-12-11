@@ -11,6 +11,7 @@ import {
   Building2,
   CalendarX,
   CalendarClock,
+  Inbox,
 } from "lucide-react";
 
 import SuperAdmin_Sidebar from "../admin/super/SuperAdmin_Sidebar";
@@ -75,6 +76,12 @@ const HOD_MENU = [
     icon: Building2,
     path: "/department",
   },
+  {
+    id: "enquiries",
+    label: "Enquiries",
+    icon: Inbox,
+    path: "/enquiries",
+  },
 ];
 
 const PAGE_TITLES = {
@@ -87,6 +94,7 @@ const PAGE_TITLES = {
   leave: "Leave Approval",
   reports: "Department Reports",
   department: "Department Info",
+  enquiries: "Student Enquiries",
 };
 
 export default function HODLayout() {

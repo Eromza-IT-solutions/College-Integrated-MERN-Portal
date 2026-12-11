@@ -1,7 +1,7 @@
 import http from "./http";
 import {
-  CLASSES, DEPARTMENTS, DOCUMENT_RULES, INITIAL_VALUES, SUBJECT_GROUP_LABELS, docFieldId, docTypeOf, isDocField,
-  setAdmissionClasses, setDocumentRules,
+  CLASSES, DEPARTMENTS, DOCUMENT_RULES, INITIAL_VALUES, SUBJECT_GROUP_LABELS, composeName, docFieldId, docTypeOf, fullNameOf,
+  isDocField, mainGroupOf, passportRequired, setAdmissionClasses, setDocumentRules,
 } from "../features/student/admission/AdmissionSchema";
 
 // The admission form of the student portal, for an applicant (registered, not admitted yet).
@@ -55,6 +55,8 @@ export async function loadAdmissionOptions() {
     id: String(p._id || p.id),
     name: p.name,
     section: sectionOfDepartment(deptName.get(String(p.departmentId)) || ""),
+    // Main Group of the class, set by the server from the program (shown read-only in step 6).
+    mainGroup: p.mainGroup || "",
   }));
   setAdmissionClasses(classes);
   const years = options?.academicYears || [];
@@ -64,7 +66,8 @@ export async function loadAdmissionOptions() {
 
 // ---------------------------------------------------------------- form values <-> server application
 function toServer(v) {
-  const name = v.fullName || [v.surname, v.firstName, v.noMiddle ? "" : v.middleName].filter(Boolean).join(" ");
+  // The generated full name, or the applicant's own correction of it.
+  const name = fullNameOf(v);
   const obtained = blank(v.obtained) ? undefined : Number(v.obtained);
   const outOf = blank(v.outOf) ? undefined : Number(v.outOf);
   const date = (x) => (blank(x) ? undefined : x);
@@ -101,7 +104,8 @@ function toServer(v) {
       tcLcNo: v.tcNo, tcLcIssueDate: date(v.tcDate), migrationCertNo: v.migNo, migrationIssueDate: date(v.migDate),
       hasGap: v.gap ? v.gap !== "No Gap" : undefined,
     },
-    passport: v.passportNA
+    // "Not applicable" is never an answer for a foreign student (fees category N.R.I. / SAARC / FOREIGNER).
+    passport: v.passportNA && !passportRequired(v)
       ? { notApplicable: true }
       : {
           notApplicable: false, passportType: v.passportType || undefined, country: v.passCountry, countryCode: v.countryCode,
@@ -111,7 +115,8 @@ function toServer(v) {
           universityLetterDate: date(v.uniLetterDate), universityIdNo: v.uniIdNo, residencePermitNo: v.rpNo,
           residencePermitFrom: date(v.rpFrom), residencePermitTill: date(v.rpTill), fsisId: v.fsisId,
         },
-    subjects: { mainGroup: v.mainGroup, majorGroup: v.majorGroup, minorGroup: v.minorGroup },
+    // The Main Group always follows the class (the server checks it); the Major / Minor Groups follow the chosen subjects.
+    subjects: { mainGroup: mainGroupOf(v) || undefined },
   };
   // The Aadhaar number is never sent back by the server; send it only when the applicant typed it.
   if (!blank(v.aadhaar)) body.aadhaarNumber = String(v.aadhaar).replace(/\s/g, "");
@@ -126,6 +131,12 @@ function fromServer(app, programName) {
   const e = app.lastExam || {};
   const pp = app.passport || {};
   const sub = app.subjects || {};
+  const names = {
+    surname: str(s.surname), firstName: str(s.firstName), middleName: str(s.middleName), noMiddle: !!s.noMiddleName,
+    nameFormat: s.nameCombination || INITIAL_VALUES.nameFormat,
+  };
+  // A saved name that differs from the generated one is the applicant's own correction: keep it as it is.
+  const fullNameEdited = !blank(s.fullName) && str(s.fullName) !== composeName(names);
   // The chosen subjects with their codes and names, as the server resolved them.
   const nep = Object.fromEntries(
     Object.entries(app.subjectChoices || {})
@@ -138,8 +149,7 @@ function fromServer(app, programName) {
     admissionType: str(app.admissionType), divisionType: str(app.divisionType), feesCategory: str(app.feesCategory),
     abcId: str(app.abcId), aadhaar: "", aadhaarMasked: app.aadhaarMasked || "",
     nep,
-    surname: str(s.surname), firstName: str(s.firstName), middleName: str(s.middleName), noMiddle: !!s.noMiddleName,
-    nameFormat: s.nameCombination || INITIAL_VALUES.nameFormat, fullName: str(s.fullName), gender: str(s.gender),
+    ...names, fullName: str(s.fullName), fullNameEdited, gender: str(s.gender),
     addr1: str(a.line1), addr2: str(a.line2), country: a.country || "India", pincode: str(a.pincode), state: str(a.state),
     district: str(a.district), taluka: str(a.taluka), location: str(a.location),
     mobile: str(s.mobile), email: str(s.email), dob: day(s.birthDate), birthPlace: str(s.birthPlace),
@@ -196,6 +206,7 @@ async function documentValues(applicationId, { thumbnails = true } = {}) {
           size: Math.round(Number(item.sizeBytes || blob?.size || 0) / 1024),
           data: blob ? URL.createObjectURL(blob) : "",
           documentId: item.documentId,
+          proofType: item.proofType || "", // Local Address Proof: which document it is
           status: item.state,
           reviewNote: item.reviewNote || "",
           reviewedAt: item.reviewedAt || null,
@@ -204,6 +215,9 @@ async function documentValues(applicationId, { thumbnails = true } = {}) {
   );
   return { files, rules: rulesOf(checklist), available: !!data };
 }
+
+// The form values with the uploaded files, and the Local Address Proof's document type taken from its file.
+const withFiles = (values, files) => ({ ...values, ...files, addressProofType: files[docFieldId("addressProof")]?.proofType || "" });
 
 function workspaceApplication(app, values) {
   return {
@@ -246,7 +260,7 @@ export async function loadApplicantAdmission() {
   const files = docs.files;
   if (docs.available) setDocumentRules(docs.rules);
   const programName = app.program?.name || latest.program?.name || CLASSES.find((c) => c.id === String(app.programId))?.name || "";
-  const values = { ...fromServer(app, programName), ...files };
+  const values = withFiles(fromServer(app, programName), files);
   const section = CLASSES.find((c) => c.name === programName)?.section || "";
   const fees = app.feeAmountPaise ? { [section]: [["Admission fee (all heads)", rupees(app.feeAmountPaise)]] } : {};
   const dates = [];
@@ -259,6 +273,8 @@ export async function loadApplicantAdmission() {
     application: app.status === "draft" ? null : workspaceApplication(app, values),
     draft: app.status === "draft" ? values : null,
     draftId: app.status === "draft" ? String(id) : null,
+    // The step the draft was saved on, to resume the form there.
+    draftProgress: app.status === "draft" ? app.formProgress || null : null,
     fees,
     dates,
   };
@@ -273,6 +289,7 @@ async function uploadNewFiles(applicationId, values) {
     if (applicable.size && !applicable.has(type)) continue; // no longer applies (category changed)
     const form = new FormData();
     form.append("type", type);
+    if (type === "addressProof") form.append("proofType", values.addressProofType || "");
     form.append("file", val.file, val.file.name);
     await http.post(`/admissions/applications/${applicationId}/documents`, form, { headers: { "Content-Type": "multipart/form-data" } });
   }
@@ -283,7 +300,9 @@ async function saveSubjects(applicationId, nep) {
   await http.put(`/admissions/applications/${applicationId}/subjects`, picksOf(nep));
 }
 
-const NOT_FORM = new Set(["aadhaar", "aadhaarMasked", "nep"]);
+// Not form answers: kept elsewhere (Aadhaar never comes back, subjects have their own call, the address proof's type is
+// saved with its file) or only a helper of the form (whether the full name was corrected by hand).
+const NOT_FORM = new Set(["aadhaar", "aadhaarMasked", "nep", "addressProofType", "fullNameEdited"]);
 const formChanged = (before = {}, after = {}) =>
   Object.keys({ ...before, ...after }).some((k) => !isDocField(k) && !NOT_FORM.has(k) && str(before[k]) !== str(after[k]));
 
@@ -294,12 +313,15 @@ const formChanged = (before = {}, after = {}) =>
  *  - Under review: the form itself is locked, but documents can still be replaced.
  * Answers with the saved application in the shape the Admission pages use.
  */
-export async function saveApplicantApplication({ values, previous, draftId }) {
+/**
+ * Creates the application (status draft) or saves the form into the existing one, then its subjects and newly chosen
+ * files. Shared by Save draft and Submit; it never submits. A draft may still change its class (the server then
+ * clears the old class's subjects); `extra` carries fields that are not form answers (the draft's form progress).
+ */
+async function persistForm({ values, id, status, extra = {} }) {
   const { classes, academicYear } = await loadAdmissionOptions();
   const cls = classes.find((c) => c.name === values.class);
-  let id = previous?.id || draftId || null;
-  let status = previous?.status || (draftId ? "draft" : null);
-  const body = toServer(values);
+  const body = { ...toServer(values), ...extra };
 
   if (!id) {
     if (!cls) throw new Error("Select the class you are applying for.");
@@ -308,15 +330,43 @@ export async function saveApplicantApplication({ values, previous, draftId }) {
     id = String(created._id || created.id);
     status = created.status;
   } else if (["draft", "returned"].includes(status)) {
-    await http.patch(`/admissions/applications/${id}`, body);
-  } else if (formChanged(previous?.values, values)) {
-    throw new Error("Your form is under review, so its details can no longer be changed. You can still replace documents. Contact the admission office for other corrections.");
+    await http.patch(`/admissions/applications/${id}`, status === "draft" && cls ? { ...body, programId: cls.id } : body);
   }
 
-  const editable = ["draft", "returned"].includes(status);
-  if (editable) await saveSubjects(id, values.nep);
+  if (["draft", "returned"].includes(status)) await saveSubjects(id, values.nep);
   await uploadNewFiles(id, values);
-  if (editable) await http.post(`/admissions/applications/${id}/submit`);
+  return { id, status };
+}
+
+/**
+ * Save draft: stores everything filled in so far on the server (the applicant's own application, status stays
+ * "draft"), with the step the applicant is on, so they can sign out and continue later. Nothing is submitted and no
+ * required field is checked. Answers with the draft id and the form values as saved (uploaded files become server
+ * references, so they are not sent again on the next save).
+ */
+export async function saveApplicantDraft({ values, draftId, progress }) {
+  const extra = progress ? { formProgress: { step: progress.step, furthestStep: progress.furthestStep } } : {};
+  const { id } = await persistForm({ values, id: draftId || null, status: draftId ? "draft" : null, extra });
+  const app = dataOf(await http.get(`/admissions/applications/${id}`));
+  if (app.status !== "draft") throw new Error("This application has already been submitted.");
+  const docs = await documentValues(id);
+  if (docs.available) setDocumentRules(docs.rules);
+  const saved = fromServer(app, values.class);
+  return {
+    draftId: String(id),
+    progress: app.formProgress || null,
+    values: withFiles(saved, docs.files),
+  };
+}
+
+export async function saveApplicantApplication({ values, previous, draftId }) {
+  let id = previous?.id || draftId || null;
+  let status = previous?.status || (draftId ? "draft" : null);
+  if (id && !["draft", "returned"].includes(status) && formChanged(previous?.values, values)) {
+    throw new Error("Your form is under review, so its details can no longer be changed. You can still replace documents. Contact the admission office for other corrections.");
+  }
+  ({ id, status } = await persistForm({ values, id, status }));
+  if (["draft", "returned"].includes(status)) await http.post(`/admissions/applications/${id}/submit`);
 
   const app = dataOf(await http.get(`/admissions/applications/${id}`));
   const docs = await documentValues(id);
@@ -334,7 +384,7 @@ export async function loadApplicationForm(applicationId) {
     http.get(`/admissions/applications/${applicationId}`).then(dataOf),
     documentValues(applicationId, { thumbnails: ["photo", "signature"] }),
   ]);
-  const values = { ...fromServer(app, app.program?.name), ...docs.files };
+  const values = withFiles(fromServer(app, app.program?.name), docs.files);
   return {
     application: {
       id: String(app._id || app.id),

@@ -8,6 +8,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import User from '../src/models/User.js';
 import Application from '../src/models/Application.js';
 import AdmissionDocument from '../src/models/AdmissionDocument.js';
+import Subject from '../src/models/Subject.js';
+import Program from '../src/models/Program.js';
 import apiRoutes from '../src/routes/index.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { documentChecklist, requiredDocuments } from '../src/utils/documentRules.js';
@@ -41,6 +43,7 @@ const ADDRESS = { line1: 'A', line2: 'B', country: 'India', pincode: '411001', s
 function completeForm(over = {}) {
   return {
     admissionType: 'Provisional', divisionType: 'P.N.G.', feesCategory: 'PAYING', aadhaarNumber: '123412345678',
+    abcId: '444455556666',
     student: {
       surname: 'Shaikh', firstName: 'Ayesha', middleName: 'R', nameCombination: 'Surname First Middle', fullName: 'Shaikh Ayesha R',
       gender: 'Female', address: ADDRESS, mobile: '9876543210', email: 'ayesha@docs.test', birthDate: '2007-01-02', birthPlace: 'Pune',
@@ -58,11 +61,13 @@ function completeForm(over = {}) {
   };
 }
 
-async function newDraft(user, over = {}) {
+async function newDraft(user, over = {}, { choose = true } = {}) {
   const res = await as(user).post('/api/v1/admissions/applications').send({
     academicYearId: String(w.year._id), programId: String(w.progA._id), yearOfStudy: 1, ...completeForm(over),
   });
   expect(res.status).toBe(201);
+  // Like the form: the subjects are saved with the draft (the class's compulsory majors are always included).
+  if (choose) expect((await as(user).put(`/api/v1/admissions/applications/${res.body.data._id}/subjects`).send({})).status).toBe(200);
   return res.body.data._id;
 }
 
@@ -92,10 +97,11 @@ afterAll(async () => {
 describe('one set of document rules', () => {
   const types = (details) => documentChecklist(details).filter((d) => d.required).map((d) => d.type);
 
-  test('OPEN / PAYING / no gap: only the five documents everyone needs are required', () => {
-    expect(types({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }).sort()).toEqual(['aadhaar', 'marksheet10', 'marksheet12', 'originalLc', 'photo']);
+  test('OPEN / PAYING / no gap: only the six documents everyone needs are required', () => {
+    expect(types({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }).sort()).toEqual(['aadhaar', 'marksheet10', 'marksheet12', 'originalLc', 'photo', 'signature']);
     const optional = documentChecklist({ casteCategory: 'OPEN', feesCategory: 'PAYING' }).filter((d) => !d.required).map((d) => d.type);
-    expect(optional).toEqual(expect.arrayContaining(['signature', 'addressProof', 'eligibilityForm', 'antiRagingForm', 'undertakingForm']));
+    expect(optional).toEqual(expect.arrayContaining(['addressProof', 'eligibilityForm', 'antiRagingForm', 'undertakingForm']));
+    expect(optional).not.toContain('signature'); // the scanned signature is required from everyone
     expect(optional).not.toContain('casteCertificate');
   });
 
@@ -146,7 +152,7 @@ describe('uploading, submitting and verifying the right documents', () => {
       expect(res.status).toBe(201);
       expect(res.body.data.status).toBe('pending');
     }
-    // No signature, address proof or forms (all optional): the form can still be submitted.
+    // No address proof or forms (all optional): the form can still be submitted.
     const submitted = await as(applicant).post(`/api/v1/admissions/applications/${appId}/submit`);
     expect(submitted.status).toBe(200);
     expect(submitted.body.data.status).toBe('submitted');
@@ -168,8 +174,9 @@ describe('uploading, submitting and verifying the right documents', () => {
     expect(res.status).toBe(200);
     const { checklist, missing } = res.body.data;
     expect(missing).toEqual([]);
-    const signature = checklist.find((d) => d.type === 'signature');
-    expect(signature).toMatchObject({ required: false, uploaded: false, state: 'notUploaded' });
+    expect(checklist.find((d) => d.type === 'signature')).toMatchObject({ required: true, uploaded: true, state: 'pending' });
+    const addressProof = checklist.find((d) => d.type === 'addressProof');
+    expect(addressProof).toMatchObject({ required: false, uploaded: false, state: 'notUploaded', proofType: null });
     // Not required for an OBC / PAYING applicant without a gap: not listed at all, so never "missing".
     expect(checklist.find((d) => d.type === 'gapCertificate')).toBeUndefined();
     expect(checklist.find((d) => d.type === 'concessionForm')).toBeUndefined();
@@ -199,7 +206,7 @@ describe('uploading, submitting and verifying the right documents', () => {
 
     const again = (await as(office).get(`/api/v1/admissions/applications/${appId}/documents`)).body.data.checklist.find((d) => d.type === 'originalLc');
     expect((await as(office).post(`/api/v1/admissions/documents/${again.documentId}/verify`).send({ approve: true })).status).toBe(200);
-    // Every required document verified; the optional signature is still not uploaded and does not block.
+    // Every required document verified; the optional address proof is still not uploaded and does not block.
     const approved = await as(office).post(`/api/v1/admissions/applications/${appId}/documents/approve`);
     expect(approved.status).toBe(200);
     expect(approved.body.data.documentsApprovedAt).toBeTruthy();
@@ -228,12 +235,23 @@ describe('uploading, submitting and verifying the right documents', () => {
 
 describe('the full application record and the chosen subjects', () => {
   test('subjects can only be approved after real subjects are chosen, and every name is readable', async () => {
-    const appId = await newDraft(other, { student: { ...completeForm().student, email: 'other@docs.test' } });
+    const appId = await newDraft(other, { student: { ...completeForm().student, email: 'other@docs.test' } }, { choose: false });
     for (const type of ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar', 'signature']) {
       expect((await upload(other, appId, type, imageFor(type))).status).toBe(201);
     }
+    // Both majors of the class are compulsory: the form cannot be submitted without them.
+    const noSubjects = await as(other).post(`/api/v1/admissions/applications/${appId}/submit`);
+    expect(noSubjects.status).toBe(400);
+    expect(noSubjects.body.error.errors.map((e) => e.message)).toEqual(['CS101 Programming is compulsory', 'CS102 Mathematics is compulsory']);
+    // A request that leaves one out still gets it: compulsory subjects cannot be removed.
+    const onlyOne = await as(other).put(`/api/v1/admissions/applications/${appId}/subjects`).send({ major: [String(w.subject1._id)] });
+    expect(onlyOne.status).toBe(200);
+    expect(onlyOne.body.data.subjects.nep.major.map(String).sort()).toEqual([String(w.subject1._id), String(w.subject2._id)].sort());
+    expect(onlyOne.body.data.subjects.mainGroup).toBe('Computer Science'); // the department of the class (no faculty recorded)
     expect((await as(other).post(`/api/v1/admissions/applications/${appId}/submit`)).status).toBe(200);
 
+    // An older application submitted before the subjects were checked: the office still cannot approve no subjects.
+    await Application.updateOne({ _id: appId }, { $set: { 'subjects.nep.major': [] } });
     const noPicks = await as(office).post(`/api/v1/admissions/applications/${appId}/subjects/approve`);
     expect(noPicks.status).toBe(409);
 
@@ -264,6 +282,101 @@ describe('the full application record and the chosen subjects', () => {
     expect(text).toContain('CS101 - Programming');
     expect(text).not.toContain(String(w.progA._id));
     expect(text).not.toContain('SAMPLE');
+  });
+});
+
+describe('complete workflow with the 2026-12 rules (real routes and database)', () => {
+  const PASSPORT = {
+    notApplicable: false, passportType: 'P', country: 'Other', countryCode: 'AF', number: 'P1234567', placeOfIssue: 'Kabul',
+    issueDate: '2024-01-01', expiryDate: '2034-01-01', visaNo: 'V77', visaNature: 'Student', visaIssuedAt: 'Kabul', visaEntries: 'Multiple',
+    visaIssueDate: '2026-05-01', visaExpiryDate: '2029-05-01', universityLetterNo: 'UL1', universityLetterDate: '2026-04-01',
+    universityIdNo: 'UID1', residencePermitNo: 'RP1', residencePermitFrom: '2026-06-01', residencePermitTill: '2029-05-31', fsisId: 'FSIS1',
+  };
+
+  test('a FOREIGNER applicant: draft -> refused without passport, ABC ID or signature -> completed -> submitted -> returned -> updated', async () => {
+    const foreigner = await makeUser('applicant', 'foreigner');
+    // A draft from step 1 only: no IDs, "not applicable" still ticked, nothing uploaded.
+    const appId = await newDraft(foreigner, {
+      feesCategory: 'FOREIGNER', abcId: undefined, passport: { notApplicable: true },
+      student: { ...completeForm().student, email: 'foreigner@docs.test' },
+    });
+
+    const first = await as(foreigner).post(`/api/v1/admissions/applications/${appId}/submit`);
+    expect(first.status).toBe(400);
+    const fields = first.body.error.errors.map((e) => e.field);
+    expect(fields).toEqual(expect.arrayContaining(['abcId', 'passport.notApplicable', 'passport.number', 'passport.visaNo']));
+
+    // The draft is completed: the ABC / APAAR ID and the full passport.
+    const saved = await as(foreigner).patch(`/api/v1/admissions/applications/${appId}`).send({ abcId: '210987654321', passport: PASSPORT });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.missingForSubmit).toEqual([]);
+
+    // Documents: the foreign set, the required signature (JPEG 80 x 50), an address proof with its type.
+    const required = documentChecklist({ casteCategory: 'OPEN', feesCategory: 'FOREIGNER' }).filter((d) => d.required).map((d) => d.type);
+    expect(required).toEqual(expect.arrayContaining(['signature', 'passportVisa']));
+    for (const type of required.filter((t) => t !== 'signature')) expect((await upload(foreigner, appId, type, imageFor(type))).status).toBe(201);
+    const noSignature = await as(foreigner).post(`/api/v1/admissions/applications/${appId}/submit`);
+    expect(noSignature.status).toBe(400);
+    expect(noSignature.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.signature', message: 'Scanned Signature is required' })]);
+    expect((await upload(foreigner, appId, 'signature', jpegBuffer(80, 100))).status).toBe(400); // wrong size
+    expect((await upload(foreigner, appId, 'signature', imageFor('signature'))).status).toBe(201);
+    const proof = await as(foreigner).post(`/api/v1/admissions/applications/${appId}/documents`)
+      .field('type', 'addressProof').field('proofType', 'Ration Card')
+      .attach('file', jpegBuffer(600, 800), { filename: 'ration.jpg', contentType: 'image/jpeg' });
+    expect(proof.status).toBe(201);
+
+    const submitted = await as(foreigner).post(`/api/v1/admissions/applications/${appId}/submit`);
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.data.status).toBe('submitted');
+
+    // Everything saved comes back (Update Form / Review).
+    const full = (await as(foreigner).get(`/api/v1/admissions/applications/${appId}`)).body.data;
+    expect(full).toMatchObject({ abcId: '210987654321', feesCategory: 'FOREIGNER' });
+    expect(full.passport).toMatchObject({ notApplicable: false, number: 'P1234567', fsisId: 'FSIS1' });
+    expect(full.subjects.mainGroup).toBe('Computer Science');
+    expect(full.subjectChoices.major.map((s) => s.code).sort()).toEqual(['CS101', 'CS102']);
+    const checklist = (await as(foreigner).get(`/api/v1/admissions/applications/${appId}/documents`)).body.data.checklist;
+    expect(checklist.find((d) => d.type === 'addressProof')).toMatchObject({ uploaded: true, proofType: 'Ration Card' });
+    expect(checklist.find((d) => d.type === 'signature')).toMatchObject({ required: true, uploaded: true });
+
+    // Locked while under review; after "return for correction" an update keeps every earlier answer and file.
+    expect((await as(foreigner).patch(`/api/v1/admissions/applications/${appId}`).send({ abcId: '999988887777' })).status).toBe(409);
+    expect((await as(office).post(`/api/v1/admissions/applications/${appId}/return`).send({ note: 'Fix the ABC ID' })).status).toBe(200);
+    const updated = await as(foreigner).patch(`/api/v1/admissions/applications/${appId}`).send({ abcId: '999988887777' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({ abcId: '999988887777', feesCategory: 'FOREIGNER' });
+    expect(updated.body.data.passport.number).toBe('P1234567');
+    // Removing the signature through the API does not get around the rule.
+    const signatureDoc = checklist.find((d) => d.type === 'signature');
+    expect((await as(foreigner).delete(`/api/v1/admissions/documents/${signatureDoc.documentId}`)).status).toBe(200);
+    const again = await as(foreigner).post(`/api/v1/admissions/applications/${appId}/submit`);
+    expect(again.status).toBe(400);
+    expect(again.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.signature' })]);
+    expect((await upload(foreigner, appId, 'signature', imageFor('signature'))).status).toBe(201);
+    expect((await as(foreigner).post(`/api/v1/admissions/applications/${appId}/submit`)).status).toBe(200);
+  });
+
+  test('a subject of another class and the Main Group of another class are refused', async () => {
+    const mixer = await makeUser('applicant', 'mixer');
+    const appId = await newDraft(mixer, { student: { ...completeForm().student, email: 'mixer@docs.test' } });
+    const commerce = await Program.create({ name: 'B.Com. Test', code: 'BCTEST', departmentId: w.deptB._id, level: 'Undergraduate', faculty: 'Commerce and Management' });
+    const otherSubject = await Subject.create({ code: 'COM101', name: 'Accounts', programId: commerce._id, semester: 1, category: 'minor' });
+
+    const refused = await as(mixer).put(`/api/v1/admissions/applications/${appId}/subjects`).send({ minor: [String(otherSubject._id)] });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.errors).toEqual([expect.objectContaining({ field: 'subjects.nep.minor', message: 'COM101 is not offered for this class' })]);
+
+    const wrongGroup = await as(mixer).patch(`/api/v1/admissions/applications/${appId}`).send({ subjects: { mainGroup: 'Commerce and Management' } });
+    expect(wrongGroup.status).toBe(400);
+    expect(wrongGroup.body.error.errors).toEqual([expect.objectContaining({ field: 'subjects.mainGroup' })]);
+    // Nothing changed.
+    const row = await Application.findById(appId).lean();
+    expect(row.subjects.mainGroup).toBe('Computer Science');
+    expect(row.subjects.nep.minor).toEqual([]);
+    // The class list shows each class's Main Group: the faculty, or the department when no faculty is recorded.
+    const options = (await as(mixer).get('/api/v1/admissions/options')).body.data.programs;
+    expect(options.find((p) => p.code === 'BCTEST').mainGroup).toBe('Commerce and Management');
+    expect(options.find((p) => p.code === 'FYCS').mainGroup).toBe('Computer Science');
   });
 });
 
