@@ -3,6 +3,7 @@ import Result from '../../models/Result.js';
 import Exam from '../../models/Exam.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { auditSafe } from '../../services/auditService.js';
+import { notifyResultsPublished } from '../../services/notificationService.js';
 import { studentIdsInDepartment } from '../../services/studentScope.js';
 import { restrictedSection } from '../../utils/sectionScope.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
@@ -65,6 +66,7 @@ async function publishOne(req, id) {
   const actor = getActor(req);
   const result = await Result.publish(id, { byUserId: actor.id }); // incomplete ho to 409 "Enter all marks before publishing"
   await auditSafe(req, { action: 'resultPublished', entityType: 'result', entityId: result._id, details: { examId: result.examId, studentId: result.studentId } });
+  await notifyResultsPublished([result]); // once per publication (keyed on publishedAt), so a repeat call is silent
   return result;
 }
 
@@ -73,8 +75,14 @@ async function publishAll(req, { examId }) {
   const actor = getActor(req);
   const exam = await Exam.findById(examId);
   if (!exam) throw new AppError('Exam not found', 404);
+  const startedAt = new Date();
   const summary = await Result.publishExam(examId, { byUserId: actor.id });
   await auditSafe(req, { action: 'resultExamPublished', entityType: 'exam', entityId: exam._id, details: summary });
+  if (summary.published) {
+    // Only the results this call just published (not ones published earlier).
+    const fresh = await Result.find({ examId, isPublished: true, publishedByUserId: actor.id, publishedAt: { $gte: startedAt } }).select('studentId publishedAt').lean();
+    await notifyResultsPublished(fresh);
+  }
   return summary;
 }
 

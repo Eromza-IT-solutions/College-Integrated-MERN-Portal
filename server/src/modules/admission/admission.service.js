@@ -492,6 +492,12 @@ async function submitApplication(req, id) {
     entityId: updated._id,
     details: { applicationNumber: updated.applicationNumber },
   });
+  await notify(updated.applicantUserId, {
+    title: 'Application submitted',
+    message: `Your application ${updated.applicationNumber || ''} was submitted and is waiting for review.`.replace(/\s+/g, ' '),
+    category: 'admission', link: '/student/dashboard', entityType: 'application', entityId: updated._id,
+    dedupeKey: `applicationSubmitted:${updated._id}:${updated.submittedAt ? new Date(updated.submittedAt).getTime() : 0}`,
+  });
   return detail(updated);
 }
 
@@ -520,6 +526,10 @@ async function approveSubjects(req, id) {
     action: 'applicationSubjectsApproved',
     entityType: 'application',
     entityId: updated._id,
+  });
+  await notify(updated.applicantUserId, {
+    title: 'Subject selection approved', message: 'Your subject selection was approved.',
+    category: 'admission', link: '/student/dashboard', entityType: 'application', entityId: updated._id,
   });
   return detail(updated);
 }
@@ -681,6 +691,10 @@ async function approveDocuments(req, id) {
     action: 'applicationDocumentsApproved',
     entityType: 'application',
     entityId: updated._id,
+  });
+  await notify(updated.applicantUserId, {
+    title: 'Documents approved', message: 'All your admission documents were approved.',
+    category: 'document', link: '/student/dashboard', entityType: 'application', entityId: updated._id,
   });
   return detail(updated);
 }
