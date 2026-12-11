@@ -5,9 +5,15 @@ import env from '../src/config/env.js';
 import Program from '../src/models/Program.js';
 import Subject from '../src/models/Subject.js';
 import { GRADING, SUBJECT_CATEGORIES } from '../src/utils/constants.js';
+import { ELECTIVE_CODE } from './migrate-subject-electives.js';
 
 const data = JSON.parse(readFileSync(new URL('./data/college-subjects.json', import.meta.url), 'utf8'));
 const keyOf = (programCode, semester, code) => `${programCode}|${Number(semester)}|${String(code).toUpperCase()}`;
+
+// The syllabus codes name a major elective with "ME", "MEA", "MEB" ... at the end (for example 26SMCS11MEA, 23AMEN15MEB);
+// a compulsory major ends in "MM". Electives may be chosen on the admission form; every other major is compulsory.
+// A row of the JSON may say "isElective": true / false itself, which wins over the code.
+const isElectiveRow = (s) => (typeof s.isElective === 'boolean' ? s.isElective : s.category === 'major' && ELECTIVE_CODE.test(String(s.code).toUpperCase()));
 
 // Loads the real subject catalog parsed from the 79 syllabus markdown files.
 // The same subject can belong to several classes, so every class gets its own Subject row.
@@ -47,6 +53,7 @@ async function seedSubjects() {
         $set: {
           name: s.name,
           category: s.category,
+          isElective: isElectiveRow(s),
           credits: Number(s.credits) || GRADING.defaultCredits,
           isActive: true,
         },
@@ -88,7 +95,7 @@ async function seedSubjects() {
   };
 }
 
-export { seedSubjects };
+export { seedSubjects, isElectiveRow };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   (async () => {

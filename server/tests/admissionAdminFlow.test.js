@@ -24,7 +24,7 @@ import { prepareDatabase, buildWorld } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
 
-const REQUIRED = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar'];
+const REQUIRED = ['photo', 'signature', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar'];
 const FEE_PAISE = 1500000;
 
 let mongod;
@@ -143,9 +143,9 @@ describe('who may do what (enforced by the API, not the screen)', () => {
 
   test('an applicant edits only their own draft or returned application', async () => {
     const draft = await insertApplication({ status: 'draft', applicationNumber: undefined, applicantUserId: applicant._id });
-    const ok = await as(applicant).patch(`/api/v1/admissions/applications/${draft._id}`).send({ abcId: 'ABC123' });
+    const ok = await as(applicant).patch(`/api/v1/admissions/applications/${draft._id}`).send({ abcId: '123412341234' });
     expect(ok.status).toBe(200);
-    expect(ok.body.data.abcId).toBe('ABC123');
+    expect(ok.body.data.abcId).toBe('123412341234');
 
     expect((await as(otherApplicant).patch(`/api/v1/admissions/applications/${draft._id}`).send({ abcId: 'NOPE' })).status).toBe(404);
 

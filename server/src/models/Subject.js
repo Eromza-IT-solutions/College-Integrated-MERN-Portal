@@ -10,6 +10,9 @@ const subjectSchema = new mongoose.Schema(
     programId: { type: mongoose.Schema.Types.ObjectId, ref: 'Program', required: true, index: true },
     semester: { type: Number, required: true, min: 1, max: 12, validate: { validator: Number.isInteger, message: 'Semester must be a whole number' } },
     category: { type: String, required: true, enum: SUBJECT_CATEGORIES }, // major, minor, SEC, AEC ...
+    // An elective of its category (for example a PG "major elective" MEA / MEB): the applicant may choose it.
+    // A major subject that is not an elective is compulsory: the admission form always includes it.
+    isElective: { type: Boolean, default: false },
     credits: { type: Number, min: 0, default: GRADING.defaultCredits },
     // Maximum marks of the internal part (CIE) and the external part (SEE). The college marking rules are in GRADING.
     maxInternal: { type: Number, min: 0, default: GRADING.defaultMaxInternal },

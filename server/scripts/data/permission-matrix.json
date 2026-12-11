@@ -1498,5 +1498,53 @@
   "resource": "revaluations",
   "action": "view",
   "scope": "all"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "enquiries",
+  "action": "view",
+  "scope": "department"
+ },
+ {
+  "roleKey": "hod",
+  "resource": "enquiries",
+  "action": "update",
+  "scope": "department"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "enquiryContacts",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "enquiryContacts",
+  "action": "create",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "enquiryContacts",
+  "action": "update",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "enquiryContacts",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "enquiryContacts",
+  "action": "create",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "enquiryContacts",
+  "action": "update",
+  "scope": "all"
  }
 ]

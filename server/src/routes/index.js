@@ -26,6 +26,7 @@ import revaluationsRoutes from '../modules/examinations/revaluations.routes.js';
 import notificationsRoutes from '../modules/notifications/notifications.routes.js';
 import settingsRoutes from '../modules/settings/settings.routes.js';
 import enquiriesRoutes from '../modules/enquiries/enquiries.routes.js';
+import enquiryContactsRoutes from '../modules/enquiries/enquiryContacts.routes.js';
 import staffRegistrationRoutes from '../modules/staffRegistration/staffRegistration.routes.js';
 import { ensureAuthenticated } from '../middleware/authenticate.js';
 import { requirePasswordChange } from '../middleware/requirePasswordChange.js';
@@ -74,6 +75,7 @@ router.use('/notifications', ensureAuthenticated, requirePasswordChange, notific
 router.use('/settings', ensureAuthenticated, requirePasswordChange, settingsRoutes);
 router.use('/staff-registrations', ensureAuthenticated, requirePasswordChange, staffRegistrationRoutes); // approve Teacher / HOD registrations
 router.use('/enquiries', enquiriesRoutes); // POST is public (rate limited); reading needs a login (see the routes file)
+router.use('/enquiry-contacts', enquiryContactsRoutes); // GET is public (active rows); changes need the enquiryContacts permission
 router.use('/website', buildWebsiteRouter());
 
 export default router;

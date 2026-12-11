@@ -8,6 +8,7 @@ import FeeStructure from '../../models/FeeStructure.js';
 import AdmissionDocument from '../../models/AdmissionDocument.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import Program from '../../models/Program.js';
+import Department from '../../models/Department.js';
 import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope, scopeFilter } from '../../utils/scope.js';
@@ -22,6 +23,8 @@ import {
   DOCUMENT_LABELS,
   DOCUMENT_RULES,
   DOCUMENT_STATUS,
+  DOCUMENT_TYPES,
+  JPEG_ONLY_DOCUMENT_TYPES,
   PAYMENT_PURPOSE,
   PAYMENT_STATUS,
   REFUND_STATUS,
@@ -44,6 +47,7 @@ const FORM_ROOTS = [
   'lastExam',
   'passport',
   'subjects',
+  'formProgress', // the step a draft was saved on (resume point), not a form answer
 ];
 
 const DOCUMENT_CHANGE_STATUSES = [
@@ -81,10 +85,53 @@ function pickFormFields(input, prefix = '') {
   return out;
 }
 
+// Never taken from the form body: the chosen subjects are saved only through chooseSubjects() (which checks them
+// against the class), the Major / Minor Groups text follows those subjects, and the Main Group follows the class.
+const DERIVED_PATHS = ['subjects.nep', 'subjects.majorGroup', 'subjects.minorGroup', 'subjects.mainGroup'];
+const isDerivedPath = (path) => DERIVED_PATHS.some((root) => path === root || path.startsWith(`${root}.`));
+
+// ABC ID / APAAR ID (one field): 12 digits when sent (an empty value clears it; submit then asks for it again).
+function checkIds(body = {}) {
+  const value = body.abcId;
+  if (value === undefined || value === null || value === '') return;
+  if (typeof value !== 'string' || !/^\d{12}$/.test(value.trim())) {
+    throw new AppError('Invalid request', 400, [{ field: 'abcId', message: 'ABC ID / APAAR ID must be 12 digits' }], 'VALIDATION_ERROR');
+  }
+}
+
 function applyForm(application, body) {
+  checkIds(body);
   for (const [path, value] of Object.entries(pickFormFields(body))) {
+    if (isDerivedPath(path)) continue;
     application.set(path, value);
   }
+}
+
+/**
+ * The Main Group of a class: its faculty (for example "Arts and Humanities" for B.A. English), or the name of its
+ * department when the program has no faculty recorded. null when neither is known.
+ */
+async function mainGroupOf(program) {
+  if (!program) return null;
+  if (program.faculty) return program.faculty;
+  if (!program.departmentId) return null;
+  const department = await Department.findById(program.departmentId).select('name').lean();
+  return (department && department.name) || null;
+}
+
+/**
+ * Sets the application's Main Group from its class. A Main Group sent by the browser must be the class's own:
+ * the applicant cannot choose another one.
+ */
+async function syncMainGroup(application, body = {}, program = null) {
+  const sent = body.subjects && typeof body.subjects === 'object' ? body.subjects.mainGroup : undefined;
+  const current = program || (await Program.findById(application.programId));
+  const derived = await mainGroupOf(current);
+  if (typeof sent === 'string' && sent.trim() && derived && sent.trim() !== derived) {
+    const message = `The Main Group of this class is "${derived}"`;
+    throw new AppError(message, 400, [{ field: 'subjects.mainGroup', message }], 'VALIDATION_ERROR');
+  }
+  if (derived) application.set('subjects.mainGroup', derived);
 }
 
 function assertDocumentsChangeable(application) {
@@ -127,9 +174,17 @@ async function getOptions() {
       .select('label startDate endDate status'),
     Program.find({ isActive: true })
       .sort({ name: 1 })
-      .select('name code level durationYears departmentId'),
+      .select('name code level durationYears departmentId faculty'),
   ]);
-  return { academicYears, programs };
+  // Each class with its Main Group (step 6 of the form shows it read-only; the server sets it the same way).
+  const departmentIds = [...new Set(programs.filter((p) => !p.faculty && p.departmentId).map((p) => String(p.departmentId)))];
+  const departments = departmentIds.length ? await Department.find({ _id: { $in: departmentIds } }).select('name').lean() : [];
+  const departmentName = new Map((departments || []).map((d) => [String(d._id), d.name]));
+  const withGroup = programs.map((p) => ({
+    ...(p.toObject ? p.toObject() : p),
+    mainGroup: p.faculty || departmentName.get(String(p.departmentId)) || null,
+  }));
+  return { academicYears, programs: withGroup };
 }
 
 async function listOfferedSubjects({ programId, yearOfStudy }) {
@@ -162,6 +217,7 @@ async function createApplication(req, body) {
     yearOfStudy: body.yearOfStudy,
   });
   applyForm(application, body);
+  await syncMainGroup(application, body, program);
   await application.save();
 
   await auditSafe(req, {
@@ -177,17 +233,48 @@ async function createApplication(req, body) {
   return detail(application);
 }
 
+/**
+ * A draft (never submitted) may move to another class of the same academic year: the subjects picked for the old
+ * class no longer apply, so they are cleared. Answers true when the class changed. Once submitted, the class is fixed.
+ */
+async function changeDraftProgram(application, programId) {
+  if (programId === undefined || programId === null || String(programId) === String(application.programId)) return false;
+  if (application.status !== APPLICATION_STATUS.DRAFT || application.applicationNumber) {
+    throw new AppError('The class cannot be changed after the application was submitted', 409);
+  }
+  if (!mongoose.isValidObjectId(programId)) throw new AppError('programId is not a valid id', 400);
+  const program = await Program.findById(programId);
+  if (!program || !program.isActive) throw new AppError('Program not found', 404);
+  if (!program.hasYear(application.yearOfStudy || 1)) {
+    throw new AppError(`Year ${application.yearOfStudy || 1} is not offered for this program`, 400);
+  }
+  const other = await Application.exists({
+    _id: { $ne: application._id },
+    applicantUserId: application.applicantUserId,
+    academicYearId: application.academicYearId,
+    programId: program._id,
+  });
+  if (other) throw new AppError('You already have an application for this class', 409);
+  application.programId = program._id;
+  application.set('subjects.nep', Object.fromEntries(SUBJECT_CATEGORIES.map((g) => [g, []])));
+  application.set('subjects.majorGroup', '');
+  application.set('subjects.minorGroup', '');
+  return true;
+}
+
 async function updateApplication(req, id, body) {
   const application = await loadApplication(req, id);
   application.assertEditable();
+  const programChanged = await changeDraftProgram(application, body.programId);
   applyForm(application, body);
+  await syncMainGroup(application, body);
   await application.save();
 
   await auditSafe(req, {
     action: 'applicationUpdated',
     entityType: 'application',
     entityId: application._id,
-    details: { fields: Object.keys(pickFormFields(body)) },
+    details: { fields: Object.keys(pickFormFields(body)), ...(programChanged ? { programId: String(application.programId) } : {}) },
   });
   return detail(application);
 }
@@ -534,8 +621,14 @@ async function applicationPdfData(req, id) {
 
 async function submitApplication(req, id) {
   const application = await loadApplication(req, id);
-  // The form fields first (submit() names the empty ones), then the documents this applicant must upload.
+  // An application saved before the Main Group followed the class gets the class's Main Group now.
+  if (application.isEditable()) await syncMainGroup(application);
+  // The form fields first (submit() names the empty ones), then the subjects, then the documents this applicant must upload.
   if (application.isEditable() && !application.missingForSubmit().length) {
+    const subjectProblems = await application.subjectProblems();
+    if (subjectProblems.length) {
+      throw new AppError('Some subjects need attention', 400, subjectProblems, 'VALIDATION_ERROR');
+    }
     const missing = await AdmissionDocument.missingRequired(application._id);
     if (missing.length) {
       throw new AppError(
@@ -631,6 +724,7 @@ async function listDocuments(req, id) {
       state: doc ? doc.status : rule.required ? 'missing' : 'notUploaded',
       documentId: doc ? String(doc._id) : null,
       fileName: doc ? doc.fileName : null,
+      proofType: doc ? doc.proofType || null : null,
       mimeType: doc ? doc.mimeType : null,
       sizeBytes: doc ? doc.sizeBytes : null,
       uploadedAt: doc ? doc.updatedAt || doc.createdAt : null,
@@ -663,6 +757,19 @@ async function listDocuments(req, id) {
 async function uploadDocument(req, id, body) {
   if (!req.file) throw new AppError('Choose a file to upload', 400, [{ field: 'file', message: 'Required' }]);
   const verified = validateUploadedFile(req.file);
+  if (JPEG_ONLY_DOCUMENT_TYPES.includes(body.type) && verified.mimeType !== 'image/jpeg') {
+    const message = `${DOCUMENT_LABELS[body.type] || body.type} must be a JPEG / JPG image`;
+    throw new AppError(message, 400, [{ field: 'file', message }], 'VALIDATION_ERROR');
+  }
+  // The Local Address Proof says which document it is; no other document takes a type.
+  if (body.type === DOCUMENT_TYPES.ADDRESS_PROOF && !body.proofType) {
+    const message = 'Select the Local Address Proof document type (Light Bill, Aadhaar or Ration Card)';
+    throw new AppError(message, 400, [{ field: 'proofType', message }], 'VALIDATION_ERROR');
+  }
+  if (body.type !== DOCUMENT_TYPES.ADDRESS_PROOF && body.proofType) {
+    const message = 'A document type is only chosen for the Local Address Proof';
+    throw new AppError(message, 400, [{ field: 'proofType', message }], 'VALIDATION_ERROR');
+  }
   const sizeRule = DOCUMENT_RULES.size[body.type];
   if (sizeRule && (verified.width !== sizeRule.width || verified.height !== sizeRule.height)) {
     const message = `${body.type} must be ${sizeRule.width}x${sizeRule.height} pixels`;
@@ -691,6 +798,7 @@ async function uploadDocument(req, id, body) {
         width: verified.width,
         height: verified.height,
         storageKey,
+        proofType: body.proofType || undefined,
         status: DOCUMENT_STATUS.PENDING,
         reviewedByUserId: null,
         reviewedAt: null,
@@ -707,6 +815,7 @@ async function uploadDocument(req, id, body) {
         width: verified.width,
         height: verified.height,
         storageKey,
+        ...(body.proofType ? { proofType: body.proofType } : {}),
       });
     }
   } catch (err) {

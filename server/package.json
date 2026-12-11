@@ -39,6 +39,8 @@
     "seed:website-content": "node scripts/seed-website-content.js",
     "seed:website-legacy": "node scripts/seed-website-legacy-content.js",
     "add:department": "node scripts/add-department-direct.js",
+    "import:enquiry-contacts": "node scripts/import-enquiry-contacts.js",
+    "migrate:subject-electives": "node scripts/migrate-subject-electives.js",
     "seed:audit-logs": "node scripts/seed-sample-audit-logs.js",
     "create-super-admin": "node scripts/create-super-admin.js"
   },

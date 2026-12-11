@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
 vi.mock("./http", () => ({ default: http }));
 
-import { loadApplicationForm, saveApplicantApplication } from "./admissionFormApi";
+import { loadApplicationForm, saveApplicantApplication, saveApplicantDraft } from "./admissionFormApi";
 import { STEPS, fieldsOf, setDocumentRules, sheetRows, validateStep } from "../features/student/admission/AdmissionSchema";
 import { buildHtml } from "../features/student/admission/ApplicationSheet";
 
@@ -103,6 +103,79 @@ describe("saving the form", () => {
     const order = [...http.patch.mock.invocationCallOrder, ...http.put.mock.invocationCallOrder, ...http.post.mock.invocationCallOrder];
     expect(order).toEqual([...order].sort((a, b) => a - b)); // form, subjects, files, submit
     expect(http.post.mock.calls.at(-1)[0]).toBe("/admissions/applications/a1/submit");
+  });
+});
+
+describe("saving a draft", () => {
+  const options = () => ok({ programs: [{ _id: "p1", name: "B.C.A. Science" }, { _id: "p2", name: "B.Sc. Statistics" }], academicYears: [{ _id: "y1", status: "current", label: "2026-27" }] });
+
+  it("first save: creates the draft with the form, progress, subjects and files, and never submits", async () => {
+    http.get.mockImplementation((url) => {
+      if (url === "/admissions/options") return options();
+      if (url === "/admin/departments") return ok([]);
+      if (url === "/admissions/applications/d1") {
+        return ok({
+          _id: "d1", status: "draft", program: { name: "B.C.A. Science" }, formProgress: { step: 5, furthestStep: 5 },
+          student: { surname: "Khan" }, subjects: { mainGroup: "BCA (Science)", majorGroup: "Computer Science" },
+          subjectChoices: { major: [{ id: "s1", code: "BCA11MM", name: "C Programming" }] },
+        });
+      }
+      if (url === "/admissions/applications/d1/documents") {
+        return ok({ checklist: [{ type: "photo", label: "Photo", required: true, uploaded: true, state: "pending", documentId: "doc1", fileName: "me.jpg", sizeBytes: 2048 }] });
+      }
+      if (url.startsWith("/admissions/documents/")) return Promise.resolve({ data: new Blob(["img"]) });
+      throw new Error(`unexpected GET ${url}`);
+    });
+    http.post.mockImplementation((url) => (url === "/admissions/applications" ? ok({ _id: "d1", status: "draft" }) : ok({})));
+    http.put.mockImplementation(() => ok({}));
+    setDocumentRules([{ type: "photo", label: "Photo", required: true, image: null }]);
+
+    const photo = new File(["x"], "me.jpg", { type: "image/jpeg" });
+    const values = {
+      class: "B.C.A. Science", surname: "Khan", mainGroup: "BCA (Science)", majorGroup: "Computer Science",
+      nep: { major: [{ id: "s1" }] }, photo: { file: photo, name: "me.jpg" },
+    };
+    const saved = await saveApplicantDraft({ values, draftId: null, progress: { step: 5, furthestStep: 5 } });
+
+    const create = http.post.mock.calls.find(([url]) => url === "/admissions/applications");
+    expect(create[1]).toMatchObject({ programId: "p1", academicYearId: "y1", formProgress: { step: 5, furthestStep: 5 }, student: expect.objectContaining({ surname: "Khan" }) });
+    expect(http.put).toHaveBeenCalledWith("/admissions/applications/d1/subjects", expect.objectContaining({ major: ["s1"], minor: [] }));
+    expect(http.post.mock.calls.filter(([url]) => url.endsWith("/documents"))).toHaveLength(1);
+    expect(http.post.mock.calls.some(([url]) => url.endsWith("/submit"))).toBe(false);
+    expect(saved.draftId).toBe("d1");
+    expect(saved.progress).toEqual({ step: 5, furthestStep: 5 });
+    expect(saved.values.nep.major).toEqual([{ id: "s1", code: "BCA11MM", name: "C Programming" }]);
+    // The uploaded file comes back as a server reference (no File), so the next save does not upload it again.
+    expect(saved.values.photo).toMatchObject({ documentId: "doc1", status: "pending", name: "me.jpg" });
+    expect(saved.values.photo.file).toBeUndefined();
+  });
+
+  it("next saves: updates the same draft (PATCH, with a changed class), never creates or submits", async () => {
+    http.get.mockImplementation((url) => {
+      if (url === "/admissions/options") return options();
+      if (url === "/admin/departments") return ok([]);
+      if (url === "/admissions/applications/d1") return ok({ _id: "d1", status: "draft", program: { name: "B.Sc. Statistics" } });
+      if (url === "/admissions/applications/d1/documents") return ok({ checklist: [] });
+      throw new Error(`unexpected GET ${url}`);
+    });
+    http.patch.mockImplementation(() => ok({}));
+    http.put.mockImplementation(() => ok({}));
+    http.post.mockImplementation(() => ok({}));
+
+    await saveApplicantDraft({ values: { class: "B.Sc. Statistics", nep: {} }, draftId: "d1", progress: { step: 2, furthestStep: 4 } });
+
+    expect(http.patch).toHaveBeenCalledWith("/admissions/applications/d1", expect.objectContaining({ programId: "p2", formProgress: { step: 2, furthestStep: 4 } }));
+    expect(http.post).not.toHaveBeenCalled();
+  });
+
+  it("a refused save rejects (so the form never reports success)", async () => {
+    http.get.mockImplementation((url) => {
+      if (url === "/admissions/options") return options();
+      if (url === "/admin/departments") return ok([]);
+      throw new Error(`unexpected GET ${url}`);
+    });
+    http.patch.mockImplementation(() => Promise.reject(new Error("Pincode must be 6 digits")));
+    await expect(saveApplicantDraft({ values: { class: "B.C.A. Science" }, draftId: "d1" })).rejects.toThrow("Pincode must be 6 digits");
   });
 });
 
