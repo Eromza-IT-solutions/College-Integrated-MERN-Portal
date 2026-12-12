@@ -103,6 +103,16 @@ describe('Origin check (CSRF second layer)', () => {
     expect((await request(mini()).post('/x')).status).toBe(200);
   });
 
+  test('accepts several configured origins and the API own origin', async () => {
+    const a = express();
+    a.use(originCheck(['http://localhost:5173', 'http://192.168.1.10:5173']));
+    a.all('/x', ok);
+    a.use(errorHandler);
+
+    expect((await request(a).post('/x').set('Origin', 'http://192.168.1.10:5173')).status).toBe(200);
+    expect((await request(a).post('/x').set('Host', 'portal.example').set('Origin', 'http://portal.example')).status).toBe(200);
+  });
+
   test('is active on the real app: a cross-site login is refused before anything is checked', async () => {
     const res = await request(app).post('/api/v1/auth/login').set('Origin', 'https://evil.example')
       .send({ identifier: 'admin@demo.example', password: GOOD });

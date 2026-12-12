@@ -3,6 +3,7 @@ import { CheckCircle2, AlertCircle, Loader2, MessageCircle } from 'lucide-react'
 import { useApiData } from '../../../hooks/useApiData';
 import { fetchPublicCatalog } from '../publicCatalogApi';
 import { fetchPublicSiteSettings } from '../publicContent';
+import { API_BASE } from '../../../services/apiBase';
 
 /* ------------------------------ Page content ------------------------------ */
 
@@ -11,7 +12,6 @@ const TABS = [
   { key: 'pg', label: 'Post Graduate' },
 ];
 
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
 const EMPTY_FORM = { name: '', email: '', phone: '', subject: '', query: '' };
 
 // Everything that is not a postgraduate award is grouped as undergraduate.

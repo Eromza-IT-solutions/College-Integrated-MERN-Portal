@@ -87,10 +87,20 @@ describe('PDF document builders', () => {
       applicationNumber: 'APP-2026-0001',
       status: 'submitted',
       student: { fullName: 'Test Applicant' },
+    }, {
+      subjects: [{ code: 'CS101', name: 'Introduction to Programming', semester: 1, category: 'major' }],
     });
-    expect(application.toString('latin1')).toContain('APP-2026-0001');
-    expect(application.toString('latin1')).toContain('Test Applicant');
-    expect(application.toString('latin1')).toContain(SAMPLE_NOTICE);
+    const applicationText = application.toString('latin1');
+    expect(applicationText).toContain('/Count 6');
+    expect(applicationText).toContain('APP-2026-0001');
+    expect(applicationText).toContain('CS101');
+    expect(applicationText).toContain('Introduction to Programming');
+    expect(applicationText).toContain('TEST APPLICANT');
+    expect(applicationText).toContain('Admission Form Details');
+    expect(applicationText).toContain('ADMISSION RULES & REGULATIONS');
+    expect(applicationText).toContain('ANTI-DRUG DECLARATION FORM');
+    expect(applicationText).toContain('UNDERTAKING BY PARENT');
+    expect(applicationText).toContain('to be submitted by the student');
   });
 
   test('report builder includes summary, rows and the sample notice', () => {
@@ -142,7 +152,9 @@ describe('PDF routes', () => {
       .get(`/admissions/applications/${application._id}/pdf`);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/application\/pdf/);
-    expect(pdfText(res)).toContain('Admission application');
+    expect(pdfText(res)).toContain('Admission Form Details');
+    expect(pdfText(res)).toContain('ADMISSION RULES & REGULATIONS');
+    expect(pdfText(res)).toContain('ANTI-DRUG DECLARATION FORM');
   });
 
   test('reports can be downloaded as PDF', async () => {

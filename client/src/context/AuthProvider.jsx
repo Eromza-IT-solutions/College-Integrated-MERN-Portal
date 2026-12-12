@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./AuthContext";
 import * as authService from "../services/authService";
 import { setUnauthorizedHandler } from "../services/http";
+import { clearTabSessionToken } from "../services/tabSession";
 
 const EMPTY_SESSION = { user: null, permissions: [] };
 
@@ -26,9 +27,13 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // Any 401 from the API (idle timeout, disabled account, password reset) signs the user out locally.
+  // Any 401 from the API (idle timeout, disabled account, password reset) signs this tab out. Other
+  // tabs have their own sessions, so they keep working.
   useEffect(() => {
-    setUnauthorizedHandler(() => setSession(EMPTY_SESSION));
+    setUnauthorizedHandler(() => {
+      clearTabSessionToken();
+      setSession(EMPTY_SESSION);
+    });
     return () => setUnauthorizedHandler(null);
   }, []);
 

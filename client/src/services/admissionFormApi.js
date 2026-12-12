@@ -284,6 +284,30 @@ export async function saveApplicantApplication({ values, previous, draftId }) {
   return workspaceApplication(app, { ...values, ...files });
 }
 
+function applicationIdOf(application) {
+  const id = application?.id || application?._id;
+  if (!id) throw new Error("The application is not saved yet.");
+  return id;
+}
+
+/** Fetches the official six-page admission form PDF as an object URL. */
+export async function applicantApplicationPdfUrl(application) {
+  const response = await http.get(`/admissions/applications/${applicationIdOf(application)}/pdf`, { responseType: "blob" });
+  return URL.createObjectURL(response.data);
+}
+
+/** Downloads the official six-page admission form PDF (the same form the admission office sees). */
+export async function downloadApplicantApplicationPdf(application) {
+  const url = await applicantApplicationPdfUrl(application);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Admission-Form-${application.ref || applicationIdOf(application)}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** The approved application waiting for its admission fee, if any. */
 export async function findApplicationAwaitingFee() {
   const list = dataOf(await http.get("/admissions/applications", { params: { limit: 5 } }));

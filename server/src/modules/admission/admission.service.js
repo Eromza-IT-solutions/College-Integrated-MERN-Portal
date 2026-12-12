@@ -8,6 +8,7 @@ import FeeStructure from '../../models/FeeStructure.js';
 import AdmissionDocument from '../../models/AdmissionDocument.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import Program from '../../models/Program.js';
+import Subject from '../../models/Subject.js';
 import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope, scopeFilter } from '../../utils/scope.js';
@@ -464,22 +465,29 @@ async function getApplication(req, id) {
 }
 
 /**
- * Everything the PDF needs: the full stored application, its uploaded documents and the
+ * Everything the PDF needs: the full stored application, its chosen subjects and the
  * programme / academic-year names (the application only stores their ids).
  */
 async function applicationPdfData(req, id) {
   const application = await loadApplication(req, id);
-  const [documents, required, program, academicYear] = await Promise.all([
-    AdmissionDocument.find({ applicationId: application._id }).sort({ type: 1 }),
-    AdmissionDocument.requiredFor(application._id),
-    Program.findById(application.programId).select('name code').lean(),
+  const nep = application.subjects?.nep;
+  const subjectIds = Object.values(nep?.toObject ? nep.toObject() : nep || {})
+    .flat()
+    .filter((subjectId) => mongoose.isValidObjectId(subjectId));
+  const [program, academicYear, subjects] = await Promise.all([
+    Program.findById(application.programId).select('name code level faculty').lean(),
     AcademicYear.findById(application.academicYearId).select('label').lean(),
+    subjectIds.length
+      ? Subject.find({ _id: { $in: subjectIds } }).select('code name semester category').lean()
+      : [],
   ]);
+  const order = new Map(subjectIds.map((subjectId, index) => [String(subjectId), index]));
+  subjects.sort((a, b) => (order.get(String(a._id)) ?? 0) - (order.get(String(b._id)) ?? 0));
   return {
     application: detail(application),
-    documents: { required, documents: documents.map(documentView) },
     program,
     academicYear,
+    subjects,
   };
 }
 

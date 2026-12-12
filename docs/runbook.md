@@ -8,6 +8,49 @@
 | Web client | `client` | `npm run dev` | Vite dev server URL |
 | CI | repository | `.github/workflows/ci.yml` | GitHub Actions |
 
+## Running locally
+
+Start the API and the web client in two terminals:
+
+```powershell
+cd server; npm run dev
+cd client; npm run dev
+```
+
+The client proxies `/api` to the API, so sign-in works from whichever URL Vite prints.
+
+### Testing on a phone or another computer (same Wi-Fi)
+
+1. Start both services as above.
+2. On the computer, copy the **Network** URL Vite prints (for example `http://192.168.1.10:5173`).
+3. Open that address on the other device. Do not use `http://...:5000` — that is the API only; a
+   browser opening it now shows a short "This is the API server" page instead of a bare 404.
+4. If Windows Firewall asks, allow Node.js on private networks.
+
+`CLIENT_ORIGIN` may list several origins (comma-separated). In development the same client port on
+this machine's private IPv4 addresses is accepted automatically, so the login POST is not blocked
+when the DHCP address changes. In production list every real frontend origin explicitly.
+
+If the frontend is hosted separately from the API (a static host, for example), set `VITE_API_URL`
+to the full API address before building and add the frontend's origin to `CLIENT_ORIGIN`. Without
+those, the browser sends `/api/v1/...` to the static host, which answers 404.
+
+### Several accounts signed in at once (one per browser tab)
+
+Browsers share one cookie jar across all tabs, so a cookie can only describe one signed-in user.
+The web app therefore keeps each tab's session id in `sessionStorage` and sends it in the
+`X-Session-Token` header (`X-Session-Mode: tab` tells the server this request belongs to one tab):
+
+- open a new tab and sign in there to use a second account (Website Admin and Admission Admin, say)
+  next to the first one;
+- a new tab starts signed out — it never borrows another tab's account;
+- signing out (or an idle timeout) affects only that tab; the others stay signed in;
+- closing a tab ends its sign-in, because `sessionStorage` disappears with the tab.
+
+Requests without the mode header (curl, scripts, older pages) still use the normal session cookie,
+so nothing else changed. The server signs the tab's id with the session secret, exactly as it signs
+the cookie, so a made-up token is simply treated as signed out.
+
 ## Required configuration
 
 Create `server/.env` from `server/.env.example`.
