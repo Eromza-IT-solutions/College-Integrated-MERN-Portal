@@ -1,7 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import asyncHandler from '../../utils/asyncHandler.js';
-import SystemSetting from '../../models/SystemSetting.js';
+import SystemSetting, { WEBSITE_SETTING_DEFAULTS } from '../../models/SystemSetting.js';
 import { requirePermission, getActor } from '../../middleware/requirePermission.js';
 import { ok } from '../academics/academics.helpers.js';
 import { parse } from '../staff/staff.validation.js';
@@ -24,10 +24,18 @@ const updateBody = z.object({
   }).partial().strict().optional(),
   notifications: z.object({ email: z.boolean(), sms: z.boolean(), admissions: z.boolean(), reports: z.boolean() }).partial().strict().optional(),
   backup: z.object({ autoBackup: z.boolean(), frequency: z.enum(['daily', 'weekly', 'monthly']) }).partial().strict().optional(),
+  website: z.object({
+    ignouContactName: z.string().trim().max(160),
+    ignouContactPhone: z.string().trim().max(30),
+    admissionHours: z.string().trim().max(80),
+    whatsappNumber: z.string().trim().max(20),
+    collegeAddress: z.string().trim().max(400),
+  }).partial().strict().optional(),
 }).strict();
 
 async function current() {
-  return SystemSetting.findOneAndUpdate({ key: 'system' }, { $setOnInsert: { key: 'system' } }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+  const doc = await SystemSetting.findOneAndUpdate({ key: 'system' }, { $setOnInsert: { key: 'system' } }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+  return { ...doc, website: { ...WEBSITE_SETTING_DEFAULTS, ...(doc.website ?? {}) } };
 }
 
 router.get('/', requirePermission('systemSettings', 'view'), asyncHandler(async (req, res) => ok(req, res, await current())));
@@ -41,7 +49,7 @@ router.put('/', requirePermission('systemSettings', 'update'), asyncHandler(asyn
   }
   const saved = await SystemSetting.findOneAndUpdate({ key: 'system' }, { $set: set }, { new: true, runValidators: true }).lean();
   await auditSafe(req, { action: 'systemSettingsUpdated', entityType: 'systemSetting', entityId: saved._id, details: { changed: Object.keys(set).filter((k) => k !== 'updatedByUserId') } });
-  ok(req, res, saved);
+  ok(req, res, await current());
 }));
 
 export default router;

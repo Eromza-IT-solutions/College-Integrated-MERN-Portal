@@ -3,6 +3,7 @@ import * as C from '../utils/constants.js';
 import AppError from '../utils/AppError.js';
 import { decryptDateField, decryptField, encryptDateField, encryptField } from '../utils/fieldCrypto.js';
 import { hashMobile } from '../utils/blindIndex.js';
+import { hashAadhaar } from '../utils/loginId.js';
 import { firstSemesterOf } from '../utils/academic.js';
 
 const { Schema } = mongoose;
@@ -47,8 +48,23 @@ const applicationSchema = new Schema(
     divisionType: pick(C.DIVISION_TYPES),
     feesCategory: pick(C.FEES_CATEGORIES),
     abcId: text, // Academic Bank of Credits / APAAR ID (one field), 12 digits. Required on submit.
-    // Personal data: encrypted at rest and not returned unless a query asks for it with .select('+aadhaarNumber').
-    aadhaarNumber: { ...encryptedDigits(12, 'Aadhaar number'), select: false },
+    // Personal data: the full Aadhaar number is never stored. The setter keeps only a keyed hash (for exact
+    // lookups) and the last four digits (to show "XXXX XXXX 1234"). The field stays in the schema, select:false,
+    // so applications saved before this change (encrypted) can still be read and converted on their next save.
+    aadhaarNumber: {
+      type: String,
+      select: false,
+      set(value) {
+        if (value === undefined || value === null || value === '') return undefined;
+        const digits = String(value).replace(/\D/g, '');
+        if (!/^\d{12}$/.test(digits)) throw new AppError('Aadhaar number must be 12 digits', 400);
+        this.aadhaarHash = hashAadhaar(digits);
+        this.aadhaarLast4 = digits.slice(-4);
+        return undefined;
+      },
+    },
+    aadhaarHash: { type: String, select: false }, // keyed HMAC; never returned by queries
+    aadhaarLast4: { type: String, match: [/^\d{4}$/, 'Last 4 digits only'] },
 
     // ---- Step 2: student ----
     student: {
@@ -204,7 +220,9 @@ applicationSchema.methods.missingForSubmit = function missingForSubmit(extra = {
   const p = this.parent || {};
   const e = this.lastExam || {};
   const pp = this.passport || {};
-  const aadhaar = extra.aadhaarNumber !== undefined ? extra.aadhaarNumber : this.aadhaarNumber;
+  const aadhaar = extra.aadhaarNumber !== undefined
+    ? extra.aadhaarNumber
+    : (this.aadhaarLast4 || this.aadhaarHash || this.aadhaarNumber);
   const checks = {
     admissionType: this.admissionType, divisionType: this.divisionType, feesCategory: this.feesCategory,
     aadhaarNumber: aadhaar, abcId: this.abcId,

@@ -3,6 +3,7 @@
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import mongoose from 'mongoose';
+import crypto from 'node:crypto';
 import env from './env.js';
 
 const isProduction = env.nodeEnv === 'production';
@@ -40,6 +41,48 @@ export function createSessionMiddleware(overrides = {}) {
     cookie: { ...cookieOptions },
     ...overrides,
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// One sign-in per browser tab, so different accounts can be used side by side.
+//
+// A browser shares ONE cookie jar across every tab: a cookie can only ever describe one signed-in
+// user, which is why signing in as Admission Admin used to replace the Website Admin in every open
+// tab. The web client therefore keeps the session id in sessionStorage (one copy per tab, see
+// client/src/services/tabSession.js) and sends it in a header:
+//
+//   X-Session-Mode:  tab               "this request belongs to one tab"
+//   X-Session-Token: <session id>      absent/empty when this tab is signed out
+//
+// A tab request never falls back to the cookie. That matters twice:
+//   * a new tab starts signed out instead of silently borrowing another tab's account;
+//   * two tabs are independent, so signing out (or switching user) in one leaves the other alone.
+// Non-browser clients (curl, tests, older pages) send no mode header and keep normal cookie login.
+//
+// The header value is the raw session id, so it is signed exactly like express-session signs the
+// cookie ("s:<id>.<hmac>"); an unsigned value would be rejected by express-session as a new session.
+export const TAB_SESSION_MODE_HEADER = 'x-session-mode';
+export const TAB_SESSION_TOKEN_HEADER = 'x-session-token';
+// express-session ids are 24 random bytes in base64url (32 characters); allow some room either way.
+const SESSION_ID = /^[A-Za-z0-9_-]{16,200}$/;
+
+function signSessionId(sessionId, secret) {
+  const hmac = crypto.createHmac('sha256', secret).update(sessionId).digest('base64').replace(/=+$/, '');
+  return `s:${sessionId}.${hmac}`;
+}
+
+/** Runs before cookie parsing/session loading: turns a tab's header token into the cookie express-session reads. */
+export function tabSessionTransport(req, res, next) {
+  if (String(req.get(TAB_SESSION_MODE_HEADER) || '').trim().toLowerCase() !== 'tab') return next();
+
+  req.isTabSession = true;
+  const token = String(req.get(TAB_SESSION_TOKEN_HEADER) || '').trim();
+  req.headers.cookie = SESSION_ID.test(token)
+    ? `${env.sessionName}=${encodeURIComponent(
+        signSessionId(token, env.sessionSecret || 'test-only-secret-not-for-real-use'),
+      )}`
+    : ''; // signed out in this tab: ignore whatever the shared cookie jar contains
+  next();
 }
 
 /**

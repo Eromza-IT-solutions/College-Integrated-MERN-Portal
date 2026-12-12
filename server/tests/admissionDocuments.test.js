@@ -71,8 +71,11 @@ async function newDraft(user, over = {}, { choose = true } = {}) {
   return res.body.data._id;
 }
 
-const upload = (user, appId, type, image = jpegBuffer(600, 800)) =>
-  as(user).post(`/api/v1/admissions/applications/${appId}/documents`).field('type', type).attach('file', image, { filename: `${type}.jpg`, contentType: 'image/jpeg' });
+const upload = (user, appId, type, image = jpegBuffer(600, 800), proofType) => {
+  let req = as(user).post(`/api/v1/admissions/applications/${appId}/documents`).field('type', type);
+  if (proofType) req = req.field('proofType', proofType);
+  return req.attach('file', image, { filename: `${type}.jpg`, contentType: 'image/jpeg' });
+};
 const imageFor = (type) => (type === 'photo' ? jpegBuffer(80, 100) : type === 'signature' ? jpegBuffer(80, 50) : jpegBuffer(600, 800));
 
 beforeAll(async () => {
@@ -97,10 +100,11 @@ afterAll(async () => {
 describe('one set of document rules', () => {
   const types = (details) => documentChecklist(details).filter((d) => d.required).map((d) => d.type);
 
-  test('OPEN / PAYING / no gap: only the six documents everyone needs are required', () => {
-    expect(types({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }).sort()).toEqual(['aadhaar', 'marksheet10', 'marksheet12', 'originalLc', 'photo', 'signature']);
+  test('OPEN / PAYING / no gap: only the seven documents everyone needs are required', () => {
+    expect(types({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }).sort()).toEqual(['aadhaar', 'addressProof', 'marksheet10', 'marksheet12', 'originalLc', 'photo', 'signature']);
     const optional = documentChecklist({ casteCategory: 'OPEN', feesCategory: 'PAYING' }).filter((d) => !d.required).map((d) => d.type);
-    expect(optional).toEqual(expect.arrayContaining(['addressProof', 'eligibilityForm', 'antiRagingForm', 'undertakingForm']));
+    expect(optional).toEqual(expect.arrayContaining(['eligibilityForm', 'antiRagingForm', 'undertakingForm']));
+    expect(optional).not.toContain('addressProof'); // the local address proof is required from everyone
     expect(optional).not.toContain('signature'); // the scanned signature is required from everyone
     expect(optional).not.toContain('casteCertificate');
   });
@@ -148,11 +152,11 @@ describe('uploading, submitting and verifying the right documents', () => {
     expect(early.body.error.errors.map((e) => e.field).sort()).toEqual(required.map((t) => `documents.${t}`).sort());
 
     for (const type of required) {
-      const res = await upload(applicant, appId, type, imageFor(type));
+      const res = await upload(applicant, appId, type, imageFor(type), type === 'addressProof' ? 'Ration Card' : undefined);
       expect(res.status).toBe(201);
       expect(res.body.data.status).toBe('pending');
     }
-    // No address proof or forms (all optional): the form can still be submitted.
+    // Every required document is uploaded; the optional forms do not block the submit.
     const submitted = await as(applicant).post(`/api/v1/admissions/applications/${appId}/submit`);
     expect(submitted.status).toBe(200);
     expect(submitted.body.data.status).toBe('submitted');
@@ -176,7 +180,7 @@ describe('uploading, submitting and verifying the right documents', () => {
     expect(missing).toEqual([]);
     expect(checklist.find((d) => d.type === 'signature')).toMatchObject({ required: true, uploaded: true, state: 'pending' });
     const addressProof = checklist.find((d) => d.type === 'addressProof');
-    expect(addressProof).toMatchObject({ required: false, uploaded: false, state: 'notUploaded', proofType: null });
+    expect(addressProof).toMatchObject({ required: true, uploaded: true, state: 'pending', proofType: 'Ration Card' });
     // Not required for an OBC / PAYING applicant without a gap: not listed at all, so never "missing".
     expect(checklist.find((d) => d.type === 'gapCertificate')).toBeUndefined();
     expect(checklist.find((d) => d.type === 'concessionForm')).toBeUndefined();
@@ -206,7 +210,7 @@ describe('uploading, submitting and verifying the right documents', () => {
 
     const again = (await as(office).get(`/api/v1/admissions/applications/${appId}/documents`)).body.data.checklist.find((d) => d.type === 'originalLc');
     expect((await as(office).post(`/api/v1/admissions/documents/${again.documentId}/verify`).send({ approve: true })).status).toBe(200);
-    // Every required document verified; the optional address proof is still not uploaded and does not block.
+    // Every required document verified, including the local address proof; the optional forms do not block.
     const approved = await as(office).post(`/api/v1/admissions/applications/${appId}/documents/approve`);
     expect(approved.status).toBe(200);
     expect(approved.body.data.documentsApprovedAt).toBeTruthy();
@@ -224,8 +228,8 @@ describe('uploading, submitting and verifying the right documents', () => {
   test('a document whose file is gone answers 404, not a server error', async () => {
     const id = new mongoose.Types.ObjectId();
     await AdmissionDocument.collection.insertOne({
-      _id: id, applicationId: new mongoose.Types.ObjectId(appId), type: 'addressProof', fileName: 'gone.jpg', mimeType: 'image/jpeg', sizeBytes: 10,
-      storageKey: `admissions/${appId}/addressProof-1-deadbeef.jpg`, status: 'pending', createdAt: new Date(), updatedAt: new Date(),
+      _id: id, applicationId: new mongoose.Types.ObjectId(appId), type: 'gapCertificate', fileName: 'gone.jpg', mimeType: 'image/jpeg', sizeBytes: 10,
+      storageKey: `admissions/${appId}/gapCertificate-1-deadbeef.jpg`, status: 'pending', createdAt: new Date(), updatedAt: new Date(),
     });
     const res = await as(office).get(`/api/v1/admissions/documents/${id}/download`);
     expect(res.status).toBe(404);
@@ -236,8 +240,8 @@ describe('uploading, submitting and verifying the right documents', () => {
 describe('the full application record and the chosen subjects', () => {
   test('subjects can only be approved after real subjects are chosen, and every name is readable', async () => {
     const appId = await newDraft(other, { student: { ...completeForm().student, email: 'other@docs.test' } }, { choose: false });
-    for (const type of ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar', 'signature']) {
-      expect((await upload(other, appId, type, imageFor(type))).status).toBe(201);
+    for (const type of ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar', 'signature', 'addressProof']) {
+      expect((await upload(other, appId, type, imageFor(type), type === 'addressProof' ? 'Ration Card' : undefined)).status).toBe(201);
     }
     // Both majors of the class are compulsory: the form cannot be submitted without them.
     const noSubjects = await as(other).post(`/api/v1/admissions/applications/${appId}/submit`);
@@ -314,7 +318,7 @@ describe('complete workflow with the 2026-12 rules (real routes and database)', 
     // Documents: the foreign set, the required signature (JPEG 80 x 50), an address proof with its type.
     const required = documentChecklist({ casteCategory: 'OPEN', feesCategory: 'FOREIGNER' }).filter((d) => d.required).map((d) => d.type);
     expect(required).toEqual(expect.arrayContaining(['signature', 'passportVisa']));
-    for (const type of required.filter((t) => t !== 'signature')) expect((await upload(foreigner, appId, type, imageFor(type))).status).toBe(201);
+    for (const type of required.filter((t) => t !== 'signature')) expect((await upload(foreigner, appId, type, imageFor(type), type === 'addressProof' ? 'Light Bill' : undefined)).status).toBe(201);
     const noSignature = await as(foreigner).post(`/api/v1/admissions/applications/${appId}/submit`);
     expect(noSignature.status).toBe(400);
     expect(noSignature.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.signature', message: 'Scanned Signature is required' })]);

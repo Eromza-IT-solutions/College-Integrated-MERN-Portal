@@ -335,6 +335,7 @@ tr.total td.r{font:700 21px 'Playfair Display',serif}
 .track li.cur{color:var(--navy);font-weight:600}
 
 /* ---- print sheet ---- */
+.pdf-preview{width:100%;height:800px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(15,29,87,.04)}
 .sheet{background:#fff;border:1px solid var(--line);border-radius:6px;padding:34px 38px;max-width:860px;margin:0 auto;color:#111}
 .sheet-h{display:grid;grid-template-columns:1fr 110px;gap:20px;align-items:start;padding-bottom:16px;border-bottom:3px double #222;margin-bottom:18px}
 .sheet-h small{letter-spacing:.14em;font-size:11px;font-weight:600;color:var(--crimson)}

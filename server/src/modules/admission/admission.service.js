@@ -480,7 +480,8 @@ async function feeSummary(req, query = {}) {
       },
     ]),
     Payment.aggregate([
-      { $match: { ...yearFilter, purpose: PAYMENT_PURPOSE.ADMISSION, status: PAYMENT_STATUS.PAID } },
+      // "Refunded" is still money that was collected; refunds are shown separately below.
+      { $match: { ...yearFilter, purpose: PAYMENT_PURPOSE.ADMISSION, status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] } } },
       { $lookup: { from: Application.collection.name, localField: 'applicationId', foreignField: '_id', as: 'a' } },
       { $unwind: { path: '$a', preserveNullAndEmptyArrays: true } },
       { $group: { _id: '$a.programId', collectedPaise: { $sum: '$amountPaise' }, paidCount: { $sum: 1 } } },
@@ -532,15 +533,18 @@ async function feeSummary(req, query = {}) {
   });
 
   const status = (list, s) => (list.find((r) => r._id === s) || { n: 0, paise: 0 });
+  // A fully refunded payment is still money that was collected; the refund is reported on its own line.
+  const collectedStatuses = [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED];
+  const collectedOfStatus = (s) => collectedStatuses.reduce((n, one) => n + status(payments, one)[s], 0);
   const totalExpected = rows.reduce((n, r) => n + r.expectedPaise, 0);
-  const totalCollected = status(payments, PAYMENT_STATUS.PAID).paise;
+  const totalCollected = collectedOfStatus('paise');
   return {
     totals: {
       expectedPaise: Math.max(totalExpected, totalCollected),
       collectedPaise: totalCollected,
       duePaise: rows.reduce((n, r) => n + r.duePaise, 0),
       dueCount: rows.reduce((n, r) => n + r.dueCount, 0),
-      paidCount: status(payments, PAYMENT_STATUS.PAID).n,
+      paidCount: collectedOfStatus('n'),
       createdCount: status(payments, PAYMENT_STATUS.CREATED).n,
       failedCount: status(payments, PAYMENT_STATUS.FAILED).n,
       refundsRequested: status(refunded, REFUND_STATUS.REQUESTED).n,
@@ -577,19 +581,21 @@ async function withNames(application) {
   const chosen = (application.subjects && application.subjects.nep) || {};
   const subjectIds = SUBJECT_CATEGORIES.flatMap((group) => (chosen[group] || []).map(idText)).filter(Boolean);
   const [program, year, subjects] = await Promise.all([
-    Program.findById(application.programId).select('name code level').lean(),
+    Program.findById(application.programId).select('name code level faculty').lean(),
     AcademicYear.findById(application.academicYearId).select('label').lean(),
-    subjectIds.length ? Subject.find({ _id: { $in: subjectIds } }).select('code name category credits').lean() : [],
+    subjectIds.length ? Subject.find({ _id: { $in: subjectIds } }).select('code name category credits semester').lean() : [],
   ]);
   const byId = new Map((subjects || []).map((s) => [String(s._id), s]));
-  data.program = program ? { id: String(program._id), name: program.name, code: program.code, level: program.level } : null;
+  data.program = program ? { id: String(program._id), name: program.name, code: program.code, level: program.level, faculty: program.faculty } : null;
   data.academicYear = year ? { id: String(year._id), label: year.label } : null;
   data.subjectChoices = Object.fromEntries(
     SUBJECT_CATEGORIES.map((group) => [
       group,
       (chosen[group] || []).map(idText).filter(Boolean).map((subjectId) => {
         const s = byId.get(subjectId);
-        return s ? { id: subjectId, code: s.code, name: s.name, credits: s.credits } : { id: subjectId, code: '', name: 'Subject no longer listed' };
+        return s
+          ? { id: subjectId, code: s.code, name: s.name, credits: s.credits, semester: s.semester }
+          : { id: subjectId, code: '', name: 'Subject no longer listed' };
       }),
     ])
   );
@@ -611,11 +617,15 @@ async function applicationPdfData(req, id) {
     AdmissionDocument.find({ applicationId: application._id }).sort({ type: 1 }),
     AdmissionDocument.requiredFor(application._id),
   ]);
+  const subjects = SUBJECT_CATEGORIES.flatMap((group) =>
+    (data.subjectChoices?.[group] || []).map((subject) => ({ ...subject, category: group }))
+  );
   return {
     application: data,
     documents: { required, documents: documents.map(documentView) },
     program: data.program,
     academicYear: data.academicYear,
+    subjects,
   };
 }
 

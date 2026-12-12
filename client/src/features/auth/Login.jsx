@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   GraduationCap,
   Landmark,
+  Info,
 } from "lucide-react";
 import PublicBackButton from "../public-website/components/PublicBackButton";
 
@@ -226,6 +227,14 @@ if (!captchaValid) {
 
           <h2 className="font-['Playfair_Display',serif] text-3xl font-bold text-[#14234b]">Welcome Back</h2>
           <p className="mt-1.5 text-sm text-slate-500">Sign in to access your dashboard.</p>
+
+          <p className="mt-4 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] leading-snug text-slate-500">
+            <Info size={14} className="mt-0.5 shrink-0 text-[#8f0014]" aria-hidden="true" />
+            <span>
+              Each browser tab keeps its own sign-in. To use a second account (for example Website
+              Admin and Admission Admin) at the same time, open a new tab and sign in there.
+            </span>
+          </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
             {error && (

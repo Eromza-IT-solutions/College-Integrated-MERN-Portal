@@ -6,7 +6,7 @@ import {
 /**
  * The documents an applicant must upload, from the college "Documents to be attached with the online admission form" list.
  * Pure: pass what the application says, get back [{ type, why }].
- *  - Everyone: photo, SSC and HSC mark sheets, leaving/transfer certificate, Aadhaar.
+ *  - Everyone: photo, SSC and HSC mark sheets, leaving/transfer certificate, local address proof, Aadhaar.
  *    The eligibility, anti-ragging and undertaking forms are collected with the hard copy: allowed online, not required.
  *    (Foreign students need the leaving/transfer/birth certificate instead of the Aadhaar.)
  *  - A gap certificate / affidavit only when there is a gap.
@@ -26,6 +26,7 @@ function requiredDocuments({ casteCategory, feesCategory, hasGap } = {}) {
   add(T.MARKSHEET_10, 'everyone');
   add(T.MARKSHEET_12, 'everyone');
   add(T.ORIGINAL_LC, 'everyone');
+  add(T.ADDRESS_PROOF, 'everyone');
   if (!foreign) add(T.AADHAAR, 'everyone');
   if (hasGap) add(T.GAP_CERTIFICATE, 'there is a gap');
 
@@ -42,9 +43,8 @@ function requiredDocuments({ casteCategory, feesCategory, hasGap } = {}) {
   return out;
 }
 
-// Allowed online for everyone but never required: a local address proof, and the three forms that are
-// collected with the hard copy (see the list above).
-const OPTIONAL_FOR_EVERYONE = [T.ADDRESS_PROOF, T.ELIGIBILITY_FORM, T.ANTI_RAGING_FORM, T.UNDERTAKING_FORM];
+// Allowed online for everyone but never required: the three forms that are collected with the hard copy.
+const OPTIONAL_FOR_EVERYONE = [T.ELIGIBILITY_FORM, T.ANTI_RAGING_FORM, T.UNDERTAKING_FORM];
 
 /**
  * The full upload list for an application, in the order the form shows it: every required document, then the optional

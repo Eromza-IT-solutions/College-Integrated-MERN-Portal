@@ -11,6 +11,7 @@ import multer from 'multer';
 import AuditLog from '../../models/AuditLog.js';
 import { AUDIT_OUTCOME, WEBSITE_LIMITS } from '../../utils/constants.js';
 import { adminView, audit, contentStats, createContent, getVisible, isType, listForEditor, listVisible, removeContent, resourceFor, updateContent } from './website.service.js';
+import { recordRevision } from '../../services/revisionService.js';
 import { readWebsiteFile, saveWebsiteFile } from './website.files.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: WEBSITE_LIMITS.uploadMaxBytes, files: 1 } });
@@ -120,14 +121,17 @@ function buildRouter() {
   router.post('/content', permit('create', 'body'), asyncHandler(async (req, res) => {
     const doc = await createContent({ actor: getActor(req), scope: req.permission.scope, body: req.body });
     await audit(req, 'websiteContentCreated', doc);
+    await recordRevision({ entityType: 'websiteContent', entityId: doc._id, action: 'websiteContentCreated', byUserId: getActor(req).id, after: doc });
     ok(res, adminView(doc), 201);
   }));
 
   router.get('/content/:id', permit('update', 'doc'), inScope, (req, res) => ok(res, adminView(req.doc)));
 
   router.patch('/content/:id', permit('update', 'doc'), inScope, asyncHandler(async (req, res) => {
+    const before = req.doc.toObject();
     const doc = await updateContent({ doc: req.doc, actor: getActor(req), body: req.body });
     await audit(req, 'websiteContentUpdated', doc, { fields: Object.keys(req.body || {}) });
+    await recordRevision({ entityType: 'websiteContent', entityId: doc._id, action: 'websiteContentUpdated', byUserId: getActor(req).id, before, after: doc });
     ok(res, adminView(doc));
   }));
 
@@ -140,28 +144,36 @@ function buildRouter() {
   };
 
   router.post('/content/:id/publish', permit('update', 'doc'), inScope, asyncHandler(async (req, res) => {
+    const before = req.doc.toObject();
     const doc = await WebsiteContent.publish(req.doc._id, {
       byUserId: req.user.id, publishAt: date(req.body && req.body.publishAt, 'publishAt') || undefined, expiresAt: date(req.body && req.body.expiresAt, 'expiresAt'),
     });
     await audit(req, 'websiteContentPublished', doc);
+    await recordRevision({ entityType: 'websiteContent', entityId: doc._id, action: 'websiteContentPublished', byUserId: getActor(req).id, before, after: doc });
     ok(res, adminView(doc));
   }));
 
   router.post('/content/:id/unpublish', permit('update', 'doc'), inScope, asyncHandler(async (req, res) => {
+    const before = req.doc.toObject();
     const doc = await WebsiteContent.unpublish(req.doc._id, { byUserId: req.user.id });
     await audit(req, 'websiteContentUnpublished', doc);
+    await recordRevision({ entityType: 'websiteContent', entityId: doc._id, action: 'websiteContentUnpublished', byUserId: getActor(req).id, before, after: doc });
     ok(res, adminView(doc));
   }));
 
   router.post('/content/:id/archive', permit('update', 'doc'), inScope, asyncHandler(async (req, res) => {
+    const before = req.doc.toObject();
     const doc = await WebsiteContent.archive(req.doc._id, { byUserId: req.user.id });
     await audit(req, 'websiteContentArchived', doc);
+    await recordRevision({ entityType: 'websiteContent', entityId: doc._id, action: 'websiteContentArchived', byUserId: getActor(req).id, before, after: doc });
     ok(res, adminView(doc));
   }));
 
   router.delete('/content/:id', permit('delete', 'doc'), inScope, asyncHandler(async (req, res) => {
+    const before = req.doc.toObject();
     await removeContent({ doc: req.doc });
     await audit(req, 'websiteContentDeleted', req.doc);
+    await recordRevision({ entityType: 'websiteContent', entityId: req.doc._id, action: 'websiteContentDeleted', byUserId: getActor(req).id, before });
     ok(res, { deleted: true });
   }));
 

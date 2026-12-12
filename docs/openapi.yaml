@@ -194,6 +194,24 @@ paths:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
 
+  /audit-logs/revisions:
+    get:
+      tags: [Audit Logs]
+      summary: List saved versions of one record
+      parameters:
+        - name: entityType
+          in: query
+          required: true
+          schema: { type: string }
+        - name: entityId
+          in: query
+          required: true
+          schema: { type: string }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+
   /admin/users:
     get:
       tags: [Admin Management]

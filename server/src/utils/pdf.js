@@ -76,13 +76,11 @@ function pageContent(title, subtitle, lines, pageNumber, pageCount) {
   return `${parts.join('\n')}\n`;
 }
 
-function buildPdf({ title, subtitle = 'SAMPLE DOCUMENT', lines = [] }) {
-  const flat = [];
-  for (const line of lines) flat.push(...wrapText(line));
-  if (!flat.length) flat.push('No data.');
-  const pages = [];
-  for (let i = 0; i < flat.length; i += LINES_PER_PAGE) pages.push(flat.slice(i, i + LINES_PER_PAGE));
-
+/**
+ * Assemble a PDF from ready-made page content streams (each stream draws one A4 page).
+ * Every page gets the same Helvetica / Helvetica-Bold / Courier font resources.
+ */
+function buildPdfPages(streams) {
   const objects = [];
   objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
   objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
@@ -91,10 +89,10 @@ function buildPdf({ title, subtitle = 'SAMPLE DOCUMENT', lines = [] }) {
 
   let nextObject = 6;
   const pageObjects = [];
-  pages.forEach((pageLines, index) => {
+  streams.forEach((raw) => {
     const pageObject = nextObject++;
     const contentObject = nextObject++;
-    const stream = pageContent(safeText(title), safeText(subtitle), pageLines, index + 1, pages.length);
+    const stream = raw.endsWith('\n') ? raw : `${raw}\n`;
     pageObjects.push(pageObject);
     objects[pageObject] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentObject} 0 R >>`;
     objects[contentObject] = `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}endstream`;
@@ -119,6 +117,19 @@ function buildPdf({ title, subtitle = 'SAMPLE DOCUMENT', lines = [] }) {
   return Buffer.concat(chunks);
 }
 
+function buildPdf({ title, subtitle = 'SAMPLE DOCUMENT', lines = [] }) {
+  const flat = [];
+  for (const line of lines) flat.push(...wrapText(line));
+  if (!flat.length) flat.push('No data.');
+  const pages = [];
+  for (let i = 0; i < flat.length; i += LINES_PER_PAGE) pages.push(flat.slice(i, i + LINES_PER_PAGE));
+
+  const streams = pages.map((pageLines, index) => (
+    pageContent(safeText(title), safeText(subtitle), pageLines, index + 1, pages.length)
+  ));
+  return buildPdfPages(streams);
+}
+
 function pdfFilename(base) {
   const safe = String(base || 'document').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'document';
   return `${safe}-${new Date().toISOString().slice(0, 10)}.pdf`;
@@ -132,4 +143,4 @@ function sendPdf(res, buffer, filename) {
   res.end(buffer);
 }
 
-export { buildPdf, pdfFilename, sendPdf };
+export { PAGE_WIDTH, PAGE_HEIGHT, buildPdf, buildPdfPages, pdfFilename, sendPdf };

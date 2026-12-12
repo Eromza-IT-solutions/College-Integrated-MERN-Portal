@@ -12,6 +12,7 @@ import { scopeFilter } from '../../utils/scope.js';
 import { isStudentInScope } from '../../services/studentScope.js';
 import { sectionAllowsLevel, sectionProgramFilter } from '../../utils/sectionScope.js';
 import { auditSafe } from '../../services/auditService.js';
+import { recordRevision } from '../../services/revisionService.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
 import { notificationsFor, notifyAbsentees, retryFailed } from '../../services/absenceNotifications.js';
 
@@ -56,7 +57,8 @@ async function getRoster(req, { slotId, lectureDate }) {
 // 7 din se purani nahi) Attendance.mark ke andar hain. Yahan sirf audit row ka kaam hai.
 async function markAttendance(req, { slotId, lectureDate, records, mode }) {
   const actor = getActor(req);
-  const existed = await Attendance.exists({ slotId, lectureDate });
+  const existing = await Attendance.findOne({ slotId, lectureDate });
+  const existed = !!existing;
   if (existed && mode === 'create') {
     throw new AppError('Attendance for this lecture and date has already been saved. Load it and update it instead.', 409, undefined, 'ATTENDANCE_EXISTS');
   }
@@ -72,6 +74,10 @@ async function markAttendance(req, { slotId, lectureDate, records, mode }) {
   await auditSafe(req, {
     action: existed ? 'attendanceCorrected' : 'attendanceMarked', entityType: 'attendance', entityId: doc._id,
     details: { slotId, lectureDate, ...tally(doc.records) },
+  });
+  await recordRevision({
+    entityType: 'attendance', entityId: doc._id, action: existed ? 'attendanceCorrected' : 'attendanceMarked',
+    byUserId: actor.id, before: existing, after: doc,
   });
   // Only now, with the register safely saved, are parents of absent students emailed. Email trouble never fails the save.
   const { notifications, emailSummary } = await notifyAbsentees(doc);

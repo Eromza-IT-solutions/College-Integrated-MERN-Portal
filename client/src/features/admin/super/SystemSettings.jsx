@@ -3,7 +3,7 @@ import { fetchSystemSettings, saveSystemSettings } from "../../../services/staff
 import {
   Settings, ShieldCheck, Bell, HardDrive, ChevronDown, CheckCircle2, RotateCcw,
   Save, Loader2, Building2, CalendarDays, UserCog, Lock, Clock, KeyRound,
-  Mail, MessageSquare, GraduationCap, BarChart3, CloudUpload,
+  Mail, MessageSquare, GraduationCap, BarChart3, CloudUpload, Globe, Phone, MessageCircle,
 } from "lucide-react";
 
 /* ---------- config ---------- */
@@ -12,12 +12,14 @@ const DEFAULTS = {
   twoFactor: true, timeout: "30", minLen: "8", lockout: false,
   email: true, sms: false, admissions: true, reports: false,
   autoBackup: true, freq: "Daily",
+  ignouName: "", ignouPhone: "", admissionHours: "", whatsapp: "", address: "",
 };
 
 const TABS = [
   { id: "general", label: "General", icon: Settings, keys: ["name", "year", "role"] },
   { id: "security", label: "Security", icon: ShieldCheck, keys: ["twoFactor", "timeout", "minLen", "lockout"] },
   { id: "notifications", label: "Notifications", icon: Bell, keys: ["email", "sms", "admissions", "reports"] },
+  { id: "website", label: "Public Website", icon: Globe, keys: ["ignouName", "ignouPhone", "admissionHours", "whatsapp", "address"] },
   { id: "backup", label: "Backup", icon: HardDrive, keys: ["autoBackup", "freq"] },
 ];
 
@@ -34,6 +36,9 @@ function fromApi(doc) {
     twoFactor: Boolean(doc.security?.twoFactor), timeout: String(doc.security?.sessionTimeoutMinutes ?? 30), minLen: String(doc.security?.minPasswordLength ?? 8), lockout: Boolean(doc.security?.lockout),
     email: Boolean(doc.notifications?.email), sms: Boolean(doc.notifications?.sms), admissions: Boolean(doc.notifications?.admissions), reports: Boolean(doc.notifications?.reports),
     autoBackup: Boolean(doc.backup?.autoBackup), freq: cap(doc.backup?.frequency || "daily"),
+    ignouName: doc.website?.ignouContactName || "", ignouPhone: doc.website?.ignouContactPhone || "",
+    admissionHours: doc.website?.admissionHours || "", whatsapp: doc.website?.whatsappNumber || "",
+    address: doc.website?.collegeAddress || "",
   };
 }
 function toApi(v) {
@@ -42,6 +47,11 @@ function toApi(v) {
     security: { twoFactor: v.twoFactor, sessionTimeoutMinutes: Number(v.timeout), minPasswordLength: Number(v.minLen), lockout: v.lockout },
     notifications: { email: v.email, sms: v.sms, admissions: v.admissions, reports: v.reports },
     backup: { autoBackup: v.autoBackup, frequency: v.freq.toLowerCase() },
+    website: {
+      ignouContactName: v.ignouName.trim(), ignouContactPhone: v.ignouPhone.trim(),
+      admissionHours: v.admissionHours.trim(), whatsappNumber: v.whatsapp.trim(),
+      collegeAddress: v.address.trim(),
+    },
   };
 }
 
@@ -236,6 +246,31 @@ export default function SystemSettings() {
               </Row>
               <Row label="Weekly AQAR report" icon={BarChart3} hint="Sent every Monday morning" wide>
                 <Toggle on={s.reports} onChange={set("reports")} label="Weekly report" />
+              </Row>
+            </div>
+          )}
+
+          {tab === "website" && (
+            <div className="form single">
+              <Row label="IGNOU contact name" icon={GraduationCap} htmlFor="ignouName">
+                <input id="ignouName" className="input" value={s.ignouName}
+                  onChange={(e) => set("ignouName")(e.target.value)} placeholder="Name of the IGNOU coordinator" />
+              </Row>
+              <Row label="IGNOU contact phone" icon={Phone} htmlFor="ignouPhone">
+                <input id="ignouPhone" className="input" value={s.ignouPhone}
+                  onChange={(e) => set("ignouPhone")(e.target.value)} placeholder="10-digit phone number" />
+              </Row>
+              <Row label="Admission hours" icon={Clock} hint="Shown above the admission contact table" htmlFor="admissionHours">
+                <input id="admissionHours" className="input" value={s.admissionHours}
+                  onChange={(e) => set("admissionHours")(e.target.value)} placeholder="10:00 AM to 05:00 PM" />
+              </Row>
+              <Row label="WhatsApp number" icon={MessageCircle} hint="Country code and number, without +" htmlFor="whatsapp">
+                <input id="whatsapp" className="input" value={s.whatsapp}
+                  onChange={(e) => set("whatsapp")(e.target.value)} placeholder="919209194303" />
+              </Row>
+              <Row label="College address" icon={Building2} htmlFor="address">
+                <input id="address" className="input" value={s.address}
+                  onChange={(e) => set("address")(e.target.value)} placeholder="Full postal address" />
               </Row>
             </div>
           )}

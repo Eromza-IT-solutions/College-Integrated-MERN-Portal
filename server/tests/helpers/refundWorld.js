@@ -35,7 +35,32 @@ function wireRefundWorld() {
   });
 
   Payment.findById = (pid) => q(copy(w.payments[pid]));
-  Payment.updateOne = async () => {};
+  Payment.updateOne = async (filter, update) => {
+    const p = w.payments[String(filter._id)];
+    if (!p) return;
+    if (filter.status && p.status !== filter.status) return;
+    if (update.$inc) Object.entries(update.$inc).forEach(([k, v]) => { p[k] = (p[k] || 0) + v; });
+    if (update.$set) Object.assign(p, update.$set);
+  };
+  // markRefundProcessed: status may be $in, the refund id is added at most once, then the total grows.
+  Payment.findOneAndUpdate = async (filter, update) => {
+    const p = w.payments[String(filter._id)];
+    if (!p) return null;
+    const statuses = filter.status && (filter.status.$in || [filter.status]);
+    if (statuses && !statuses.includes(p.status)) return null;
+    if (filter.processedRefundIds && filter.processedRefundIds.$ne !== undefined) {
+      if ((p.processedRefundIds || []).map(String).includes(String(filter.processedRefundIds.$ne))) return null;
+    }
+    if (update.$addToSet) {
+      for (const [k, v] of Object.entries(update.$addToSet)) {
+        const list = p[k] || (p[k] = []);
+        if (!list.map(String).includes(String(v))) list.push(v);
+      }
+    }
+    if (update.$inc) Object.entries(update.$inc).forEach(([k, v]) => { p[k] = (p[k] || 0) + v; });
+    if (update.$set) Object.assign(p, update.$set);
+    return copy(p);
+  };
   Refund.findById = (rid) => q(copy(w.refunds[rid]));
   // Understands the same filters the service uses: status, "not sent yet" and the 2-minute lock.
   Refund.findOneAndUpdate = async (filter, update) => {

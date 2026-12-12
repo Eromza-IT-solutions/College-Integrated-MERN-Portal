@@ -141,6 +141,9 @@ export const login = asyncHandler(async (req, res) => {
     data: {
       user: toSafeUser(user),
       permissions: await getPermissionsForRole(user.role),
+      // A browser tab keeps this id (sessionStorage) and sends it back in a header, so other tabs can
+      // stay signed in as different users. Cookie-only clients get no token and behave as before.
+      ...(req.isTabSession ? { sessionToken: req.sessionID } : {}),
     },
     meta: { requestId: req.id },
   });

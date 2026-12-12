@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useApiData } from "../../hooks/useApiData";
 import { fetchPublicContent } from "../../services/websiteApi";
-import { fetchAllPublic } from "./publicContent";
+import { fetchPublicCatalog, fetchPublicToppers, filterToppersByStream, groupProgrammes } from "./publicCatalogApi";
 import {
   GraduationCap,
   BookOpen,
@@ -70,35 +70,12 @@ const STATS = [
   { icon: Landmark, value: "1948", label: "M.C.E. Society established" },
   { icon: ShieldCheck, value: "Grade A", label: "NAAC accredited" },
   { icon: Library, value: "SPPU", label: "Affiliated university" },
-  { icon: BookOpen, value: "7", label: "Undergraduate programmes" },
 ];
 
 const LEADERS = [
   { initials: "PAI", photo: photoPAI, name: "Dr. P. A. Inamdar", role: "Past President, M.C.E. Society (1982–2025)", text: "The global economic scenario is changing rapidly. Education prepares students for tomorrow." },
   { initials: "AI", photo: photoAI, name: "Mrs. Abeda Inamdar", role: "President, M.C.E. Society | Founder, AISC", text: "She has keen interest in education, particularly women’s education." },
   { initials: "SB", photo: photoSB, name: "Dr. Shaila Bootwala", role: "Principal, Abeda Inamdar Senior College", text: "To educate is to empower. We believe in academic excellence and holistic development." },
-];
-
-const PROGRAMMES = {
-  ug: ["B.A.", "B.Com.", "B.Sc.", "B.Sc. CA (Formerly BCA)", "B.Sc. CS", "B.Com. (CA)", "B.Com. BM (Formerly BBA)"],
-  pg: [
-    "M.Com.",
-    "M.Sc. Mathematics",
-    "M.Sc. Chemistry",
-    "M.Sc. Microbiology",
-    "M.Sc. Computer Science",
-    "M.A. English",
-    "M.A. Economics",
-    "M.A. Urdu",
-    "M.A. Sociology",
-    "M.A. Political Science",
-  ],
-};
-
-const TOPPERS = [
-  { rank: "First Rank", name: "Mifrah Abid", dept: "English Department" },
-  { rank: "First Rank", name: "Bilqis Mazhar Sayyed", dept: "Psychology Department" },
-  { rank: "Third Rank", name: "Wahid Jan Mohammad Amin Jan", dept: "Political Science Department" },
 ];
 
 const EXPLORE = [
@@ -152,26 +129,29 @@ export default function CollegeHome() {
   );
   const tickerNews = liveNews && liveNews.length ? liveNews : NEWS;
 
-  // Courses the Website Admin publishes fill the two admission lists; until then use the built-in ones.
+  // The admission lists are the programmes in the academic catalogue.
   const { data: liveProgrammes } = useApiData(() =>
-    fetchAllPublic("course")
-      .then((courses) => {
-        const grouped = { ug: [], pg: [] };
-        const seen = new Set();
-        for (const course of courses) {
-          const name = String(course.title ?? "").trim();
-          if (!name) continue;
-          const tab = /post/i.test(course.meta?.level ?? "") ? "pg" : "ug";
-          const key = `${tab}|${name.toLowerCase()}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          grouped[tab].push(name);
-        }
-        return grouped.ug.length || grouped.pg.length ? grouped : null;
-      })
-      .catch(() => null)
+    fetchPublicCatalog().then(groupProgrammes).catch(() => null)
   );
-  const programmes = liveProgrammes ?? PROGRAMMES;
+  const programmes = liveProgrammes ?? { ug: [], pg: [] };
+  const programmeCount = liveProgrammes ? programmes.ug.length + programmes.pg.length : null;
+  const stats = [
+    ...STATS,
+    {
+      icon: BookOpen,
+      value: programmeCount == null ? "—" : String(programmeCount),
+      label: "Programmes offered",
+    },
+  ];
+
+  // University toppers come from the Website Admin's topper records.
+  const { data: liveToppers } = useApiData(() => fetchPublicToppers().catch(() => []));
+  const toppers = liveToppers ?? [];
+  const [topperStream, setTopperStream] = useState("All");
+  const visibleToppers = filterToppersByStream(toppers, topperStream);
+  const topperStreams = ["Arts", "Commerce", "Science"].filter((stream) =>
+    toppers.some((topper) => topper.stream === stream)
+  );
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const programme = searchParams.get("programme");
@@ -396,7 +376,7 @@ export default function CollegeHome() {
       {/* Stats strip overlapping hero */}
       <Container className="relative z-10 -mt-10">
         <div className="grid grid-cols-2 divide-slate-100 overflow-hidden rounded-xl bg-white shadow-xl lg:grid-cols-4 lg:divide-x">
-          {STATS.map(({ icon: Icon, value, label }) => (
+          {stats.map(({ icon: Icon, value, label }) => (
             <div key={label} className="flex items-center gap-3 p-5">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#8f0014]/10 text-[#8f0014]">
                 <Icon size={22} />
@@ -511,22 +491,32 @@ export default function CollegeHome() {
               </span>
             </div>
 
-            <ul className="grid gap-4 p-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {programmes[tab].map((p) => (
-                <li key={p}>
-                  <Link
-                    to="/student-register"
-                    className="group flex items-center gap-4 rounded-xl border-l-4 border-[#8f0014] bg-[#f6f9fb] px-4 py-4 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg"
-                  >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#8f0014]/10 text-[#8f0014] transition group-hover:bg-[#8f0014] group-hover:text-white">
-                      <BookOpen size={20} />
-                    </span>
-                    <span className="flex-1 text-sm font-semibold text-[#14234b]">{p}</span>
-                    <ChevronRight size={18} className="text-[#8f0014] transition group-hover:translate-x-1" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {programmes[tab].length === 0 ? (
+              <p className="p-7 text-sm text-slate-600">
+                No programmes are published in this group yet.{" "}
+                <Link to="/departments/arts" className="font-semibold text-[#8f0014] hover:underline">
+                  Browse the departments
+                </Link>
+                .
+              </p>
+            ) : (
+              <ul className="grid gap-4 p-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {programmes[tab].map((p) => (
+                  <li key={p}>
+                    <Link
+                      to="/student-register"
+                      className="group flex items-center gap-4 rounded-xl border-l-4 border-[#8f0014] bg-[#f6f9fb] px-4 py-4 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg"
+                    >
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#8f0014]/10 text-[#8f0014] transition group-hover:bg-[#8f0014] group-hover:text-white">
+                        <BookOpen size={20} />
+                      </span>
+                      <span className="flex-1 text-sm font-semibold text-[#14234b]">{p}</span>
+                      <ChevronRight size={18} className="text-[#8f0014] transition group-hover:translate-x-1" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 bg-gradient-to-r from-[#fff7dc] to-white px-7 py-5 sm:flex-row">
               <p className="text-sm text-slate-600">
@@ -544,38 +534,65 @@ export default function CollegeHome() {
       </section>
 
       {/* Toppers */}
-      <section className="relative bg-white py-16">
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#8f0014] via-[#f2c200] to-[#8f0014]" aria-hidden="true" />
-        <Container>
-          <SectionHeading kicker="Celebrating excellence" title="Our University Toppers" />
-          <div className="grid gap-6 md:grid-cols-3">
-            {TOPPERS.map((t) => {
-              const first = t.rank === "First Rank";
-              return (
-                <article
-                  key={t.name}
-                  className={`rounded-xl border border-slate-200 border-t-4 bg-white p-5 text-center shadow-sm transition hover:shadow-md ${
-                    first ? "border-t-[#e0a800]" : "border-t-[#b8692a]"
-                  }`}
-                >
-                  <span
-                    className={`mx-auto grid h-14 w-14 place-items-center rounded-full text-[#14234b] ring-4 ring-slate-100 ${
-                      first ? "bg-gradient-to-br from-[#ffe27a] to-[#e0a800]" : "bg-gradient-to-br from-[#f3b987] to-[#b8692a]"
+      {toppers.length > 0 && (
+        <section className="relative bg-white py-16">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#8f0014] via-[#f2c200] to-[#8f0014]" aria-hidden="true" />
+          <Container>
+            <SectionHeading kicker="Celebrating excellence" title="Our University Toppers" />
+            {topperStreams.length > 0 && (
+              <div className="mb-8 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter toppers by stream">
+                {["All", ...topperStreams].map((stream) => (
+                  <button
+                    key={stream}
+                    type="button"
+                    onClick={() => setTopperStream(stream)}
+                    aria-pressed={topperStream === stream}
+                    className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                      topperStream === stream
+                        ? "bg-[#8f0014] text-white shadow-sm"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    <Award size={26} />
-                  </span>
-                  <span className="mt-3 inline-block rounded-full bg-[#8f0014]/10 px-3 py-0.5 text-[13px] font-bold tracking-wider text-[#8f0014] uppercase">
-                    {t.rank}
-                  </span>
-                  <h3 className="mt-2 text-base font-bold leading-snug text-[#14234b]">{t.name}</h3>
-                  <p className="mt-0.5 text-sm text-slate-500">{t.dept}</p>
-                </article>
-              );
-            })}
-          </div>
-        </Container>
-      </section>
+                    {stream === "All" ? "All streams" : stream}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="grid gap-6 md:grid-cols-3">
+              {visibleToppers.map((t) => {
+                const first = /^(1st|first)\b/i.test(t.rank);
+                return (
+                  <article
+                    key={t.id ?? `${t.name}-${t.year}`}
+                    className={`rounded-xl border border-slate-200 border-t-4 bg-white p-5 text-center shadow-sm transition hover:shadow-md ${
+                      first ? "border-t-[#e0a800]" : "border-t-[#b8692a]"
+                    }`}
+                  >
+                    <span
+                      className={`mx-auto grid h-14 w-14 place-items-center rounded-full text-[#14234b] ring-4 ring-slate-100 ${
+                        first ? "bg-gradient-to-br from-[#ffe27a] to-[#e0a800]" : "bg-gradient-to-br from-[#f3b987] to-[#b8692a]"
+                      }`}
+                    >
+                      <Award size={26} />
+                    </span>
+                    <span className="mt-3 inline-block rounded-full bg-[#8f0014]/10 px-3 py-0.5 text-[13px] font-bold tracking-wider text-[#8f0014] uppercase">
+                      {t.rank || "Topper"}
+                    </span>
+                    <h3 className="mt-2 text-base font-bold leading-snug text-[#14234b]">{t.name}</h3>
+                    <p className="mt-0.5 text-sm text-slate-500">{t.course}</p>
+                    {(t.year || t.academicYear) && (
+                      <p className="mt-1 text-xs text-slate-400">{t.year || t.academicYear}</p>
+                    )}
+                    {t.stream && (
+                      <p className="mt-2 text-[11px] font-bold tracking-wider text-[#8f0014] uppercase">{t.stream}</p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </Container>
+        </section>
+      )}
 
       {/* Explore */}
       <section className="bg-[#14234b] py-20">

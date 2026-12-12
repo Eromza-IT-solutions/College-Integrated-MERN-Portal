@@ -99,13 +99,40 @@ describe("section documents on the public pages", () => {
       documentItem({
         id: "s1",
         title: "BA English Updated 2026",
-        meta: { section: "syllabus", subsection: "2026", programme: "BA English", year: "fy" },
+        meta: { section: "syllabus", subsection: "2026", faculty: "Faculty of Arts", programme: "BA English", year: "fy" },
       }),
     ];
     render(<MemoryRouter><SyllabusPage /></MemoryRouter>);
 
-    fireEvent.click(screen.getByRole("button", { name: /Faculty of Arts/i }));
+    // The faculty panels are built from the asynchronously loaded documents, so wait
+    // for the button before clicking it.
+    fireEvent.click(await screen.findByRole("button", { name: /Faculty of Arts/i }));
 
     expect(await screen.findByText("BA English Updated 2026")).toBeInTheDocument();
+  });
+
+  it("says nothing is published yet instead of showing an empty search message", async () => {
+    render(<MemoryRouter><SyllabusPage /></MemoryRouter>);
+
+    expect(await screen.findByText(/No syllabus documents have been published yet/i)).toBeInTheDocument();
+    expect(screen.queryByText(/No programme matches/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the search empty state when published syllabus documents exist", async () => {
+    documents = [
+      documentItem({
+        id: "s2",
+        title: "BSc Physics 2026",
+        meta: { section: "syllabus", subsection: "2026", faculty: "Faculty of Science", programme: "BSc Physics", year: "fy" },
+      }),
+    ];
+    render(<MemoryRouter><SyllabusPage /></MemoryRouter>);
+
+    await screen.findByRole("button", { name: /Faculty of Science/i });
+    fireEvent.change(screen.getByRole("searchbox", { name: /search programme/i }), {
+      target: { value: "Chemistry" },
+    });
+
+    expect(await screen.findByText(/No programme matches “Chemistry”/i)).toBeInTheDocument();
   });
 });

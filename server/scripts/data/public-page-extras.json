@@ -1,0 +1,947 @@
+{
+ "generatedFrom": [
+  "ArtsDepartments.jsx",
+  "CommerceDepartments.jsx",
+  "ScienceDepartments.jsx"
+ ],
+ "streams": {
+  "Arts": {
+   "departments": [
+    {
+     "legacyId": "101",
+     "hod": {
+      "name": "Dr. Mukul Joshi",
+      "education": "M.A., M.Phil., Ph.D., SET (English)",
+      "experience": "28 years",
+      "email": "jomukul@rediffmail.com",
+      "phone": "9822966161",
+      "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/mukul.jpg"
+     },
+     "achievements": [
+      {
+       "name": "Ms. Mifrah Abid",
+       "cls": "M.A. English",
+       "text": "Gold Medallist. Awarded the Alegaonkar Bandhu Smruti Suvarna Padak for standing first at the M.A. English examination 2004–05.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/mifrah_.jpeg"
+      },
+      {
+       "name": "Ms. Misbah Ansari",
+       "cls": "B.A. English",
+       "text": "2nd Rank in B.A. English, Savitribai Phule Pune University, 2008–09.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/misbah-page0001.jpg"
+      },
+      {
+       "name": "Ms. Misbah Ansari",
+       "cls": "M.A. English",
+       "text": "6th Rank in M.A. English, SPPU, 2010–11. Awarded the Diwanbhadur Ramchandra Keshav Bhagat Paritoshik.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/misbah-page00011.jpg"
+      },
+      {
+       "name": "Ms. C. P. Beena Paul",
+       "cls": "M.A. English",
+       "text": "2nd Rank in English, SPPU, 2011–12. Awarded the Diwanbhadur Ramchandra Keshav Bhagat Paritoshik.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/beena_paul_.jpg"
+      },
+      {
+       "name": "Ms. Sana Memon",
+       "cls": "M.A. English",
+       "text": "2nd Rank in English, SPPU, 2012–13. Awarded the Diwanbhadur Ramchandra Keshav Bhagat Paritoshik.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/WhatsApp_Image_2020-12-10_at_10_59_50_(1).jpeg"
+      },
+      {
+       "name": "Ms. Jovia D'Souza",
+       "cls": "M.A. English",
+       "text": "Secured First Rank at the M.A. English examination conducted by SPPU, 2014–15.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/WhatsApp_Image_2020-12-09_at_19_08_18-min1.jpeg"
+      },
+      {
+       "name": "Ms. Valerie Fernandes",
+       "cls": "M.A. English",
+       "text": "Gold Medallist. Awarded the Alegaonkar Bandhu Smruti Suvarna Padak for standing first at the M.A. English examination held in May 2018.",
+       "imageUrl": "https://abedainamdarcollege.org.in/assets/images/photos/Valerie_.jpg"
+      }
+     ]
+    },
+    {
+     "legacyId": "102",
+     "hod": {
+      "name": "Dr. Wahida Shaikh",
+      "education": "MA, Ph.D.",
+      "experience": "28 years",
+      "email": "wahida123shaikh@hotmail.com",
+      "phone": "9527786197",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Shahbaz Maniyar",
+       "cls": "S.Y.B.A.",
+       "text": "Participated in the 6th Indian Student Parliament at MIT (January 2016); the action plan M-Kisan was selected and adopted by the Government of India as an agricultural policy.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "103",
+     "hod": {
+      "name": "Dr. Shaikh Shafiya Shafiuddin",
+      "education": "M.A., B.Ed., Ph.D.",
+      "experience": "15 years",
+      "email": "shafiya.shaikh@azamcampus.org",
+      "phone": "9503676576",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Aminath Leena Ali",
+       "cls": "B.A. Sociology",
+       "text": "2006–07: 1st Rank in the Pune University Examination for Sociology Special with 83.66%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Pinitod Ghausulaazam Moinuddin",
+       "cls": "B.A. Sociology",
+       "text": "2009–10: 1st Rank in the Pune University Examination for Sociology Special with 87.33% and 7th Rank overall in the University Examination.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Farida Patanwala",
+       "cls": "B.A. Sociology",
+       "text": "2008–09: 2nd Rank in the Pune University Examination for Sociology Special with 81.66%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Rehana Mehmood Shaikh",
+       "cls": "B.A. Sociology",
+       "text": "2005–06: 2nd Rank in the Pune University Examination for Sociology Special with 77.67%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Khan Amreen Ayyub",
+       "cls": "B.A. Sociology",
+       "text": "2009–10: 3rd Rank in the Pune University Examination for Sociology Special with 82%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Shaikh Bushra Vazir Ahmed",
+       "cls": "M.A. Sociology",
+       "text": "2015–16: 1st Position at the M.A. Sociology Examination, SPPU; received the Town Hall Centenary Prize (Rs. 2,800), Dr. Y. B. Damle Gaurav Smruti Paritoshik (Rs. 1,800), Late Laxman Govind Kakade Smruti Paritoshik (Rs. 800) and Dr. Radhakrishnan Prize (Rs. 900).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Jobel Vemai",
+       "cls": "M.A. Sociology",
+       "text": "2017: 1st Rank and Gold Medallist (81.31%, CGPA 9.560) in Sociology at SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "S Zorempuii",
+       "cls": "M.A. Sociology",
+       "text": "2017: 2nd Rank (77.5%, CGPA 9.310) in Sociology at SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Vebuzo Kezo",
+       "cls": "M.A. Sociology",
+       "text": "2017: 3rd Rank (75.94%, CGPA 9.000) in Sociology at SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Herakali Yeptho",
+       "cls": "M.A. Sociology",
+       "text": "2017: 5th Rank (72.94%, CGPA 8.810) in Sociology at SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Vanessa Lalruatpuii",
+       "cls": "M.A. Sociology",
+       "text": "2017: 6th Rank (71.56%, CGPA 8.810) in Sociology at SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Nongozo Locho",
+       "cls": "M.A. Sociology",
+       "text": "2017: 9th Rank (71.56%, CGPA 8.690) in Sociology at SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Nandre Aniket Uddhav",
+       "cls": "M.A. Sociology",
+       "text": "2017: 10th Rank (70.13%, CGPA 8.960) in Sociology at SPPU.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "104",
+     "hod": {
+      "name": "Dr. Anjali Kedari",
+      "education": "MA, PhD, NET",
+      "experience": "20 years",
+      "email": "AnjaliKedari@azamcampus.org",
+      "phone": "9850857407",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "SYBA and TYBA Students AY 2019–20",
+       "cls": "S.Y. and T.Y.B.A. Psychology",
+       "text": "Twelve students completed an internship at Anjuman-I-Islam Orphanage, School and Polytechnic for Girls under Ms. Nida Shaikh, developing social and emotional skills.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Maria Rahim",
+       "cls": "T.Y.B.A. Psychology",
+       "text": "2nd Prize in the national-level E-Elocution Contest organised by Premji Sarda College, Ahmednagar (May 2020).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "105",
+     "hod": {
+      "name": "Dr. Aftab Alam",
+      "education": "M.A., MPM, Ph.D. Industrial Economics (Specialization: Mathematical Economics)",
+      "experience": "19 years",
+      "email": "aftabalam@azamcampus.org",
+      "phone": "9011261591",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ms. Yasmin Shaikh",
+       "cls": "T.Y.B.A.",
+       "text": "Participated and won at Aavishkar 2015 Zonal Round, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Abrar Shaikh",
+       "cls": "M.A. Economics I",
+       "text": "1st Prize in the Poster Competition on Innovations in Industry.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Imtimoa",
+       "cls": "M.A. Economics I",
+       "text": "2nd Prize in the Poster Competition on Innovations in Industry.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Somesh Morampalle",
+       "cls": "T.Y.B.A.",
+       "text": "3rd Prize in the Poster Competition on Innovations in Industry (2019–20).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Nayeem Sayed",
+       "cls": "M.A. Economics I",
+       "text": "2nd Prize in the BIZZ QUIZ at Intercollegiate Comm Fest 2019 (2019–20).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Azima Shaikh",
+       "cls": "T.Y.B.A.",
+       "text": "Participated in the All Maharashtra Intercollegiate Elocution Competition 2019 at Poona College and won an intercollegiate quiz competition at Nowrosjee Wadia College, Pune.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Khilola Karimova",
+       "cls": "T.Y.B.A.",
+       "text": "Received an award from the Director, Lucknow Public College of Public Studies (February 2019).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Gulnoza Bakhtiyorova",
+       "cls": "T.Y.B.A.",
+       "text": "3rd Prize in the dance competition at the International Dance Festival organised by SPPU (February 2019).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "107",
+     "hod": {
+      "name": "Dr. Shakila Jabbar Mulla",
+      "education": "M.A., M.Phil., SET, Ph.D.",
+      "experience": "27 years",
+      "email": "mullashakila@gmail.com",
+      "phone": "9403136439",
+      "imageUrl": ""
+     },
+     "achievements": []
+    },
+    {
+     "legacyId": "108",
+     "hod": {
+      "name": "Dr. Azmat Dalal",
+      "education": "MA, NET, Ph.D.",
+      "experience": "19 years",
+      "email": "Azmat.dalal@azamcampus.org",
+      "phone": "",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Mulani Shahnawaz Shakil",
+       "cls": "M.A. Urdu",
+       "text": "Cleared NET JRF in 2019.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Sayyed Shagufta",
+       "cls": "M.A. Urdu",
+       "text": "University Gold Medallist in Urdu (2013–14).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "109",
+     "hod": {
+      "name": "Mr. Rahmatullah Khan",
+      "education": "M.A., Ph.D. Pursuing",
+      "experience": "3 years",
+      "email": "tadviirfan@rediffmail.com",
+      "phone": "9028180637",
+      "imageUrl": ""
+     },
+     "achievements": []
+    },
+    {
+     "legacyId": "110",
+     "hod": {
+      "name": "Mr. Shaukat Nawab Khan",
+      "education": "M.A. (History), NET, SET.",
+      "experience": "30 years",
+      "email": "snzkhan15@gmail.com",
+      "phone": "9923898429",
+      "imageUrl": ""
+     },
+     "achievements": []
+    }
+   ]
+  },
+  "Commerce": {
+   "departments": [
+    {
+     "legacyId": "201",
+     "hod": {
+      "name": "Dr. Shaila Bootwala",
+      "education": "M.Com, M.Phil, Ph.D, GDC&A",
+      "experience": "31 years",
+      "email": "shailabootwala@azamcampus.org",
+      "phone": "9823045612",
+      "imageUrl": ""
+     },
+     "achievements": []
+    },
+    {
+     "legacyId": "202",
+     "hod": {
+      "name": "Shah Afreen Munir",
+      "education": "MBA, NET",
+      "experience": "12 years",
+      "email": "afreenmunir@azamcampus.org",
+      "phone": "9850123478",
+      "imageUrl": ""
+     },
+     "achievements": []
+    },
+    {
+     "legacyId": "203",
+     "hod": {
+      "name": "Dr. Alifiya Jahagirdar",
+      "education": "Ph.D (Computer Science), MCS, M.Phil (Computer Science), SET",
+      "experience": "22 years",
+      "email": "rosealif@gmail.com",
+      "phone": "9730073971",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ms. Ahmed Tayyeba Irshad",
+       "cls": "T.Y.B.B.A. (C.A.)",
+       "text": "Secured 8th Rank with 84.00% in T.Y.B.B.A. (C.A.) at Savitribai Phule Pune University.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "204",
+     "hod": {
+      "name": "Ms. Shirin Naz Shaikh",
+      "education": "M.Com, M.Phil, G.D.C & A, NET",
+      "experience": "16 years",
+      "email": "shirinnaz.shaikh@azamcampus.org",
+      "phone": "9637817755",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ebrahim Saifuddin Nimuchwala",
+       "cls": "M.Com II 2017–18",
+       "text": "Cleared CS Finals examination (June 2017).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Siddiqui Amreen Mohammed Yunus",
+       "cls": "M.Com II 2016–17",
+       "text": "1st Rank in Advanced Cost Accounting and Cost System and 2nd Rank in M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Contractor Tasneem Kaizer",
+       "cls": "M.Com II 2016–17",
+       "text": "3rd Rank in Advanced Cost Accounting & Cost System and 4th Rank in M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Pathan Asiya Mukhtar",
+       "cls": "M.Com II 2017–18",
+       "text": "1st Rank in Advanced Cost Accounting and Cost System and 4th Rank in M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Rananaware Komal Balasaheb",
+       "cls": "M.Com II 2017–18",
+       "text": "2nd Rank in Advanced Cost Accounting and Cost System and 5th Rank in M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Shaikh Saba Liyakat",
+       "cls": "M.Com II 2017–18",
+       "text": "3rd Rank in Advanced Cost Accounting and Cost System, M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Afnan Azad Shahab",
+       "cls": "M.Com II 2017–18",
+       "text": "5th Rank in Advanced Cost Accounting and Cost System, M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Kutchhi Naila Jaffar",
+       "cls": "M.Com II 2017–18",
+       "text": "9th Rank in Advanced Cost Accounting and Cost System, M.Com, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Dhanashree Vitthal Sawant",
+       "cls": "M.Com I",
+       "text": "1st Place at the 26th Senior Softball Championship, Chalisgaon, District Jalgaon (February 2020).",
+       "imageUrl": ""
+      }
+     ]
+    }
+   ]
+  },
+  "Science": {
+   "departments": [
+    {
+     "legacyId": "301",
+     "hod": {
+      "name": "Mrs. Veena Kiran Gandhi",
+      "education": "MCS, NET, M.Phil, Computer Science",
+      "experience": "25 years",
+      "email": "veenagandhi@azamcampus.org",
+      "phone": "9834628676",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ms. Baig Saba Abrar",
+       "cls": "F.Y.B.C.A. (Science)",
+       "text": "Participated in the Allana Institute of Management Sciences Technical Quiz, Happenings 2020 – Take a Leap.",
+       "imageUrl": ""
+      },
+      {
+       "name": "FY / SY / TY Students of BCA (Science)",
+       "cls": "F.Y. / S.Y. / T.Y. BCA (Science)",
+       "text": "19 students won prizes across intercollegiate competitions, securing 1st Rank in most events.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Amir Tirandaz",
+       "cls": "S.Y.B.C.A. (Science)",
+       "text": "1st Rank in Abasaheb Garware, Poona College and D.Y. Patil project/poster competitions, the Allana Technical Quiz and the S.M. Joshi Poster Competition; 3rd Rank at the Modern College project competition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Misbah Khatri",
+       "cls": "S.Y.B.C.A. (Science)",
+       "text": "1st Rank in Abasaheb Garware, Poona College and D.Y. Patil project/poster competitions and the S.M. Joshi poster presentation; 3rd Rank at the Modern College project competition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Sherin James",
+       "cls": "S.Y.B.C.A. (Science)",
+       "text": "1st Rank in Poona College debate and national quiz competitions, and the Allana Institute Happening 2020 (Beg, Borrow, Buy).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Sanket Tiwari",
+       "cls": "S.Y.B.C.A. (Science)",
+       "text": "1st Rank in Poona College debate and the Allana Institute Happening 2020 (Beg, Borrow, Buy); 2nd Rank in the Business Plan at Abeda Inamdar Management Fiesta 2020.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Soofia Shamin",
+       "cls": "S.Y.B.C.A. (Science)",
+       "text": "1st Prize in the Allana Institute Happening 2020 (Beg, Borrow, Buy) and 1st Rank in Poona College debate; 2nd Rank in the Poona College elocution competition.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Chejring Sangma",
+       "cls": "F.Y.B.C.A. (Science)",
+       "text": "Participated in the Allana Institute Intercollegiate Dance (Solo), Happenings 2020 – Take a Leap.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Shaikh Saifuddin",
+       "cls": "F.Y.B.C.A. (Science)",
+       "text": "Participated in the Indira College of Commerce and Science Late Shri ShankarRao Wakalkar Debate Competition 2020.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "302",
+     "hod": {
+      "name": "Dr. Shakila Siddavatam",
+      "education": "M.Sc., M.Phil, ADCSSAA, B.Ed, Ph.D.",
+      "experience": "27 years",
+      "email": "shakilas@azamcampus.org",
+      "phone": "8446451754",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Sajeda Salim Shaikh",
+       "cls": "M.Sc. (Computer Science)",
+       "text": "5th Rank in Savitribai Phule Pune University.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Namita Gholap",
+       "cls": "M.Sc. (Computer Science) II",
+       "text": "University Topper.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Sadiya Dilawar Inamdar",
+       "cls": "M.Sc. (Computer Science)",
+       "text": "University Topper.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "303",
+     "hod": {
+      "name": "Dr. Khursheed Ahmed",
+      "education": "M.Sc. (Inorganic Chemistry), SET, Ph.D.",
+      "experience": "30 years",
+      "email": "khursheed92@rediffmail.com",
+      "phone": "9922073720",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ms. Naziya Sajjad Jummal",
+       "cls": "M.Sc. II (Analytical Chemistry)",
+       "text": "Presented a seminar on Crafting and Testing an Ethylene Absorber at the Prof. H. J. Arnikar Lecture Competition, SPPU.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Ramzan Asma Abdul Aziz",
+       "cls": "M.Sc. I (Analytical Chemistry)",
+       "text": "1st Prize in the Intercollegiate Seminar Competition Chemophilia-2020 at Shri Siddhivinayak Mahila Mahavidyalaya, Pune (February 2020).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Shaikh Sadika Ibrahim",
+       "cls": "M.Sc. I (Organic Chemistry)",
+       "text": "2nd Prize at the Intercollegiate Seminar Competition at AKI's Poona College, Pune (February 2020).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Mishra Bramhacharan",
+       "cls": "M.Sc. II (Analytical Chemistry)",
+       "text": "1st Prize at the 5th State Level Poster Competition on Recent Trends in Science and Technology, Beed (2017–18).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Istiaq Jeelani",
+       "cls": "M.Sc. II (Analytical Chemistry)",
+       "text": "Consolation prize at the T. R. Ingale Poster Competition (S. P. College, Pune) and the Prof. M. S. Wadia Lecture Competition (2016–17).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Miqdad Maqbool Dafedar",
+       "cls": "M.Sc. II (Organic Chemistry)",
+       "text": "Prof. S. F. Patil Lecture Competition talk on Beyond the Limit: Perovskites, the Next-Gen Solar.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Ashti Jalil Firfire",
+       "cls": "M.Sc. II (Analytical Chemistry)",
+       "text": "Prof. S. F. Patil Lecture Competition talk on Innovative Solutions for Extending Shelf-life in Agriculture at SPPU.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "304",
+     "hod": {
+      "name": "Dr. Snehal Kulkarni",
+      "education": "M.Sc., GATE, SET, Ph.D. in Microbiology",
+      "experience": "31 years",
+      "email": "snehalkulkarni@azamcampus.org",
+      "phone": "9730456516",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Kirti Mudliyar, Zoya Khan, Kousar Sheikh, Asma Parkar",
+       "cls": "M.Sc. II",
+       "text": "First prize for Eco-Friendly Synthesis of Chitosan-PVA-Silver Nanocomposite for Sustained Release of Aspirin at Ingenious Trends in Life Sciences (October 2017).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Shubham Bhosale and Ayesha Shaikh",
+       "cls": "M.Sc. II",
+       "text": "Third Prize in the poster competition at the State-level Seminar on Trends in Life Sciences, A. M. College (January 2020).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ansari Zainab, Nasreen Amin, Khan Shabana",
+       "cls": "M.Sc. II",
+       "text": "Presented Whey: Waste to Health and Wealth at Dynamic Microbes: Role in Human Welfare 2015.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Kirti Mudliyar, Dhanashree Pasalkar",
+       "cls": "M.Sc. II",
+       "text": "First prize at the Microdivision 2017 workshop, Shardabai Pawar Mahila Mahavidyalaya, Baramati (February 2017).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Adam Merlyn",
+       "cls": "M.Sc. II",
+       "text": "Fourth position in the West Zone University Women Hockey Tournament (2017–18).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "305",
+     "hod": {
+      "name": "Dr. Sayyed Mehmood",
+      "education": "Ph.D., M.Sc. Statistics",
+      "experience": "28 years",
+      "email": "s@gmail.com",
+      "phone": "7894561320",
+      "imageUrl": ""
+     },
+     "achievements": []
+    },
+    {
+     "legacyId": "306",
+     "hod": {
+      "name": "Dr. Kurne Inamdar Faizahmed Hamid",
+      "education": "M.Sc. (Electronic Science), Ph.D. (Electronic Science)",
+      "experience": "28 years",
+      "email": "faizahmedkurne@gmail.com",
+      "phone": "8668389659",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Deshmukh Aisha and Chichkar Iffat",
+       "cls": "S.Y.B.Sc. (C.S.)",
+       "text": "Participated in TECH FEST-18 at Genba Sopanrao Moze College, Pune (January 2018); S.Y.B.Sc. (C.S.) won 1st, 2nd and consolation prizes.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Swaleha Khan",
+       "cls": "S.Y.B.Sc. (Computer Science)",
+       "text": "Second Prize in the Electronics Project Competition at St. Mira's College, Pune (December 2013) for the Distance Measuring Device.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Sayali Dhende",
+       "cls": "S.Y.B.Sc. (Computer Science)",
+       "text": "Second Prize in the Electronics Project Competition at St. Mira's College, Pune (December 2013) for the Distance Measuring Device.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Shaikh Tausif Nisaroddin, Shaikh Taufiq Nisaroddin, Khindkar Rohit Mahadev",
+       "cls": "F.Y.B.Sc. (Computer Science)",
+       "text": "First Prize at Teklogica 2014–15, St. Mira's College (January 2015) for a Quadcopter project; featured in SPPU SPEED Magazine.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Sajeda Shaikh",
+       "cls": "S.Y.B.Sc. (Computer Science)",
+       "text": "Presented the working model Automatic Railway Gate Control using an 8051 microcontroller at TEKLOGICA (January 2017) and MITRONICS (January 2017).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Priyanka Swami",
+       "cls": "S.Y.B.Sc. (Computer Science)",
+       "text": "Presented the working model Automatic Railway Gate Control using an 8051 microcontroller at TEKLOGICA (January 2017) and MITRONICS (January 2017).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Vrushali Tribhuvan",
+       "cls": "S.Y.B.Sc. (Computer Science)",
+       "text": "Presented the working model Automatic Railway Gate Control using an 8051 microcontroller at TEKLOGICA (January 2017) and MITRONICS (January 2017).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Afreen Khan and Ms. Prajapati Rinki",
+       "cls": "S.Y.B.Sc. (Electronic Science)",
+       "text": "Participated in MITRONICS (January 2017) with the project Re-Glowing of a Fused Tubelight.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Nihal Yusuf and Mr. Abhishek Kumar",
+       "cls": "S.Y.B.Sc. (Computer Science)",
+       "text": "Participated in MITRONICS (January 2017) with the project Humanless Petrol Pump using an 8051 Microcontroller.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Ashwini Raj",
+       "cls": "S.Y.B.Sc. (C.S.)",
+       "text": "Second Prize at TECH FEST-18 (January 2018) for the Temperature Control System for Egg Hatching.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "307",
+     "hod": {
+      "name": "Dr. Naseem Abdul Rehman Deshpande",
+      "education": "M.Sc., Ph.D.",
+      "experience": "35 years",
+      "email": "hodphysics.aisc@gmail.com",
+      "phone": "",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ms. Nabila Sayyed and Rafa Taskin Shaikh",
+       "cls": "S.Y.B.Sc.",
+       "text": "Won prizes at the Intercollegiate Poster Competition 2020 held at Poona College.",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "308",
+     "hod": {
+      "name": "Dr. Ishrat Shaikh",
+      "education": "M.Sc., B.Ed., Ph.D.",
+      "experience": "19 years",
+      "email": "ishratshaikh@azamcampus.org",
+      "phone": "9420322960",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Nusrat Perween",
+       "cls": "T.Y.B.Sc.",
+       "text": "University 1st Rank in T.Y.B.Sc. Zoology (2009–10).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Neha Salim Patel",
+       "cls": "T.Y.B.Sc.",
+       "text": "University 2nd Rank in T.Y.B.Sc. Zoology (2011–12).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Khara Sangeeta",
+       "cls": "T.Y.B.Sc.",
+       "text": "University 3rd Rank in T.Y.B.Sc. Zoology (2012–13).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mallik Bilkish",
+       "cls": "T.Y.B.Sc.",
+       "text": "University 8th Rank in T.Y.B.Sc. Zoology (2012–13).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Shaikh Afreen Farukh",
+       "cls": "T.Y.B.Sc.",
+       "text": "University 3rd Rank in T.Y.B.Sc. Zoology (2013–14).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "310",
+     "hod": {
+      "name": "Mrs. H. J. Siamwalla",
+      "education": "M.Sc., M.Phil",
+      "experience": "27 years",
+      "email": "siamwalla.maths@gmail.com",
+      "phone": "9420249880",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "M.Sc. Mathematics Students",
+       "cls": "M.Sc. Mathematics II",
+       "text": "First Prize in the Fashion Show at Cultural Fest GOONJ 2019–20 (December 2020).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ansari Saefullah",
+       "cls": "S.Y.B.Sc.",
+       "text": "2nd Prize in the State-level Quiz and Puzzle Competition at Poona College, Pune.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ansari Mohammad Mubeen",
+       "cls": "T.Y.B.Sc. Mathematics",
+       "text": "2nd Prize in the State-level Quiz and Puzzle Competition at Poona College, Pune (January 2020).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ansari Mohammad Mubeen",
+       "cls": "T.Y.B.Sc. Mathematics",
+       "text": "3rd Prize at the Workshop on Popularization of Mathematics and Competitions (Seminar) at SPPU (January 2020).",
+       "imageUrl": ""
+      },
+      {
+       "name": "M.Sc. Mathematics Students",
+       "cls": "M.Sc. Mathematics I & II",
+       "text": "First Prize in the Street Play Competition at Marathi Bhasha Sanvardhan Pandravda (January 2020).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "311",
+     "hod": {
+      "name": "Dr. Imtiyaz Hussain Zaheed",
+      "education": "M.Sc., Ph.D.",
+      "experience": "13 years",
+      "email": "mihzahidg@gmail.com",
+      "phone": "9604742227",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Botanica 2015 Winners (F.Y.B.Sc. and S.Y.B.Sc.)",
+       "cls": "F.Y.B.Sc. and S.Y.B.Sc.",
+       "text": "Seven prizes at the Nowrosjee Wadia College intercollegiate Botanica 2015, including first prizes in poster, flower arrangement and rangoli, and prizes in project and photography.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Sayyed Juveriya N., Ms. Shaikh Bushra, Ms. Uzma Parkar, Ms. Swaleha S. Kazi",
+       "cls": "F.Y.B.Sc.",
+       "text": "1st Prize for the poster Plants in Forensics during the Science Fair (2016–17).",
+       "imageUrl": ""
+      },
+      {
+       "name": "Miss Arsheen Sayyed, Miss Sana Bagwan, Miss Afreen Shaikh",
+       "cls": "S.Y.B.Sc.",
+       "text": "Third prize in the Botanica 2016 intercollegiate project competition at Nowrosjee Wadia College, Pune (2015–16).",
+       "imageUrl": ""
+      }
+     ]
+    },
+    {
+     "legacyId": "312",
+     "hod": {
+      "name": "Dr. Vijayalaxmi Rajiv Shinde",
+      "education": "M.Sc. Environmental Science, UGC NET, SET, Diploma in DIPC and DIEM, M.Phil, Ph.D.",
+      "experience": "21 years",
+      "email": "aiscevsdept@gmail.com",
+      "phone": "9890632120",
+      "imageUrl": ""
+     },
+     "achievements": [
+      {
+       "name": "Ms. Radhika Dhingra",
+       "cls": "T.Y.B.Sc. Environmental Science",
+       "text": "4th Rank Holder in SPPU (2016–17) with 81%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Mr. Indraneel Kulkarni",
+       "cls": "T.Y.B.Sc. Environmental Science",
+       "text": "Rank Holder in SPPU (2018–19); also listed as 1st Rank Holder with 80.84%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Ayesha Khatib",
+       "cls": "T.Y.B.Sc. Environmental Science",
+       "text": "2nd Rank in SPPU (2018–19) with 80.41%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Mussarat Baig",
+       "cls": "T.Y.B.Sc. Environmental Science",
+       "text": "3rd Rank Holder in SPPU (2018–19) with 77%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Janhavi Hedge",
+       "cls": "T.Y.B.Sc. Environmental Science",
+       "text": "4th Rank Holder in SPPU (2018–19) with 76.91%.",
+       "imageUrl": ""
+      },
+      {
+       "name": "Ms. Zeeba Rohile",
+       "cls": "T.Y.B.Sc. Environmental Science",
+       "text": "5th Rank in SPPU (2018–19) with 75.83%.",
+       "imageUrl": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "toppers": [
+  {
+   "name": "Fernandes Valerie Jerome",
+   "course": "M.A. English II",
+   "rank": "1st Rank in order of the Merit(Gold Medalists)",
+   "marks": "81.81%",
+   "year": "2018",
+   "award": "Alegaonkar Bandu Suvarna Smruti",
+   "imageUrl": "https://abedainamdarcollege.org.in/assets/images/top3.jpg"
+  },
+  {
+   "name": "Ahmed Tayyeba Irshad",
+   "course": "T.Y.B.B.A (C.A)",
+   "rank": "8th Rank in order of the Merit in SPPU",
+   "marks": "84.00%",
+   "year": "2018",
+   "award": "-",
+   "imageUrl": "https://abedainamdarcollege.org.in/assets/images/top2.jpg"
+  },
+  {
+   "name": "Memon Rooman",
+   "course": "M.Sc-II(Mathematics)",
+   "rank": "6th Rank in order of the Merit in SPPU",
+   "marks": "85.00%",
+   "year": "2018",
+   "award": "-",
+   "imageUrl": "https://abedainamdarcollege.org.in/assets/images/top1.jpg"
+  },
+  {
+   "name": "Pathan Asiya Mukhtar",
+   "course": "ADVANCED COST ACCOUNTING & COST SYSTEM",
+   "rank": "1st rank in special subject 4th rank in M.COM, S.P.P.U.",
+   "marks": "85.00%",
+   "year": "2018",
+   "award": "-",
+   "imageUrl": "https://abedainamdarcollege.org.in/assets/images/top4.jpg"
+  }
+ ]
+}

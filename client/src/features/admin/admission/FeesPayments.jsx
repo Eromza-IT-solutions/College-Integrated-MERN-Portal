@@ -31,6 +31,7 @@ import { academicYearLabel, formatDay, rupeesOf, studentName } from "./admission
 const METHOD_LABELS = { upi: "UPI", card: "Card", netbanking: "Net Banking", wallet: "Wallet", emi: "EMI", other: "Other" };
 
 function paymentStatus(p) {
+  if (p.status === "refunded") return "Refunded";
   if (p.status === "paid") {
     if (p.refundedPaise > 0 && p.refundedPaise >= p.amountPaise) return "Refunded";
     if (p.refundedPaise > 0) return "Partly Refunded";
@@ -42,7 +43,7 @@ function paymentStatus(p) {
 
 // One payment as the table shows it. Amounts are worked out by the server; this only converts paise to rupees.
 function toPaymentRow(p) {
-  const paid = p.status === "paid";
+  const paid = p.status === "paid" || p.status === "refunded";
   return {
     id: p.receiptNumber || p.gatewayPaymentId || p.gatewayOrderId || String(p._id).slice(-8).toUpperCase(),
     key: String(p._id),
