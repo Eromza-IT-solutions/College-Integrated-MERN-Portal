@@ -11,6 +11,8 @@ import {
   Images,
   Megaphone,
   Award,
+  PhoneCall,
+  Inbox,
   LogOut,
 } from "lucide-react";
 
@@ -33,6 +35,8 @@ export default function CSidebar({
     { label: "Section PDF Library", to: "/website-admin/documents", icon: FileDown },
     { label: "Notices & Announcements", to: "/website-admin/notices", icon: Megaphone },
     { label: "University Toppers", to: "/website-admin/toppers", icon: Award },
+    { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts", icon: PhoneCall },
+    { label: "Enquiries", to: "/website-admin/enquiries", icon: Inbox },
   ];
 
   const handleLogout = async () => {

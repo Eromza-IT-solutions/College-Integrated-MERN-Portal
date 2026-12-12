@@ -28,6 +28,7 @@ import notificationsRoutes from '../modules/notifications/notifications.routes.j
 import settingsRoutes from '../modules/settings/settings.routes.js';
 import publicSiteRoutes from '../modules/settings/publicSite.routes.js';
 import enquiriesRoutes from '../modules/enquiries/enquiries.routes.js';
+import enquiryContactsRoutes from '../modules/enquiries/enquiryContacts.routes.js';
 import staffRegistrationRoutes from '../modules/staffRegistration/staffRegistration.routes.js';
 import { ensureAuthenticated } from '../middleware/authenticate.js';
 import { requirePasswordChange } from '../middleware/requirePasswordChange.js';
@@ -77,6 +78,7 @@ router.use('/settings', ensureAuthenticated, requirePasswordChange, settingsRout
 router.use('/public-site', publicSiteRoutes); // public contact details for the website
 router.use('/staff-registrations', ensureAuthenticated, requirePasswordChange, staffRegistrationRoutes); // approve Teacher / HOD registrations
 router.use('/enquiries', enquiriesRoutes); // POST is public (rate limited); reading needs a login (see the routes file)
+router.use('/enquiry-contacts', enquiryContactsRoutes); // GET is public (active rows); changes need the enquiryContacts permission
 router.use('/website', buildWebsiteRouter());
 router.use('/public-catalog', buildPublicCatalogRouter()); // public departments + programmes
 

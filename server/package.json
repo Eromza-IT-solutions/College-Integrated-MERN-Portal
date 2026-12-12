@@ -23,6 +23,7 @@
     "seed:timetable": "node scripts/seed-sample-timetable.js",
     "seed:permissions": "node scripts/seed-permissions.js",
     "job:admission-deadlines": "node scripts/run-admission-deadlines.js",
+    "migrate:admission-files": "node scripts/migrate-admission-files-to-gridfs.js",
     "job:payment-reconciliation": "node scripts/run-payment-reconciliation.js",
     "migrate:data-integrity": "node scripts/migrate-data-integrity.js",
     "verify:migration-dryrun": "node scripts/run-migration-dryrun.js",
@@ -45,6 +46,8 @@
     "backup": "node scripts/backup-database.js",
     "restore": "node scripts/restore-database.js",
     "import:public-documents": "node scripts/import-public-documents.js",
+    "import:enquiry-contacts": "node scripts/import-enquiry-contacts.js",
+    "migrate:subject-electives": "node scripts/migrate-subject-electives.js",
     "seed:audit-logs": "node scripts/seed-sample-audit-logs.js",
     "create-super-admin": "node scripts/create-super-admin.js"
   },

@@ -36,6 +36,12 @@ describe('app', () => {
 
     const blocked = await request(app).get('/api/v1/health').set('Origin', 'https://evil.example')
     expect(blocked.headers['access-control-allow-origin']).toBeUndefined()
+  it('enquiry and enquiry-contact staff routes are mounted and need a login', async () => {
+    for (const path of ['/api/v1/enquiries', '/api/v1/enquiry-contacts/manage']) {
+      const res = await request(app).get(path)
+      expect(res.status).toBe(401)
+    }
+    expect((await request(app).post('/api/v1/enquiry-contacts').send({})).status).toBe(401)
   })
 
   it('security headers are set', async () => {

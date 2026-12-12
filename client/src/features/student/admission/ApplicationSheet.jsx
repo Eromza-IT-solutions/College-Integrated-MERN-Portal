@@ -3,21 +3,36 @@ import { fmt, useAdmission } from "./AdmissionShared";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-/** Sections shown on the printed form (photo & signature are placed separately). */
-function sections(values) {
-  return sheetRows(values)
-    .filter((s) => s.id !== "photo")
-    .map((s) => ({ ...s, files: s.files.map(([l, f]) => [l, f ? `Uploaded (${f.name})` : "Not uploaded"]) }));
+const REVIEW = { pending: "pending verification", verified: "verified", rejected: "rejected" };
+
+// "Uploaded (file.pdf) — verified", with the office's reason when a document was rejected.
+function fileText(f) {
+  if (!f) return "Not uploaded";
+  const state = REVIEW[f.status];
+  const note = f.status === "rejected" && f.reviewNote ? `: ${f.reviewNote}` : "";
+  return `Uploaded (${f.name})${state ? ` — ${state}${note}` : ""}`;
 }
+
+/**
+ * Sections shown on the printed form (photo & signature are placed separately).
+ * `rules` are the document rules of this application (defaults to the applicant's own form).
+ */
+function sections(values, rules) {
+  return sheetRows(values, rules)
+    .filter((s) => s.id !== "photo")
+    .map((s) => ({ ...s, files: s.files.map(([l, f]) => [l, fileText(f)]) }));
+}
+
+const submittedText = (on) => (on ? fmt(new Date(on)) : "—");
 
 export function fileName(application) {
   return `Admission-Form-${application.ref || application.id || "application"}.pdf`;
 }
 
 /** A self-contained HTML copy of the form, used by the Download page. */
-export function buildHtml(application, academicYear) {
+export function buildHtml(application, academicYear, rules) {
   const v = application.values;
-  const body = sections(v)
+  const body = sections(v, rules)
     .map((s, i) => `<h4>${i + 1}. ${esc(s.title)}</h4><table>${[...s.rows, ...s.files]
       .map(([l, val]) => `<tr><td>${esc(l)}</td><td>${esc(val)}</td></tr>`).join("")}</table>`)
     .join("");
@@ -32,11 +47,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{border:1px solid #d0
 @media print{body{margin:0}}</style></head><body>
 <div class="h"><div><small>M.C.E. SOCIETY'S</small><h1>Abeda Inamdar Senior College</h1>
 <p>Admission Application Form · Academic Year ${esc(academicYear)}</p>
-<p><b>Application No.:</b> ${esc(application.ref)}</p><p><b>Submitted on:</b> ${esc(fmt(new Date(application.submittedOn)))}</p>
+<p><b>Application No.:</b> ${esc(application.ref)}</p><p><b>Submitted on:</b> ${esc(submittedText(application.submittedOn))}</p>
 <p><b>Class:</b> ${esc(v.class)}</p></div>
-${v.photo ? `<img src="${esc(v.photo.data)}" alt="Student photo">` : `<div class="ph"></div>`}</div>
+${v.photo?.data ? `<img src="${esc(v.photo.data)}" alt="Student photo">` : `<div class="ph"></div>`}</div>
 ${body}
-<div class="s"><div>Date</div><div>${v.signature ? `<img src="${esc(v.signature.data)}" alt="">` : ""}Student's signature</div></div>
+<div class="s"><div>Date</div><div>${v.signature?.data ? `<img src="${esc(v.signature.data)}" alt="">` : ""}Student's signature</div></div>
 </body></html>`;
 }
 
@@ -52,10 +67,10 @@ export default function ApplicationSheet({ application }) {
           <h2>Abeda Inamdar Senior College</h2>
           <p>Admission Application Form · Academic Year {academicYear}</p>
           <p><b>Application No.:</b> {application.ref}</p>
-          <p><b>Submitted on:</b> {fmt(new Date(application.submittedOn))}</p>
+          <p><b>Submitted on:</b> {submittedText(application.submittedOn)}</p>
           <p><b>Class:</b> {v.class}</p>
         </div>
-        {v.photo ? <img className="sheet-photo" src={v.photo.data} alt="Student" /> : <div className="sheet-photo">Paste<br />photo here</div>}
+        {v.photo?.data ? <img className="sheet-photo" src={v.photo.data} alt="Student" /> : <div className="sheet-photo">Paste<br />photo here</div>}
       </header>
 
       {sections(v).map((s, i) => (
@@ -73,7 +88,7 @@ export default function ApplicationSheet({ application }) {
 
       <footer className="sheet-sign">
         <div>Date</div>
-        <div>{v.signature && <img src={v.signature.data} alt="" />}Student's signature</div>
+        <div>{v.signature?.data && <img src={v.signature.data} alt="" />}Student's signature</div>
       </footer>
     </article>
   );

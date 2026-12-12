@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck } from "lucide-react";
 import { useNotifications } from "../../hooks/useNotifications";
 
@@ -9,12 +10,21 @@ export default function NotificationBell({ renderTrigger }) {
   const [open, setOpen] = useState(false);
   // The signed-in user's own notifications (GET /notifications); "Mark all as read" is saved on the server.
   const feed = useNotifications({ unreadOnly: false });
-  const notifications = feed.items.slice(0, 8).map((item) => ({ id: item.id, title: item.title, detail: item.message, time: item.time, unread: !item.read }));
+  const notifications = feed.items.slice(0, 8).map((item) => ({ id: item.id, title: item.title, detail: item.message, time: item.time, unread: !item.read, link: item.link }));
+  const navigate = useNavigate();
   const menuRef = useRef(null);
   const unreadCount = feed.unread;
 
   const markAllAsRead = () => {
     feed.markAllRead().catch(() => {});
+  };
+
+  // A notification with an in-portal link (e.g. a new enquiry) opens that page and is marked read.
+  const openNotification = (item) => {
+    if (!item.link?.startsWith("/")) return;
+    if (item.unread) feed.markRead(item.id).catch(() => {});
+    setOpen(false);
+    navigate(item.link);
   };
 
   useEffect(() => {
@@ -71,7 +81,15 @@ export default function NotificationBell({ renderTrigger }) {
             {notifications.map((item) => (
               <div
                 key={item.id}
-                className="flex gap-3 border-b border-eromza-border/80 px-4 py-3 last:border-0 hover:bg-eromza-bg/60"
+                {...(item.link?.startsWith("/")
+                  ? {
+                      role: "button",
+                      tabIndex: 0,
+                      onClick: () => openNotification(item),
+                      onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openNotification(item); } },
+                    }
+                  : {})}
+                className={`flex gap-3 border-b border-eromza-border/80 px-4 py-3 last:border-0 hover:bg-eromza-bg/60 ${item.link?.startsWith("/") ? "cursor-pointer" : ""}`}
               >
                 <span
                   className={`mt-1 h-2 w-2 shrink-0 rounded-full ${

@@ -27,6 +27,8 @@ import {
   Users,
   Wallet,
   RotateCcw,
+  Inbox,
+  PhoneCall,
 } from "lucide-react";
 
 export const navigationByRole = Object.freeze({
@@ -38,6 +40,7 @@ export const navigationByRole = Object.freeze({
     { label: "Audit Logs", to: "/super-admin/audit-logs", icon: ScrollText },
     { label: "Academic Data", to: "/super-admin/academic-data", icon: BookOpen },
     { label: "System Settings", to: "/super-admin/settings", icon: Settings },
+    { label: "Enquiries", to: "/super-admin/enquiries", icon: Inbox },
   ],
   websiteAdmin: [
     { label: "Dashboard", to: "/website-admin/dashboard", icon: LayoutDashboard },
@@ -49,6 +52,8 @@ export const navigationByRole = Object.freeze({
     { label: "Section PDF Library", to: "/website-admin/documents", icon: FileDown },
     { label: "Notices & Announcements", to: "/website-admin/notices", icon: Megaphone },
     { label: "University Toppers", to: "/website-admin/toppers", icon: Award },
+    { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts", icon: PhoneCall },
+    { label: "Enquiries", to: "/website-admin/enquiries", icon: Inbox },
   ],
   admissionAdmin: [
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard },
@@ -78,6 +83,7 @@ export const navigationByRole = Object.freeze({
         { label: "Marks Approval", to: "/hod/marks", icon: ClipboardCheck },
     { label: "Leave Approval", to: "/hod/leave", icon: CalendarX },
     { label: "Timetable", to: "/hod/timetable", icon: CalendarClock },
+    { label: "Enquiries", to: "/hod/enquiries", icon: Inbox },
   ],
   teacher: [
   { label: "Dashboard", to: "/teacher/dashboard", icon: LayoutDashboard },

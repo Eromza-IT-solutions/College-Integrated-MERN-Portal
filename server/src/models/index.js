@@ -33,6 +33,7 @@ import './WebsiteContent.js';
 import './Assignment.js';
 import './DepartmentRecord.js';
 import './Enquiry.js';
+import './EnquiryContact.js';
 import './ExamDuty.js';
 import './FacultyAttendance.js';
 import './Leave.js';

@@ -405,6 +405,7 @@ paths:
     get:
       tags: [Admissions]
       summary: Get admission form options
+      description: Each program carries mainGroup (its faculty, or its department name when no faculty is recorded); the form shows it read-only.
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
@@ -513,6 +514,10 @@ paths:
     patch:
       tags: [Admissions]
       summary: Update application
+      description: >-
+        Saves a draft without the final checks. abcId is the one ABC ID / APAAR ID field; a non-empty value must be 12 digits.
+        subjects.mainGroup is derived from the program (400 if a different value is sent); subjects.nep, majorGroup and minorGroup
+        are not written here (use PUT /subjects).
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
@@ -530,6 +535,10 @@ paths:
     post:
       tags: [Admissions]
       summary: Submit application
+      description: >-
+        400 when a required field is missing (including abcId and, for FOREIGNER, N.R.I. and SAARC fees categories, the
+        full passport, which cannot be marked not applicable), when a compulsory major or at least one offered minor is missing,
+        or when a required document (photo and signature included) is not uploaded.
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
@@ -544,6 +553,7 @@ paths:
     put:
       tags: [Admissions]
       summary: Save application subject choices
+      description: Compulsory majors of the class (category major, isElective false) are always saved; a subject not offered for the class is refused with 400.
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
@@ -568,7 +578,8 @@ paths:
       tags: [Admissions]
       summary: Upload application document
       description: >-
-        JPG or PNG only, max 500 KB. The file extension, client MIME type and actual bytes must agree.
+        JPG or PNG only (photo and signature: JPEG only), max 500 KB. The file extension, client MIME type and actual bytes must agree.
+        addressProof needs proofType (Light Bill, Aadhaar or Ration Card); other document types refuse it.
         Image dimensions are read from the bytes; photo must be 80x100 px and signature 80x50 px.
         SVG, archives, executables, PDFs, empty files and malformed images are rejected with 400.
       requestBody:
@@ -580,6 +591,7 @@ paths:
               required: [file, type]
               properties:
                 type: { type: string, description: 'One of the admission document types' }
+                proofType: { type: string, enum: [Light Bill, Aadhaar, Ration Card], description: 'Required for addressProof only' }
                 file: { type: string, format: binary }
       responses:
         '201': { $ref: '#/components/responses/Created' }
@@ -1789,23 +1801,68 @@ paths:
   /enquiries:
     get:
       tags: [Portal]
-      summary: List contact enquiries (Website Admin / Super Admin)
+      summary: List enquiries in the caller's scope (HOD - own department and section; Website Admin / Super Admin - all)
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
     post:
       tags: [Portal]
-      summary: Send a contact enquiry (public, rate limited)
+      summary: Send an enquiry (public, rate limited). Body - name, email, phone, departmentId (or "other"), programId?, message. Notifies the department HOD, or the Super/Website Admins when none is eligible. Returns referenceNumber and createdAt only.
       security: []
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '201': { $ref: '#/components/responses/Created' }
         default: { $ref: '#/components/responses/DefaultError' }
+  /enquiries/options:
+    get:
+      tags: [Portal]
+      summary: Active departments and programmes for the public enquiry form (public, read-only)
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
   /enquiries/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Portal]
+      summary: One enquiry in the caller's scope (404 outside it)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
     patch:
       tags: [Portal]
-      summary: Update enquiry status
+      summary: Update enquiry status and/or add an internal note (caller's scope only)
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /enquiry-contacts:
+    get:
+      tags: [Website]
+      summary: Active rows of the Contact page Course / In-charge / Contact table (public)
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Website]
+      summary: Add a contact row (Website Admin / Super Admin)
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /enquiry-contacts/manage:
+    get:
+      tags: [Website]
+      summary: Every contact row including inactive ones (Website Admin / Super Admin)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /enquiry-contacts/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Website]
+      summary: Edit a contact row or activate / deactivate it (Website Admin / Super Admin)
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }

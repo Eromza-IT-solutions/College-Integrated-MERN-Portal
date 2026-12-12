@@ -18,7 +18,7 @@ import Counter from '../src/models/Counter.js';
 import { clearPermissionCache } from '../src/services/permissionService.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import admissionRoutes from '../src/modules/admission/admission.routes.js';
-import { pngBuffer } from './helpers/testImages.js';
+import { pngBuffer, jpegBuffer } from './helpers/testImages.js';
 import { hashMobile } from '../src/utils/blindIndex.js';
 
 const matrix = JSON.parse(readFileSync(new URL('../scripts/data/permission-matrix.json', import.meta.url), 'utf8'));
@@ -124,6 +124,7 @@ function completeFields() {
     divisionType: 'P.N.G.',
     feesCategory: 'PAYING',
     aadhaarNumber: '123412341234',
+    abcId: '444455556666',
     student: {
       surname: 'Shaikh',
       firstName: 'Aman',
@@ -170,7 +171,7 @@ function completeFields() {
       seatNo: 'S1',
       hasGap: false,
     },
-    subjects: { mainGroup: 'Science', majorGroup: 'Computer', minorGroup: 'Maths' },
+    subjects: { mainGroup: 'Science and Technology', majorGroup: 'Computer', minorGroup: 'Maths' },
   };
 }
 
@@ -211,6 +212,7 @@ function wireFakes() {
       _id: PROGRAM,
       name: 'B.Sc. Computer Science',
       code: 'BDPSCS',
+      faculty: 'Science and Technology',
       departmentId: id(),
       level: 'Undergraduate',
       durationYears: 3,
@@ -438,8 +440,114 @@ describe('admission API', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('draft');
     expect(res.body.data.student.fullName).toBe('New Name');
-    expect(res.body.data.subjects.mainGroup).toBe('Science');
-    expect(res.body.data.subjects.nep.major).toEqual([String(major)]);
+    expect(res.body.data.subjects.mainGroup).toBe('Science and Technology');
+    // Subjects are saved only through PUT /subjects (checked against the class), never through the form body.
+    expect(res.body.data.subjects.nep?.major || []).not.toContain(String(major));
+  });
+
+  test('the Main Group follows the class: another group is refused, the class group is stored', async () => {
+    const row = addApplication({ applicantUserId: applicantA, subjects: {} });
+
+    const wrong = await as('applicant', applicantA)
+      .patch(`/admissions/applications/${row._id}`)
+      .send({ subjects: { mainGroup: 'Commerce and Management' } });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.errors).toEqual([expect.objectContaining({ field: 'subjects.mainGroup' })]);
+
+    const none = await as('applicant', applicantA).patch(`/admissions/applications/${row._id}`).send({ student: { firstName: 'Aman' } });
+    expect(none.status).toBe(200);
+    expect(none.body.data.subjects.mainGroup).toBe('Science and Technology');
+
+    const options = await as('applicant', applicantA).get('/admissions/options');
+    expect(options.body.data.programs[0].mainGroup).toBe('Science and Technology');
+  });
+
+  test('the Major / Minor Groups text cannot be typed in through the form body', async () => {
+    const row = addApplication({ applicantUserId: applicantA });
+    const res = await as('applicant', applicantA)
+      .patch(`/admissions/applications/${row._id}`)
+      .send({ subjects: { majorGroup: 'Anything', minorGroup: 'Else' } });
+    expect(res.status).toBe(200);
+    expect(res.body.data.subjects.majorGroup).toBe('Computer');
+    expect(res.body.data.subjects.minorGroup).toBe('Maths');
+  });
+
+  test('the one ABC ID / APAAR ID field is required on submit, checked for 12 digits, and saved', async () => {
+    const row = addApplication({ applicantUserId: applicantA, abcId: undefined });
+    const missing = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.errors).toEqual(expect.arrayContaining([{ field: 'abcId', message: 'ABC ID / APAAR ID is required' }]));
+
+    const bad = await as('applicant', applicantA).patch(`/admissions/applications/${row._id}`).send({ abcId: '12AB' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.errors).toEqual([{ field: 'abcId', message: 'ABC ID / APAAR ID must be 12 digits' }]);
+
+    const saved = await as('applicant', applicantA).patch(`/admissions/applications/${row._id}`).send({ abcId: '210987654321' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.abcId).toBe('210987654321');
+    expect(saved.body.data.apaarId).toBeUndefined(); // there is no separate APAAR field
+    expect(saved.body.data.missingForSubmit).not.toContain('abcId');
+  });
+
+  test('an older application whose combined ID is not 12 digits still saves other changes', async () => {
+    const row = addApplication({ applicantUserId: applicantA, abcId: 'ABC-1234' });
+    const res = await as('applicant', applicantA).patch(`/admissions/applications/${row._id}`).send({ student: { firstName: 'Amaan' } });
+    expect(res.status).toBe(200);
+    expect(res.body.data.abcId).toBe('ABC-1234'); // kept, never overwritten
+    expect(res.body.data.missingForSubmit).not.toContain('abcId');
+  });
+
+  test.each(['FOREIGNER', 'N.R.I.', 'SAARC'])('a %s applicant cannot skip the passport details, even with "not applicable"', async (category) => {
+    const row = addApplication({ applicantUserId: applicantA, feesCategory: category, passport: { notApplicable: true } });
+    const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+    expect(res.status).toBe(400);
+    const fields = res.body.error.errors.map((e) => e.field);
+    expect(fields).toEqual(expect.arrayContaining(['passport.notApplicable', 'passport.number', 'passport.visaNo', 'passport.fsisId']));
+    expect(res.body.error.errors.find((e) => e.field === 'passport.notApplicable').message).toMatch(/foreign students/);
+    expect(applications[String(row._id)].status).toBe('draft');
+  });
+
+  test('a foreign applicant with every passport detail filled in passes the form check', async () => {
+    const day = new Date('2026-01-01');
+    const later = new Date('2030-01-01');
+    const row = addApplication({
+      applicantUserId: applicantA,
+      feesCategory: 'FOREIGNER',
+      passport: {
+        notApplicable: false, passportType: 'P', country: 'Other', countryCode: 'AF', number: 'P123', placeOfIssue: 'Kabul',
+        issueDate: day, expiryDate: later, visaNo: 'V1', visaNature: 'Student', visaIssuedAt: 'Kabul', visaEntries: 'Single',
+        visaIssueDate: day, visaExpiryDate: later, universityLetterNo: 'U1', universityLetterDate: day, universityIdNo: 'U2',
+        residencePermitNo: 'R1', residencePermitFrom: day, residencePermitTill: later, fsisId: 'F1',
+      },
+    });
+    const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+    // The form is complete; only the documents are still missing.
+    expect(res.status).toBe(400);
+    expect(res.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.photo' })]);
+  });
+
+  test('a PAYING applicant keeps "not applicable" for the passport', async () => {
+    const row = addApplication({ applicantUserId: applicantA, feesCategory: 'PAYING', passport: { notApplicable: true } });
+    const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+    expect(res.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.photo' })]);
+  });
+
+  test('submit checks the subjects: compulsory majors and at least one minor', async () => {
+    const core = { _id: id(), code: 'CS11MM', name: 'C Programming', category: 'major', isElective: false };
+    const minor = { _id: id(), code: 'ST11MN', name: 'Statistics', category: 'minor' };
+    Application.offeredSubjects = async () => ({ major: [core], minor: [minor] });
+    const row = addApplication({ applicantUserId: applicantA, subjects: { mainGroup: 'Science and Technology', nep: { major: [], minor: [] } } });
+
+    const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.errors).toEqual([
+      { field: 'subjects.nep.major', message: 'CS11MM C Programming is compulsory' },
+      { field: 'subjects.nep.minor', message: 'Choose at least one minor subject' },
+    ]);
+
+    applications[String(row._id)].subjects.nep = { major: [core._id], minor: [minor._id] };
+    const ok = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+    expect(ok.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.photo' })]);
   });
 
   test('a submitted application cannot be edited', async () => {
@@ -461,13 +569,26 @@ describe('admission API', () => {
     expect(res.body.error.errors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ field: 'student.surname' }),
-        expect.objectContaining({ field: 'subjects.mainGroup' }),
+        expect.objectContaining({ field: 'student.fullName' }),
       ])
     );
+    // The Main Group is not asked for: the server fills it in from the class.
+    expect(res.body.error.errors).not.toEqual(expect.arrayContaining([expect.objectContaining({ field: 'subjects.mainGroup' })]));
+  });
+
+  test('submit refuses a complete form while a required document is not uploaded', async () => {
+    const row = addApplication({ applicantUserId: applicantA });
+
+    const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.errors).toEqual([expect.objectContaining({ field: 'documents.photo' })]);
+    expect(applications[String(row._id)].status).toBe('draft');
   });
 
   test('submit assigns an application number and moves the form to submitted', async () => {
     const row = addApplication({ applicantUserId: applicantA });
+    await AdmissionDocument.create({ applicationId: row._id, type: 'photo', fileName: 'p.jpg', mimeType: 'image/jpeg', sizeBytes: 10, storageKey: 'admissions/x/p.jpg' });
 
     const res = await as('applicant', applicantA).post(`/admissions/applications/${row._id}/submit`);
 
@@ -521,27 +642,27 @@ describe('admission API', () => {
 
   test('the applicant uploads a verified document and the office verifies it', async () => {
     const row = addApplication({ applicantUserId: applicantA, status: 'draft' });
-    const image = pngBuffer(80, 100);
+    const image = jpegBuffer(80, 100);
 
     const uploaded = await as('applicant', applicantA)
       .post(`/admissions/applications/${row._id}/documents`)
       .field('type', 'photo')
       .attach('file', image, {
-        filename: 'photo.png',
-        contentType: 'image/png',
+        filename: 'photo.jpg',
+        contentType: 'image/jpeg',
       });
 
     expect(uploaded.status).toBe(201);
     expect(uploaded.body.data.type).toBe('photo');
-    expect(uploaded.body.data.mimeType).toBe('image/png');
+    expect(uploaded.body.data.mimeType).toBe('image/jpeg');
     expect(uploaded.body.data.width).toBe(80);
     expect(uploaded.body.data.height).toBe(100);
     await expect(fs.stat(path.join(uploadDir, uploaded.body.data.storageKey))).resolves.toBeTruthy();
 
     const download = await as('applicant', applicantA).get(`/admissions/documents/${uploaded.body.data._id}/download`);
     expect(download.status).toBe(200);
-    expect(download.headers['content-type']).toBe('image/png');
-    expect(download.headers['content-disposition']).toContain('photo.png');
+    expect(download.headers['content-type']).toBe('image/jpeg');
+    expect(download.headers['content-disposition']).toContain('photo.jpg');
     expect(download.body).toEqual(image);
 
     const otherApplicant = await as('applicant', applicantB).get(`/admissions/documents/${uploaded.body.data._id}/download`);
@@ -589,11 +710,57 @@ describe('admission API', () => {
     expect(oversized.status).toBe(400);
     expect(oversized.body.error.message).toContain('too large');
 
-    const wrongSize = await upload('photo', pngBuffer(10, 10), 'photo.png', 'image/png');
+    const wrongSize = await upload('photo', jpegBuffer(10, 10), 'photo.jpg', 'image/jpeg');
     expect(wrongSize.status).toBe(400);
     expect(wrongSize.body.error.message).toContain('80x100');
 
-    expect(documentsOf(addApplication({ applicantUserId: applicantA, status: 'draft' })._id)).toHaveLength(0);
+    // Photo and signature: JPEG / JPG only, exact pixel size, under 500 KB.
+    const pngPhoto = await upload('photo', pngBuffer(80, 100), 'photo.png', 'image/png');
+    expect(pngPhoto.status).toBe(400);
+    expect(pngPhoto.body.error.message).toContain('JPEG');
+    const pngSignature = await upload('signature', pngBuffer(80, 50), 'sign.png', 'image/png');
+    expect(pngSignature.status).toBe(400);
+    expect(pngSignature.body.error.message).toContain('JPEG');
+    const signatureSize = await upload('signature', jpegBuffer(80, 100), 'sign.jpg', 'image/jpeg');
+    expect(signatureSize.status).toBe(400);
+    expect(signatureSize.body.error.message).toContain('80x50');
+    const goodSignature = await upload('signature', jpegBuffer(80, 50), 'sign.jpg', 'image/jpeg');
+    expect(goodSignature.status).toBe(201);
+    expect(goodSignature.body.data).toMatchObject({ type: 'signature', mimeType: 'image/jpeg', width: 80, height: 50 });
+    // Other documents may still be PNG.
+    const pngMarksheet = await upload('marksheet10', pngBuffer(400, 300), 'ssc.png', 'image/png');
+    expect(pngMarksheet.status).toBe(201);
+  });
+
+  test('the Local Address Proof needs one of the three document types, and keeps it', async () => {
+    const row = addApplication({ applicantUserId: applicantA, status: 'draft' });
+    const send = (fields, type = 'addressProof') => {
+      const req = as('applicant', applicantA).post(`/admissions/applications/${row._id}/documents`).field('type', type);
+      for (const [k, v] of Object.entries(fields)) req.field(k, v);
+      return req.attach('file', jpegBuffer(300, 200), { filename: 'proof.jpg', contentType: 'image/jpeg' });
+    };
+
+    const none = await send({});
+    expect(none.status).toBe(400);
+    expect(none.body.error.errors).toEqual([expect.objectContaining({ field: 'proofType' })]);
+
+    const unknown = await send({ proofType: 'Passport' });
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.error.errors).toEqual([expect.objectContaining({ field: 'proofType' })]);
+
+    const otherDoc = await send({ proofType: 'Aadhaar' }, 'marksheet12');
+    expect(otherDoc.status).toBe(400);
+
+    const lightBill = await send({ proofType: 'Light Bill' });
+    expect(lightBill.status).toBe(201);
+    expect(lightBill.body.data.proofType).toBe('Light Bill');
+
+    // Replacing the file with another kind of proof updates the type on the same document.
+    const ration = await send({ proofType: 'Ration Card' });
+    expect(ration.status).toBe(201);
+    expect(ration.body.data._id).toBe(lightBill.body.data._id);
+    expect(ration.body.data.proofType).toBe('Ration Card');
+    expect(documentsOf(row._id)).toHaveLength(1);
   });
 
   test('the office creates a student only after admission', async () => {

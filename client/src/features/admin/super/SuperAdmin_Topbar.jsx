@@ -14,6 +14,7 @@ const PAGE_TITLES = {
   "/reports": "Reports & Analytics",
   "/audit-logs": "Audit Logs",
   "/academic-data": "Academic Data",
+  "/enquiries": "Student Enquiries",
 };
 
 export default function SuperAdmin_Topbar({

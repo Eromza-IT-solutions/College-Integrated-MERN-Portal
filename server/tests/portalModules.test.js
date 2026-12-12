@@ -70,7 +70,7 @@ afterAll(async () => {
 
 describe('contact enquiries', () => {
   test('anyone can send an enquiry and it is saved', async () => {
-    const res = await request(anonymous()).post('/enquiries').send({ name: 'Visitor', email: 'visitor@mail.test', phone: '9876543210', subject: 'Admissions', message: 'When do admissions open this year?' });
+    const res = await request(anonymous()).post('/enquiries').send({ name: 'Visitor', email: 'visitor@mail.test', phone: '9876543210', departmentId: 'other', message: 'When do admissions open this year?' });
     expect(res.status).toBe(201);
     expect(await Enquiry.countDocuments()).toBe(1);
   });

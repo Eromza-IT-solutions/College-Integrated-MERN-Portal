@@ -210,7 +210,7 @@ describe('FeeStructure with fee lines', () => {
 
 // ---------------------------------------------------------------------------------------------
 describe('required documents by category', () => {
-  const base = ['photo', 'marksheet10', 'marksheet12', 'originalLc', 'addressProof', 'aadhaar'];
+  const base = ['photo', 'signature', 'marksheet10', 'marksheet12', 'originalLc', 'aadhaar'];
 
   test('open category: the everyday set only', () => {
     expect(types(requiredDocuments({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }))).toEqual(base);
@@ -233,7 +233,7 @@ describe('required documents by category', () => {
   test.each(['N.R.I.', 'SAARC', 'FOREIGNER'])('%s needs the foreign student set and no Aadhaar', (cat) => {
     const list = types(requiredDocuments({ casteCategory: 'OPEN', feesCategory: cat }));
     expect(list).not.toContain('aadhaar');
-    expect(list).toEqual(expect.arrayContaining(['universityAdmissionLetter', 'passportVisa', 'residentialProof', 'policeRegistration', 'cForm', 'photo', 'marksheet12']));
+    expect(list).toEqual(expect.arrayContaining(['universityAdmissionLetter', 'passportVisa', 'residentialProof', 'policeRegistration', 'cForm', 'photo', 'signature', 'marksheet12']));
   });
   test('a document is never listed twice (income certificate for a reserved student on a gap)', () => {
     const list = types(requiredDocuments({ casteCategory: 'OBC', feesCategory: 'OTHER STATE', hasGap: true }));
@@ -286,17 +286,57 @@ describe('Application: Grantable division is for girls only', () => {
 describe('Application: subjects come from the Subject list', () => {
   const programId = id();
   const sub = (category, over = {}) => ({ _id: id(), code: `${category}-1`, name: category, category, programId, semester: 1, isActive: true, ...over });
-  let major; let aec; let app; let saved;
+  // `major` is an elective major (the applicant may leave it out); compulsory majors are tested on their own below.
+  let major; let aec; let extra; let app; let saved;
   beforeEach(() => {
-    major = sub('major'); aec = sub('aec');
+    major = sub('major', { isElective: true }); aec = sub('aec');
+    extra = [];
     app = new Application({ applicantUserId: id(), academicYearId: id(), programId, status: 'draft' });
     saved = null;
     app.save = async () => { saved = app; return app; };
     Subject.find = (f) => {
-      const all = [major, aec];
-      const ids = f._id.$in.map(String);
-      return q(all.filter((x) => ids.includes(String(x._id))));
+      const all = [major, aec, ...extra];
+      // chooseSubjects() looks the picks up by id, and offeredSubjects() lists the class's subjects.
+      if (f._id) {
+        const ids = f._id.$in.map(String);
+        return q(all.filter((x) => ids.includes(String(x._id))));
+      }
+      const offered = all.filter((x) => String(x.programId) === String(f.programId) && x.semester === f.semester && x.isActive === f.isActive);
+      return { sort: async () => offered };
     };
+  });
+
+  test('a compulsory major subject of the class is always saved, even when the request leaves it out', async () => {
+    const core = sub('major', { code: 'CORE11MM', name: 'Core' });
+    extra.push(core);
+    await app.chooseSubjects({ aec: [aec._id] });
+    expect(app.subjects.nep.major.map(String)).toEqual([String(core._id)]);
+    await app.chooseSubjects({});
+    expect(app.subjects.nep.major.map(String)).toEqual([String(core._id)]);
+    expect(app.subjects.majorGroup).toBe('Core');
+  });
+  test('the Major / Minor Groups text follows the chosen subjects', async () => {
+    const minor = sub('minor', { name: 'Statistics Minor' });
+    extra.push(minor);
+    await app.chooseSubjects({ major: [major._id], minor: [minor._id] });
+    expect(app.subjects.majorGroup).toBe('major');
+    expect(app.subjects.minorGroup).toBe('Statistics Minor');
+  });
+  test('subjectProblems: a missing compulsory major, no minor, or a subject no longer offered', async () => {
+    const core = sub('major', { code: 'CORE11MM', name: 'Core' });
+    const minor = sub('minor', { name: 'Stats' });
+    extra.push(core, minor);
+    app.set('subjects.nep', { major: [], minor: [] });
+    const fields = (list) => list.map((p) => p.field);
+    expect(fields(await app.subjectProblems())).toEqual(['subjects.nep.major', 'subjects.nep.minor']);
+    app.set('subjects.nep', { major: [core._id], minor: [minor._id] });
+    expect(await app.subjectProblems()).toEqual([]);
+    app.set('subjects.nep', { major: [core._id], minor: [minor._id], aec: [id()] });
+    expect(fields(await app.subjectProblems())).toEqual(['subjects.nep.aec']);
+  });
+  test('subjectProblems: a class without any subjects listed has nothing to check', async () => {
+    major.programId = id(); aec.programId = id();
+    expect(await app.subjectProblems()).toEqual([]);
   });
 
   test('valid picks are saved as ids under their groups; other groups are emptied', async () => {

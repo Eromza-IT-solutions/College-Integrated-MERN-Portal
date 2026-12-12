@@ -1,5 +1,6 @@
 import {
   DOCUMENT_TYPES as T, RESERVED_CASTE_CATEGORIES, CONCESSION_CASTE_CATEGORIES, FOREIGN_FEES_CATEGORIES, OTHER_STATE_FEES_CATEGORY,
+  DOCUMENT_LABELS, DOCUMENT_RULES,
 } from './constants.js';
 
 /**
@@ -13,7 +14,7 @@ import {
  *  - Economically weaker (EWS): concession form, income certificate, bank passbook, domicile.
  *  - Other state: migration certificate (PROPOSED: always, because the form does not say which board).
  *  - Foreign / SAARC / N.R.I.: university admission letter, passport and visa, residential proof, police registration, C-form.
- * The portal also takes a signature; it is allowed but not required.
+ * The portal also needs a scanned signature from everyone (required since 2026-12).
  */
 function requiredDocuments({ casteCategory, feesCategory, hasGap } = {}) {
   const out = [];
@@ -21,6 +22,7 @@ function requiredDocuments({ casteCategory, feesCategory, hasGap } = {}) {
   const foreign = FOREIGN_FEES_CATEGORIES.includes(feesCategory);
 
   add(T.PHOTO, 'everyone');
+  add(T.SIGNATURE, 'everyone');
   add(T.MARKSHEET_10, 'everyone');
   add(T.MARKSHEET_12, 'everyone');
   add(T.ORIGINAL_LC, 'everyone');
@@ -41,4 +43,38 @@ function requiredDocuments({ casteCategory, feesCategory, hasGap } = {}) {
   return out;
 }
 
-export { requiredDocuments };
+// Allowed online for everyone but never required: a local address proof, and the three forms that are
+// collected with the hard copy (see the list above).
+const OPTIONAL_FOR_EVERYONE = [T.ADDRESS_PROOF, T.ELIGIBILITY_FORM, T.ANTI_RAGING_FORM, T.UNDERTAKING_FORM];
+
+/**
+ * The full upload list for an application, in the order the form shows it: every required document, then the optional
+ * ones. This is the one list the applicant form, the verification screen and the server checks all use.
+ * Returns [{ type, label, required, why, image: { width, height } | null }].
+ */
+function documentChecklist(details = {}) {
+  const required = requiredDocuments(details);
+  const requiredTypes = new Set(required.map((d) => d.type));
+  const entry = (type, isRequired, why) => ({
+    type,
+    label: DOCUMENT_LABELS[type] || type,
+    required: isRequired,
+    why,
+    image: DOCUMENT_RULES.size[type] ? { ...DOCUMENT_RULES.size[type] } : null,
+  });
+  return [
+    ...required.map((d) => entry(d.type, true, d.why)),
+    ...OPTIONAL_FOR_EVERYONE.filter((type) => !requiredTypes.has(type)).map((type) => entry(type, false, 'optional')),
+  ];
+}
+
+/** The details of an application the document rules depend on. */
+function documentDetailsOf(application = {}) {
+  return {
+    casteCategory: application.student && application.student.casteCategory,
+    feesCategory: application.feesCategory,
+    hasGap: !!(application.lastExam && application.lastExam.hasGap),
+  };
+}
+
+export { requiredDocuments, documentChecklist, documentDetailsOf };

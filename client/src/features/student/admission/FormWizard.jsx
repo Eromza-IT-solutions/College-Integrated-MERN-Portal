@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Save, CheckCircle2, UploadCloud, Printer, Download, Eye, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Save, CheckCircle2, UploadCloud, Printer, Download, Eye, X, Crop } from "lucide-react";
 import {
-  STEPS, getValue, isDisabled, isRequired, optionsOf, stepFields, validateStep, validateAll, completion, sheetRows,
+  STEPS, CLASSES, OFFERED_SUBJECTS, SUBJECT_GROUP_LABELS, ADDRESS_PROOF_TYPES, NAME_PARTS, getValue, isDocField, isCompulsory, isDisabled,
+  isRequired, optionsOf, stepFields, validateStep, validateAll, completion, sheetRows, setDocumentRules, setOfferedSubjects, withCompulsory,
 } from "./AdmissionSchema";
-import { Card, Notice, Pill, useAdmission } from "./AdmissionShared";
+import { Card, Notice, useAdmission } from "./AdmissionShared";
+import ImageCropModal from "./ImageCropModal";
+import { croppedName, sourceProblem } from "./imageCrop";
+import { fetchDocumentRules, fetchOfferedSubjects } from "../../../services/admissionFormApi";
+
+const DOC_STATE = { pending: "Uploaded · waiting for verification", verified: "Verified by the admission office", rejected: "Rejected" };
 
 /* ------------------------------------------------------------------ */
 /* One form field                                                      */
@@ -13,12 +19,34 @@ function FileField({ fld, v, set, error, label }) {
   const val = v[fld.id];
   const input = useRef();
   const [msg, setMsg] = useState("");
+  const [crop, setCrop] = useState(null); // { source, name } while the crop window is open
 
-  // The college needs the photo at exactly 80 x 100 pixels and the signature at 80 x 50 (the server checks this too).
-  const SIZE = { photo: [80, 100], signature: [80, 50] }[fld.id];
+  // Exact pixel size where the server's rules ask for one (photo 80 x 100, signature 80 x 50; the server checks this too).
+  // Those pictures are cropped and resized in the browser first (see ImageCropModal).
+  const SIZE = fld.image ? [fld.image.width, fld.image.height] : null;
+  // The Local Address Proof says which document it is; the type is chosen before the file.
+  const isProof = fld.docType === "addressProof";
+  const proofType = v.addressProofType || "";
+
+  const openCrop = (source, name) => { setMsg(""); setCrop({ source, name }); };
+  const cropped = ({ blob, dataUrl }) => {
+    const name = croppedName(crop.name, fld.docType || "image");
+    const file = new File([blob], name, { type: "image/jpeg" });
+    set(fld.id, { name, size: Math.max(1, Math.round(blob.size / 1024)), data: dataUrl, file, source: crop.source, sourceName: crop.name });
+    setCrop(null);
+  };
 
   const pick = (file) => {
     if (!file) return;
+    if (SIZE) {
+      const problem = sourceProblem(file);
+      if (problem) return setMsg(problem);
+      const r = new FileReader();
+      r.onload = () => openCrop(r.result, file.name);
+      r.onerror = () => setMsg("This picture could not be read. Choose another one.");
+      r.readAsDataURL(file);
+      return;
+    }
     if (!/^image\/jpe?g$/.test(file.type)) return setMsg("Only JPEG / JPG files are accepted");
     if (file.size > 500 * 1024) return setMsg("File must be smaller than 500 KB");
     const r = new FileReader();
@@ -43,31 +71,118 @@ function FileField({ fld, v, set, error, label }) {
   };
 
   const problem = error || msg;
+  // Review state of a file already on the server (a newly chosen file replaces it and is reviewed again).
+  const review = val && !val.file && val.status ? DOC_STATE[val.status] : "";
   return (
     <div className={"field wide" + (problem ? " bad" : "")}>
+      {isProof && (
+        <div className="field" style={{ marginBottom: 4 }}>
+          <label htmlFor="f-addressProofType">Select Local Address Proof Document Type <span className="req" aria-hidden="true">*</span></label>
+          <select id="f-addressProofType" value={ADDRESS_PROOF_TYPES.includes(proofType) ? proofType : ""} onChange={(e) => set("addressProofType", e.target.value)}>
+            <option value="">Select</option>
+            {ADDRESS_PROOF_TYPES.map((o) => <option key={o}>{o}</option>)}
+          </select>
+          {!proofType && <small className="h">Select the document type before choosing the file</small>}
+        </div>
+      )}
       <span className="lbl">{label}</span>
       <div className="drop">
-        {val ? <img className="thumb" src={val.data} alt="" /> : <span className="thumb"><UploadCloud size={22} /></span>}
+        {val?.data ? <img className="thumb" src={val.data} alt="" /> : <span className="thumb"><UploadCloud size={22} /></span>}
         <div className="meta">
           <b>{val ? val.name : "No file chosen"}</b>
-          <small>{val ? `${val.size} KB` : "JPEG / JPG · under 500 KB"}</small>
+          <small>
+            {val ? `${val.size} KB` : `JPEG / JPG · under 500 KB${SIZE ? ` · exactly ${SIZE[0]} x ${SIZE[1]} px` : ""}`}
+            {review ? ` · ${review}${val.status === "rejected" && val.reviewNote ? `: ${val.reviewNote}` : ""}` : ""}
+          </small>
         </div>
-        <input ref={input} type="file" accept="image/jpeg" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = ""; }} />
-        <button type="button" id={`f-${fld.id}`} className="mini" onClick={() => input.current.click()}>{val ? "Replace" : "Choose file"}</button>
+        <input ref={input} type="file" accept={SIZE ? "image/jpeg,image/png" : "image/jpeg"} hidden aria-label={`Choose a file for ${fld.label}`} onChange={(e) => { pick(e.target.files[0]); e.target.value = ""; }} />
+        {val?.source && <button type="button" className="mini" aria-label={`Crop ${fld.label} again`} onClick={() => openCrop(val.source, val.sourceName)}><Crop size={14} /> Crop again</button>}
+        <button type="button" id={`f-${fld.id}`} className="mini" disabled={isProof && !proofType} onClick={() => input.current.click()}>{val ? "Replace" : "Choose file"}</button>
         {val && <button type="button" className="mini" aria-label={`Remove ${fld.label}`} onClick={() => set(fld.id, null)}><X size={14} /></button>}
       </div>
       {problem && <small className="e">{problem}</small>}
+      {crop && SIZE && (
+        <ImageCropModal
+          source={crop.source}
+          target={{ width: SIZE[0], height: SIZE[1] }}
+          title={`Crop ${fld.label.replace(/^Upload /, "")}`}
+          onCancel={() => setCrop(null)}
+          onDone={cropped}
+        />
+      )}
     </div>
   );
 }
 
-function Field({ fld, v, set, error }) {
+// Headings of the subject groups on this step: the majors are the "Major Groups", the minors the "Minor Groups".
+const GROUP_HEADINGS = { major: "Major Groups", minor: "Minor Groups" };
+
+/**
+ * The subjects of the chosen class, grouped by NEP category. Compulsory major subjects are always ticked and cannot be
+ * unticked; the applicant ticks the minor subjects (and any elective) they take.
+ */
+function SubjectsField({ fld, v, set, error, label, state }) {
+  const chosen = v.nep || {};
+  const groups = Object.keys(SUBJECT_GROUP_LABELS).filter((group) => OFFERED_SUBJECTS[group]?.length);
+  const toggle = (group, subject) => {
+    if (isCompulsory(group, subject)) return; // compulsory: always part of the choice
+    const id = String(subject._id || subject.id);
+    const list = chosen[group] || [];
+    const next = list.some((s) => s.id === id)
+      ? list.filter((s) => s.id !== id)
+      : [...list, { id, code: subject.code, name: subject.name }];
+    set(fld.id, { ...chosen, [group]: next });
+  };
+  return (
+    <div className={"field wide" + (error ? " bad" : "")}>
+      <span className="lbl" id={`f-${fld.id}`} tabIndex={-1}>{label}</span>
+      {state === "loading" && <small className="h">Loading the subjects of this class…</small>}
+      {state === "error" && <small className="e">The subject list could not be loaded. Check your connection and choose the class again.</small>}
+      {state === "ready" && !groups.length && (
+        <small className="h">{v.class ? "No subjects are listed for this class yet. The admission office will assign them." : "Select your class first"}</small>
+      )}
+      {state === "ready" && groups.length > 0 && !OFFERED_SUBJECTS.major?.length && (
+        <small className="h">No major subjects are listed for this class yet. The admission office will assign them.</small>
+      )}
+      {groups.map((group) => (
+        <div key={group} role="group" aria-label={GROUP_HEADINGS[group] || SUBJECT_GROUP_LABELS[group]} style={{ marginTop: 8 }}>
+          <small className="h" style={{ display: "block", fontWeight: 600 }}>
+            {GROUP_HEADINGS[group] || SUBJECT_GROUP_LABELS[group]}
+            {group === "major" && " — compulsory subjects are included automatically"}
+            {group === "minor" && " — choose at least one"}
+          </small>
+          {OFFERED_SUBJECTS[group].map((subject) => {
+            const id = String(subject._id || subject.id);
+            const locked = isCompulsory(group, subject);
+            return (
+              <label key={id} className={"check" + (locked ? " disabled" : "")} title={locked ? "Compulsory subject of this class" : undefined}>
+                <input
+                  type="checkbox" disabled={locked}
+                  checked={locked || (chosen[group] || []).some((s) => s.id === id)}
+                  onChange={() => toggle(group, subject)}
+                />
+                {subject.code} – {subject.name}
+                {locked && <b style={{ marginLeft: "auto", fontSize: 11.5, color: "var(--green, #14753f)" }}>Compulsory</b>}
+                {!locked && subject.isElective && <span style={{ marginLeft: "auto", fontSize: 11.5, color: "var(--mut, #6b7392)" }}>Elective</span>}
+              </label>
+            );
+          })}
+        </div>
+      ))}
+      {error && <small className="e">{error}</small>}
+    </div>
+  );
+}
+
+function Field({ fld, v, set, error, subjectsState }) {
   const val = getValue(fld, v);
   const disabled = isDisabled(fld, v);
   const req = isRequired(fld, v);
   const id = `f-${fld.id}`;
   const cls = "field" + (fld.wide ? " wide" : "") + (error ? " bad" : "");
   const label = <>{fld.label} {req && <span className="req" aria-hidden="true">*</span>}</>;
+
+  if (fld.type === "nep") return <SubjectsField fld={fld} v={v} set={set} error={error} label={label} state={subjectsState} />;
 
   if (fld.type === "checkbox") {
     return (
@@ -120,7 +235,7 @@ function Field({ fld, v, set, error }) {
         inputMode={fld.inputMode} maxLength={fld.maxLength} autoComplete="off"
         onChange={(e) => set(fld.id, fld.inputMode === "numeric" ? e.target.value.replace(/\D/g, "") : e.target.value)}
       />
-      {error ? <small className="e">{error}</small> : fld.hint ? <small className="h">{fld.hint}</small> : null}
+      {error ? <small className="e">{error}</small> : fld.hintIf?.(v) || fld.hint ? <small className="h">{fld.hintIf?.(v) || fld.hint}</small> : null}
     </div>
   );
 }
@@ -130,18 +245,22 @@ function Field({ fld, v, set, error }) {
 /* ------------------------------------------------------------------ */
 
 export default function FormWizard({ mode = "fill" }) {
-  const { draft, setDraft, application, submitApplication, updateApplication, go } = useAdmission();
+  const { draft, setDraft, progress, saveDraft: saveDraftToServer, application, submitApplication, updateApplication, go } = useAdmission();
   const update = mode === "update";
 
+  // A saved draft opens on the step it was saved on (never past the review step).
+  const resume = (n) => (!update && Number.isInteger(n) ? Math.min(Math.max(n, 0), STEPS.length) : 0);
   const [v, setV] = useState(() => (update && application ? application.values : draft));
-  const [step, setStep] = useState(0);
-  const [max, setMax] = useState(0);
+  const [step, setStep] = useState(() => resume(progress?.step));
+  const [max, setMax] = useState(() => Math.max(resume(progress?.furthestStep), resume(progress?.step)));
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState("");
   const [agree, setAgree] = useState(false);
   const [agreeErr, setAgreeErr] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftOk, setDraftOk] = useState("");
   const [done, setDone] = useState(null);
   const top = useRef(null);
   const mounted = useRef(false);
@@ -156,6 +275,66 @@ export default function FormWizard({ mode = "fill" }) {
     if (mounted.current) top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     mounted.current = true;
   }, [step]);
+
+  // The documents to upload depend on the caste category, the fees category and a gap: ask the server's rules again
+  // whenever one of them changes. Files already chosen or uploaded are kept; fields that no longer apply are hidden.
+  const [rulesState, setRulesState] = useState("loading");
+  const hasGap = v?.gap ? v.gap !== "No Gap" : false;
+  useEffect(() => {
+    let live = true;
+    setRulesState("loading");
+    fetchDocumentRules({ casteCategory: v?.casteCategory, feesCategory: v?.feesCategory, hasGap })
+      .then((rules) => {
+        if (!live) return;
+        setDocumentRules(rules);
+        setRulesState("ready");
+      })
+      .catch(() => live && setRulesState("error"));
+    return () => { live = false; };
+  }, [v?.casteCategory, v?.feesCategory, hasGap]);
+
+  // The subjects offered for the chosen class (first semester), from the server's subject list.
+  const [subjectsState, setSubjectsState] = useState("ready");
+  const [subjectsFor, setSubjectsFor] = useState(""); // the class whose subject list OFFERED_SUBJECTS holds
+  const classId = CLASSES.find((c) => c.name === v?.class)?.id || "";
+  useEffect(() => {
+    let live = true;
+    setSubjectsFor("");
+    if (!classId) {
+      setOfferedSubjects({});
+      setSubjectsState("ready");
+      return undefined;
+    }
+    setSubjectsState("loading");
+    fetchOfferedSubjects(classId)
+      .then((groups) => {
+        if (!live) return;
+        setOfferedSubjects(groups);
+        setSubjectsFor(classId);
+        setSubjectsState("ready");
+      })
+      .catch(() => {
+        if (!live) return;
+        setOfferedSubjects({});
+        setSubjectsState("error");
+      });
+    return () => { live = false; };
+  }, [classId]);
+
+  // The compulsory major subjects of the class (every active major that is not an elective, from the server's Subject
+  // list) are always part of the choice: added as soon as the class's subjects load, and they cannot be unticked.
+  // Electives, minors and the other groups stay the applicant's choice; a reopened form keeps its saved picks.
+  useEffect(() => {
+    if (!classId || subjectsFor !== classId || subjectsState !== "ready") return;
+    setV((p) => {
+      const next = withCompulsory(p.nep || {});
+      return (next.major || []).length === (p.nep?.major || []).length ? p : { ...p, nep: next };
+    });
+  }, [classId, subjectsFor, subjectsState]);
+
+  // A submitted form under review is locked: only its documents can still be replaced (the server enforces the same).
+  // Its other answers are not checked again here; a missing answer is corrected when the office returns the form.
+  const locked = update && !!application && !application.isEditable;
 
   /* ---- guards ---- */
   if (!done && !busy && !update && application) {
@@ -222,6 +401,12 @@ export default function FormWizard({ mode = "fill" }) {
         if (n.minorGroup === val) n.minorGroup = "";
       }
       if (id === "majorGroup" && n.minorGroup === val) n.minorGroup = "";
+      // A new class has its own Main Group and subjects.
+      if (id === "class") { n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; n.nep = {}; }
+      // The full name is built again from the name parts and format; typing in it keeps the applicant's correction
+      // (emptying it goes back to the generated name).
+      if (NAME_PARTS.includes(id)) n.fullNameEdited = false;
+      if (id === "fullName") n.fullNameEdited = String(val ?? "").trim() !== "";
       return n;
     });
     setErrors((e) => (e[id] ? { ...e, [id]: undefined } : e));
@@ -233,8 +418,20 @@ export default function FormWizard({ mode = "fill" }) {
     if (first) setTimeout(() => document.getElementById(`f-${first}`)?.focus(), 50);
   };
 
+  // The document steps cannot be checked until the server's document list has arrived.
+  const rulesProblem = () => {
+    if (rulesState === "ready") return "";
+    return rulesState === "loading"
+      ? "The list of documents to upload is still loading. Please wait a moment."
+      : "The list of documents to upload could not be loaded. Check your connection and try again.";
+  };
+
+  // The steps that are checked: all of them, or only the document steps of a locked form under review.
+  const checked = (s) => !locked || !!s.docs;
+
   const next = () => {
-    const er = validateStep(STEPS[step], v);
+    if (STEPS[step].docs && rulesProblem()) return setNotice(rulesProblem());
+    const er = checked(STEPS[step]) ? validateStep(STEPS[step], v) : {};
     setErrors((p) => ({ ...p, ...er }));
     const n = Object.keys(er).length;
     if (n) {
@@ -252,17 +449,37 @@ export default function FormWizard({ mode = "fill" }) {
     setStep(i);
   };
 
-  const saveDraft = () => {
-    setDraft(v);
-    setSavedAt(new Date());
+  // Saves everything filled in so far on the server (status stays "draft"; nothing is checked or submitted).
+  const saveDraft = async () => {
+    if (savingDraft) return;
+    setSavingDraft(true);
+    setDraftOk("");
+    try {
+      const saved = await saveDraftToServer(v, { step, furthestStep: max });
+      // Keep what the applicant typed; take the server's references for the uploaded files so they are not sent again.
+      setV((p) => {
+        const n = { ...p, aadhaarMasked: saved.aadhaarMasked || p.aadhaarMasked || "" };
+        for (const key of Object.keys(saved)) if (isDocField(key) && saved[key]) n[key] = saved[key];
+        return n;
+      });
+      setNotice("");
+      setSavedAt(new Date());
+      setDraftOk("Application draft saved successfully. You can sign out and continue later from this step.");
+    } catch (err) {
+      const fields = (err?.errors || err?.cause?.response?.data?.error?.errors || []).map((e) => e.field).filter(Boolean);
+      setNotice(`The draft could not be saved: ${err?.message || "please try again."}${fields.length ? ` (${fields.join(", ")})` : ""}`);
+    } finally {
+      setSavingDraft(false);
+    }
   };
 
   const submit = async () => {
-    const er = validateAll(v);
+    if (rulesProblem()) return setNotice(rulesProblem());
+    const er = locked ? STEPS.filter(checked).reduce((acc, s) => ({ ...acc, ...validateStep(s, v) }), {}) : validateAll(v);
     const n = Object.keys(er).length;
     if (n) {
       setErrors(er);
-      const si = STEPS.findIndex((s) => s.fields.some((x) => er[x.id]));
+      const si = STEPS.findIndex((s) => stepFields(s, v).some((x) => er[x.id]));
       setStep(si);
       setNotice(`${n} field${n > 1 ? "s need" : " needs"} attention before you can submit.`);
       return focusFirst(er);
@@ -307,6 +524,7 @@ export default function FormWizard({ mode = "fill" }) {
       </div>
 
       {notice && <div style={{ marginTop: 14 }}><Notice tone="bad" onClose={() => setNotice("")}>{notice}</Notice></div>}
+      {draftOk && !notice && <div style={{ marginTop: 14 }}><Notice tone="ok" onClose={() => setDraftOk("")}>{draftOk}</Notice></div>}
 
       {step < REVIEW ? (
         <>
@@ -314,9 +532,10 @@ export default function FormWizard({ mode = "fill" }) {
           <p className="lead" style={{ margin: "4px 0 0" }}>Fields marked <span style={{ color: "#9b1230" }}>*</span> are required.</p>
           <div className="fields">
             {stepFields(cur, v).map((fld) => (
-              <Field key={fld.id} fld={fld} v={v} set={set} error={errors[fld.id]} />
+              <Field key={fld.id} fld={fld} v={v} set={set} error={errors[fld.id]} subjectsState={subjectsState} />
             ))}
           </div>
+          {cur.docs && rulesState !== "ready" && <p className="lead" style={{ marginTop: 12 }}>{rulesProblem()}</p>}
         </>
       ) : (
         <>
@@ -355,7 +574,7 @@ export default function FormWizard({ mode = "fill" }) {
           {!update && (
             <>
               {savedAt && <span className="saved"><CheckCircle2 size={14} /> Draft saved {savedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>}
-              <button type="button" className="btn ghost" onClick={saveDraft}><Save size={15} /> Save draft</button>
+              <button type="button" className="btn ghost" onClick={saveDraft} disabled={savingDraft || busy}><Save size={15} /> {savingDraft ? "Saving…" : "Save draft"}</button>
             </>
           )}
           {step < REVIEW ? (

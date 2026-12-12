@@ -128,6 +128,18 @@ export const DOCUMENT_TYPES = Object.freeze({
   "POLICE_REGISTRATION": "policeRegistration", "C_FORM": "cForm",
 });
 export const DOCUMENT_TYPES_VALUES = Object.values(DOCUMENT_TYPES);
+// How each document is named on the applicant form, the verification screen and the printed form.
+export const DOCUMENT_LABELS = Object.freeze({
+  aadhaar: 'Aadhaar Card', addressProof: 'Local Address Proof', originalLc: 'Original Leaving Certificate (L.C.)',
+  marksheet10: 'Mark Sheet (10th)', marksheet12: 'Mark Sheet (12th)', photo: 'Passport Size Photo', signature: 'Scanned Signature',
+  eligibilityForm: 'Eligibility Form', antiRagingForm: 'Anti-Ragging Form', undertakingForm: 'Undertaking Form',
+  gapCertificate: 'Gap Certificate / Affidavit', concessionForm: 'Concession Form', incomeCertificate: 'Income Certificate',
+  bankPassbook: 'Bank Passbook', domicileCertificate: 'Domicile Certificate', scholarshipForm: 'Scholarship Form',
+  casteCertificate: 'Caste Certificate', casteValidityCertificate: 'Caste Validity Certificate',
+  migrationCertificate: 'Migration Certificate', universityAdmissionLetter: 'University Admission Letter',
+  passportVisa: 'Passport & Visa', residentialProof: 'Residential Proof', policeRegistration: 'Police Registration',
+  cForm: 'C-Form',
+});
 export const DOCUMENT_STATUS = Object.freeze({"PENDING": "pending", "VERIFIED": "verified", "REJECTED": "rejected"});
 export const DOCUMENT_STATUS_VALUES = Object.values(DOCUMENT_STATUS);
 
@@ -141,6 +153,13 @@ export const CONCESSION_CASTE_CATEGORIES = Object.freeze(["EWS"]);
 // Fees categories that are foreign students (SAARC / N.R.I. / foreign countries on the college list).
 export const FOREIGN_FEES_CATEGORIES = Object.freeze(["N.R.I.", "SAARC", "FOREIGNER"]);
 export const OTHER_STATE_FEES_CATEGORY = "OTHER STATE";
+// Fees categories whose applicants must fill in the passport details: the "not applicable" box is not allowed for them.
+// The same categories as the foreign-student document rules (FOREIGN_FEES_CATEGORIES).
+export const PASSPORT_REQUIRED_FEES_CATEGORIES = FOREIGN_FEES_CATEGORIES;
+// The kind of document uploaded as the Local Address Proof (chosen on the form before the upload).
+export const ADDRESS_PROOF_TYPES = Object.freeze(["Light Bill", "Aadhaar", "Ration Card"]);
+// The photo and the signature must be JPEG / JPG; the other documents may also be PNG.
+export const JPEG_ONLY_DOCUMENT_TYPES = Object.freeze(["photo", "signature"]);
 // Admission timings from the college "Admission Procedure": a form is reviewed within 4 days, the fee is due within 3 days of
 // approval, and the hard copy within 3 days of payment. PM J&K scholarship students pay no fee.
 export const ADMISSION_RULES = Object.freeze({ reviewDays: 4, feeDueDays: 3, hardCopyDueDays: 3 });
@@ -282,9 +301,14 @@ export const DEPARTMENT_RECORD_KIND = Object.freeze({ FACILITY: 'facility', ACTI
 export const DEPARTMENT_RECORD_KIND_VALUES = Object.values(DEPARTMENT_RECORD_KIND);
 export const DEPARTMENT_RECORD_STATUS = Object.freeze({ DRAFT: 'draft', IN_REVIEW: 'inReview', ACTIVE: 'active', PUBLISHED: 'published', ARCHIVED: 'archived' });
 export const DEPARTMENT_RECORD_STATUS_VALUES = Object.values(DEPARTMENT_RECORD_STATUS);
-export const NOTIFICATION_CATEGORY_VALUES = Object.freeze(['general', 'admission', 'document', 'payment', 'exam', 'result', 'leave', 'duty']);
-export const ENQUIRY_STATUS = Object.freeze({ NEW: 'new', IN_PROGRESS: 'inProgress', RESOLVED: 'resolved' });
+export const NOTIFICATION_CATEGORY_VALUES = Object.freeze(['general', 'admission', 'document', 'payment', 'exam', 'result', 'leave', 'duty', 'enquiry']);
+// Public enquiry form. "assigned": an approved HOD was notified. "needsAssignment": no eligible HOD (or the
+// visitor chose Other), so the Super Admins and Website Admins were notified instead. "new" is kept for old rows.
+export const ENQUIRY_STATUS = Object.freeze({ NEW: 'new', ASSIGNED: 'assigned', NEEDS_ASSIGNMENT: 'needsAssignment', IN_PROGRESS: 'inProgress', RESOLVED: 'resolved' });
 export const ENQUIRY_STATUS_VALUES = Object.values(ENQUIRY_STATUS);
+// Who an enquiry was routed to: the department's HOD(s), or the fallback (Super Admins + Website Admins).
+export const ENQUIRY_ROUTING = Object.freeze({ HOD: 'hod', FALLBACK: 'fallback' });
+export const ENQUIRY_ROUTING_VALUES = Object.values(ENQUIRY_ROUTING);
 export const REVALUATION_STATUS = Object.freeze({ SUBMITTED: 'submitted', APPROVED: 'approved', REJECTED: 'rejected' });
 export const REVALUATION_STATUS_VALUES = Object.values(REVALUATION_STATUS);
 export const REVALUATION_FEE_PAISE = 50000; // ₹500 per subject (shown on the Revaluation page)

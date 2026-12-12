@@ -6,21 +6,44 @@ import { fetchPublicSiteSettings } from '../publicContent';
 import { API_BASE } from '../../../services/apiBase';
 
 /* ------------------------------ Page content ------------------------------ */
+import { useMemo, useState } from 'react';
+import { CheckCircle2, AlertCircle, Loader2, MessageCircle } from 'lucide-react';
+import { useApiData } from '../../../hooks/useApiData';
+import { apiErrorMessage, apiFieldErrors, apiStatus, fetchEnquiryContacts, fetchEnquiryOptions, submitEnquiry } from '../../../services/enquiryApi';
+
+/* ------------------------------ Page content ------------------------------ */
+const IGNOU_CONTACT = { name: 'Dr Ibrahim Jahagirdar', phone: '9209194303' };
+const ADMISSION_HOURS = '10:00 AM to 05:00 PM';
+const WHATSAPP_NUMBER = '919209194303'; // country code + number, no "+" (change if needed)
 
 const TABS = [
   { key: 'ug', label: 'Undergraduate' },
   { key: 'pg', label: 'Post Graduate' },
 ];
 
-const EMPTY_FORM = { name: '', email: '', phone: '', subject: '', query: '' };
+const TAB_SECTION = { undergraduate: 'UG', postgraduate: 'PG' };
+const EMPTY_FORM = { name: '', email: '', phone: '', departmentId: '', programId: '', message: '', website: '' };
+const OTHER = 'other';
 
 // Everything that is not a postgraduate award is grouped as undergraduate.
 const isPostgraduate = (level) => /post|ph\.?\s?d|pg\s+diploma|doctoral/i.test(String(level ?? ''));
 
 /* ------------------------------ Course table ------------------------------ */
-function CourseTable({ rows, loading }) {
+// Rows come from the database (Website Admin > Enquiry Contacts); there is no built-in fallback list.
+function CourseTable({ rows, loading, error }) {
   if (loading) {
-    return <p className="py-10 text-center text-sm text-slate-500">Loading admission contacts…</p>;
+    return (
+      <p role="status" className="flex items-center justify-center gap-2 py-10 text-center text-sm text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading contact details…
+      </p>
+    );
+  }
+  if (error) {
+    return (
+      <p role="alert" className="py-10 text-center text-sm text-[#a8212f]">
+        Contact details could not be loaded right now. Please try again later or use the enquiry form.
+      </p>
+    );
   }
   if (rows.length === 0) {
     return <p className="py-10 text-center text-sm text-slate-500">Contact details will be available soon.</p>;
@@ -38,19 +61,17 @@ function CourseTable({ rows, loading }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={`${r.course}-${i}`} className={i % 2 === 0 ? 'bg-slate-50' : 'bg-[#14234b]/[0.05]'}>
-              <td className="border border-slate-200 px-3 py-2.5 align-top">{r.id}</td>
-              <td className="border border-slate-200 px-3 py-2.5 align-top">{r.course}</td>
+            <tr key={r.id} className={i % 2 === 0 ? 'bg-slate-50' : 'bg-[#14234b]/[0.05]'}>
+              <td className="border border-slate-200 px-3 py-2.5 align-top">{i + 1}</td>
+              <td className="border border-slate-200 px-3 py-2.5 align-top">{r.courseName}</td>
               <td className="border border-slate-200 px-3 py-2.5 align-top">
-                {r.incharge.length === 0 && <span className="text-slate-400">—</span>}
-                {r.incharge.map((n) => (
-                  <div key={n}>{n}</div>
+                {r.inCharges.map((n, k) => (
+                  <div key={`${n}-${k}`}>{n}</div>
                 ))}
               </td>
               <td className="border border-slate-200 px-3 py-2.5 align-top">
-                {r.contact.length === 0 && <span className="text-slate-400">—</span>}
-                {r.contact.map((c) => (
-                  <div key={c}>
+                {r.contacts.map((c, k) => (
+                  <div key={`${c}-${k}`}>
                     <a href={`tel:+91${c}`} className="hover:text-[#a8212f] hover:underline">
                       {c}
                     </a>
@@ -66,24 +87,33 @@ function CourseTable({ rows, loading }) {
 }
 
 /* ------------------------------ Enquiry form ------------------------------ */
-function EnquiryForm({ subjects }) {
+// Department first (from the academic departments in the database), then an optional course of that
+// department. The server decides which HOD is told; the browser only sends the ids the visitor chose.
+function EnquiryForm() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState({ type: 'idle', message: '' });
+  const options = useApiData(fetchEnquiryOptions);
+  const departments = options.data?.departments ?? [];
+  const programs = useMemo(
+    () => (options.data?.programs ?? []).filter((p) => p.departmentId === form.departmentId),
+    [options.data, form.departmentId],
+  );
 
   const onChange = (e) => {
     const { name, value } = e.target;
-    setForm((f) => ({ ...f, [name]: value }));
+    setForm((f) => ({ ...f, [name]: value, ...(name === 'departmentId' ? { programId: '' } : {}) }));
     setErrors((er) => ({ ...er, [name]: undefined }));
   };
 
   const validate = () => {
     const e = {};
-    if (!form.name.trim()) e.name = 'Enter your name.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Enter a valid email address.';
+    if (form.name.trim().length < 2) e.name = 'Enter your name.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email address.';
     if (!/^[6-9]\d{9}$/.test(form.phone.replace(/\s|-/g, ''))) e.phone = 'Enter a valid 10-digit mobile number.';
-    if (!form.subject) e.subject = 'Select a subject.';
-    if (!form.query.trim()) e.query = 'Tell us your issue or query.';
+    if (!form.departmentId) e.departmentId = 'Select a department.';
+    if (!form.message.trim()) e.message = 'Tell us your issue or query.';
+    else if (form.message.trim().length < 10) e.message = 'Please write at least 10 characters.';
     return e;
   };
 
@@ -95,21 +125,35 @@ function EnquiryForm({ subjects }) {
 
     setStatus({ type: 'loading', message: '' });
     try {
-      const res = await fetch(`${API_BASE}/enquiries`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, phone: form.phone.replace(/\s|-/g, '') }),
+      const saved = await submitEnquiry({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.replace(/\s|-/g, ''),
+        departmentId: form.departmentId,
+        ...(form.programId ? { programId: form.programId } : {}),
+        message: form.message.trim(),
+        ...(form.website ? { website: form.website } : {}),
       });
-      if (!res.ok) throw new Error();
       setForm(EMPTY_FORM);
-      setStatus({ type: 'success', message: 'Thank you! Your enquiry has been submitted. We will contact you soon.' });
-    } catch {
-      setStatus({ type: 'error', message: 'Could not submit your enquiry. Please try again or call us directly.' });
+      setStatus({
+        type: 'success',
+        message: `Thank you! Your enquiry has been submitted. Your reference number is ${saved.referenceNumber}. We will contact you soon.`,
+      });
+    } catch (err) {
+      const fieldErrors = apiFieldErrors(err);
+      if (Object.keys(fieldErrors).length) setErrors(fieldErrors);
+      const code = apiStatus(err);
+      const message =
+        code === 409 ? apiErrorMessage(err)
+        : code === 429 ? 'Too many enquiries were sent from this connection. Please try again later or call us directly.'
+        : code === 400 ? 'Please check the highlighted fields and try again.'
+        : 'Could not submit your enquiry. Please try again or call us directly.';
+      setStatus({ type: 'error', message });
     }
   };
 
   const field = (name) =>
-    `w-full rounded-md border bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/15 ${
+    `w-full rounded-md border bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/15 disabled:bg-slate-50 disabled:text-slate-400 ${
       errors[name] ? 'border-[#a8212f]' : 'border-slate-300'
     }`;
 
@@ -119,6 +163,8 @@ function EnquiryForm({ subjects }) {
         {errors[name]}
       </p>
     ) : null;
+
+  const chosenDepartment = form.departmentId && form.departmentId !== OTHER;
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -135,21 +181,47 @@ function EnquiryForm({ subjects }) {
         <Err name="phone" />
       </div>
       <div>
-        <select name="subject" value={form.subject} onChange={onChange} aria-label="Subject" aria-describedby="subject-error" className={field('subject')}>
-          <option value="">Select Subject</option>
-          {subjects.map((s) => (
-            <option key={s} value={s}>
-              {s}
+        <select name="departmentId" value={form.departmentId} onChange={onChange} aria-label="Department" aria-describedby="departmentId-error" className={field('departmentId')}>
+          <option value="">{options.loading ? 'Loading departments…' : 'Select Department'}</option>
+          {departments.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
             </option>
           ))}
-          <option value="Other">Other</option>
+          <option value={OTHER}>Other / General enquiry</option>
         </select>
-        <Err name="subject" />
+        <Err name="departmentId" />
+        {options.error && (
+          <p className="mt-1 text-xs text-slate-500">Departments could not be loaded. Choose “Other / General enquiry” or call us directly.</p>
+        )}
       </div>
       <div>
-        <textarea name="query" rows={5} value={form.query} onChange={onChange} placeholder="Enter your Issues/query" aria-label="Your issue or query" aria-describedby="query-error" className={field('query')} />
-        <Err name="query" />
+        <select
+          name="programId"
+          value={form.programId}
+          onChange={onChange}
+          disabled={!chosenDepartment || programs.length === 0}
+          aria-label="Course of interest (optional)"
+          aria-describedby="programId-error"
+          className={field('programId')}
+        >
+          <option value="">
+            {!chosenDepartment ? 'Select Course (choose a department first)' : programs.length ? 'Course of Interest (optional)' : 'No courses listed for this department'}
+          </option>
+          {programs.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <Err name="programId" />
       </div>
+      <div>
+        <textarea name="message" rows={5} value={form.message} onChange={onChange} placeholder="Enter your Issues/query" aria-label="Your issue or query" aria-describedby="message-error" className={field('message')} />
+        <Err name="message" />
+      </div>
+      {/* Honeypot: hidden from people, filled in only by bots. */}
+      <input name="website" value={form.website} onChange={onChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
 
       {status.type === 'success' && (
         <p role="status" className="flex items-start gap-2 rounded-md bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
@@ -272,7 +344,7 @@ export default function AdmissionEnquiry() {
               aria-labelledby={`tab-${tab}`}
               className="border border-slate-200 bg-slate-50/60 p-3 sm:p-5"
             >
-              <CourseTable rows={rows[tab] ?? []} loading={loading} />
+              <CourseTable rows={rows} loading={contacts.loading} error={contacts.error} />
             </div>
           </div>
         </section>
@@ -282,7 +354,7 @@ export default function AdmissionEnquiry() {
           <h1 id="enquiry-title" className="mb-5 text-center text-xl font-bold text-slate-800">
             Enquiry form
           </h1>
-          <EnquiryForm subjects={subjects} />
+          <EnquiryForm />
         </section>
       </div>
 

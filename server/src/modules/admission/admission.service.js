@@ -9,6 +9,7 @@ import AdmissionDocument from '../../models/AdmissionDocument.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import Program from '../../models/Program.js';
 import Subject from '../../models/Subject.js';
+import Department from '../../models/Department.js';
 import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope, scopeFilter } from '../../utils/scope.js';
@@ -20,14 +21,21 @@ import {
   ACADEMIC_YEAR_STATUS,
   APPLICATION_STATUS,
   APPLICATION_STATUS_VALUES as S_VALUES,
+  DOCUMENT_LABELS,
   DOCUMENT_RULES,
   DOCUMENT_STATUS,
+  DOCUMENT_TYPES,
+  JPEG_ONLY_DOCUMENT_TYPES,
   PAYMENT_PURPOSE,
   PAYMENT_STATUS,
   REFUND_STATUS,
+  SUBJECT_CATEGORIES,
 } from '../../utils/constants.js';
+import { documentChecklist, documentDetailsOf } from '../../utils/documentRules.js';
+import Subject from '../../models/Subject.js';
+import User from '../../models/User.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
-import { notify } from '../../services/notificationService.js';
+import { notifyApplicant } from '../../services/admissionNotifications.js';
 
 const FORM_ROOTS = [
   'admissionType',
@@ -40,6 +48,7 @@ const FORM_ROOTS = [
   'lastExam',
   'passport',
   'subjects',
+  'formProgress', // the step a draft was saved on (resume point), not a form answer
 ];
 
 const DOCUMENT_CHANGE_STATUSES = [
@@ -77,10 +86,53 @@ function pickFormFields(input, prefix = '') {
   return out;
 }
 
+// Never taken from the form body: the chosen subjects are saved only through chooseSubjects() (which checks them
+// against the class), the Major / Minor Groups text follows those subjects, and the Main Group follows the class.
+const DERIVED_PATHS = ['subjects.nep', 'subjects.majorGroup', 'subjects.minorGroup', 'subjects.mainGroup'];
+const isDerivedPath = (path) => DERIVED_PATHS.some((root) => path === root || path.startsWith(`${root}.`));
+
+// ABC ID / APAAR ID (one field): 12 digits when sent (an empty value clears it; submit then asks for it again).
+function checkIds(body = {}) {
+  const value = body.abcId;
+  if (value === undefined || value === null || value === '') return;
+  if (typeof value !== 'string' || !/^\d{12}$/.test(value.trim())) {
+    throw new AppError('Invalid request', 400, [{ field: 'abcId', message: 'ABC ID / APAAR ID must be 12 digits' }], 'VALIDATION_ERROR');
+  }
+}
+
 function applyForm(application, body) {
+  checkIds(body);
   for (const [path, value] of Object.entries(pickFormFields(body))) {
+    if (isDerivedPath(path)) continue;
     application.set(path, value);
   }
+}
+
+/**
+ * The Main Group of a class: its faculty (for example "Arts and Humanities" for B.A. English), or the name of its
+ * department when the program has no faculty recorded. null when neither is known.
+ */
+async function mainGroupOf(program) {
+  if (!program) return null;
+  if (program.faculty) return program.faculty;
+  if (!program.departmentId) return null;
+  const department = await Department.findById(program.departmentId).select('name').lean();
+  return (department && department.name) || null;
+}
+
+/**
+ * Sets the application's Main Group from its class. A Main Group sent by the browser must be the class's own:
+ * the applicant cannot choose another one.
+ */
+async function syncMainGroup(application, body = {}, program = null) {
+  const sent = body.subjects && typeof body.subjects === 'object' ? body.subjects.mainGroup : undefined;
+  const current = program || (await Program.findById(application.programId));
+  const derived = await mainGroupOf(current);
+  if (typeof sent === 'string' && sent.trim() && derived && sent.trim() !== derived) {
+    const message = `The Main Group of this class is "${derived}"`;
+    throw new AppError(message, 400, [{ field: 'subjects.mainGroup', message }], 'VALIDATION_ERROR');
+  }
+  if (derived) application.set('subjects.mainGroup', derived);
 }
 
 function assertDocumentsChangeable(application) {
@@ -123,9 +175,17 @@ async function getOptions() {
       .select('label startDate endDate status'),
     Program.find({ isActive: true })
       .sort({ name: 1 })
-      .select('name code level durationYears departmentId'),
+      .select('name code level durationYears departmentId faculty'),
   ]);
-  return { academicYears, programs };
+  // Each class with its Main Group (step 6 of the form shows it read-only; the server sets it the same way).
+  const departmentIds = [...new Set(programs.filter((p) => !p.faculty && p.departmentId).map((p) => String(p.departmentId)))];
+  const departments = departmentIds.length ? await Department.find({ _id: { $in: departmentIds } }).select('name').lean() : [];
+  const departmentName = new Map((departments || []).map((d) => [String(d._id), d.name]));
+  const withGroup = programs.map((p) => ({
+    ...(p.toObject ? p.toObject() : p),
+    mainGroup: p.faculty || departmentName.get(String(p.departmentId)) || null,
+  }));
+  return { academicYears, programs: withGroup };
 }
 
 async function listOfferedSubjects({ programId, yearOfStudy }) {
@@ -158,6 +218,7 @@ async function createApplication(req, body) {
     yearOfStudy: body.yearOfStudy,
   });
   applyForm(application, body);
+  await syncMainGroup(application, body, program);
   await application.save();
 
   await auditSafe(req, {
@@ -173,17 +234,48 @@ async function createApplication(req, body) {
   return detail(application);
 }
 
+/**
+ * A draft (never submitted) may move to another class of the same academic year: the subjects picked for the old
+ * class no longer apply, so they are cleared. Answers true when the class changed. Once submitted, the class is fixed.
+ */
+async function changeDraftProgram(application, programId) {
+  if (programId === undefined || programId === null || String(programId) === String(application.programId)) return false;
+  if (application.status !== APPLICATION_STATUS.DRAFT || application.applicationNumber) {
+    throw new AppError('The class cannot be changed after the application was submitted', 409);
+  }
+  if (!mongoose.isValidObjectId(programId)) throw new AppError('programId is not a valid id', 400);
+  const program = await Program.findById(programId);
+  if (!program || !program.isActive) throw new AppError('Program not found', 404);
+  if (!program.hasYear(application.yearOfStudy || 1)) {
+    throw new AppError(`Year ${application.yearOfStudy || 1} is not offered for this program`, 400);
+  }
+  const other = await Application.exists({
+    _id: { $ne: application._id },
+    applicantUserId: application.applicantUserId,
+    academicYearId: application.academicYearId,
+    programId: program._id,
+  });
+  if (other) throw new AppError('You already have an application for this class', 409);
+  application.programId = program._id;
+  application.set('subjects.nep', Object.fromEntries(SUBJECT_CATEGORIES.map((g) => [g, []])));
+  application.set('subjects.majorGroup', '');
+  application.set('subjects.minorGroup', '');
+  return true;
+}
+
 async function updateApplication(req, id, body) {
   const application = await loadApplication(req, id);
   application.assertEditable();
+  const programChanged = await changeDraftProgram(application, body.programId);
   applyForm(application, body);
+  await syncMainGroup(application, body);
   await application.save();
 
   await auditSafe(req, {
     action: 'applicationUpdated',
     entityType: 'application',
     entityId: application._id,
-    details: { fields: Object.keys(pickFormFields(body)) },
+    details: { fields: Object.keys(pickFormFields(body)), ...(programChanged ? { programId: String(application.programId) } : {}) },
   });
   return detail(application);
 }
@@ -460,45 +552,107 @@ async function feeSummary(req, query = {}) {
   };
 }
 
+/**
+ * The documents an applicant with these details must or may upload. The applicant form asks this while it is filled
+ * in (before anything is saved), so it shows exactly the upload fields the server will later require.
+ */
+function documentRules(query = {}) {
+  return {
+    documents: documentChecklist({
+      casteCategory: query.casteCategory,
+      feesCategory: query.feesCategory,
+      hasGap: query.hasGap === true || query.hasGap === 'true',
+    }),
+    upload: { mimeTypes: DOCUMENT_RULES.mimeTypes, maxBytes: DOCUMENT_RULES.maxBytes },
+  };
+}
+
+const idText = (value) => (value && value._id ? String(value._id) : value ? String(value) : null);
+
+/**
+ * The application with readable names next to the ids: the class (program), the academic year and the chosen
+ * subjects. The full application form (applicant print, admission office view and PDF) is built from this.
+ */
+async function withNames(application) {
+  const data = detail(application);
+  const chosen = (application.subjects && application.subjects.nep) || {};
+  const subjectIds = SUBJECT_CATEGORIES.flatMap((group) => (chosen[group] || []).map(idText)).filter(Boolean);
+  const [program, year, subjects] = await Promise.all([
+    Program.findById(application.programId).select('name code level').lean(),
+    AcademicYear.findById(application.academicYearId).select('label').lean(),
+    subjectIds.length ? Subject.find({ _id: { $in: subjectIds } }).select('code name category credits').lean() : [],
+  ]);
+  const byId = new Map((subjects || []).map((s) => [String(s._id), s]));
+  data.program = program ? { id: String(program._id), name: program.name, code: program.code, level: program.level } : null;
+  data.academicYear = year ? { id: String(year._id), label: year.label } : null;
+  data.subjectChoices = Object.fromEntries(
+    SUBJECT_CATEGORIES.map((group) => [
+      group,
+      (chosen[group] || []).map(idText).filter(Boolean).map((subjectId) => {
+        const s = byId.get(subjectId);
+        return s ? { id: subjectId, code: s.code, name: s.name, credits: s.credits } : { id: subjectId, code: '', name: 'Subject no longer listed' };
+      }),
+    ])
+  );
+  return data;
+}
+
 async function getApplication(req, id) {
-  return detail(await loadApplication(req, id));
+  return withNames(await loadApplication(req, id));
 }
 
 /**
- * Everything the PDF needs: the full stored application, its chosen subjects and the
- * programme / academic-year names (the application only stores their ids).
+ * Everything the PDF needs: the full stored application with the class, academic year and chosen subjects
+ * by name (withNames), and its uploaded documents.
  */
 async function applicationPdfData(req, id) {
   const application = await loadApplication(req, id);
-  const nep = application.subjects?.nep;
-  const subjectIds = Object.values(nep?.toObject ? nep.toObject() : nep || {})
-    .flat()
-    .filter((subjectId) => mongoose.isValidObjectId(subjectId));
-  const [program, academicYear, subjects] = await Promise.all([
-    Program.findById(application.programId).select('name code level faculty').lean(),
-    AcademicYear.findById(application.academicYearId).select('label').lean(),
-    subjectIds.length
-      ? Subject.find({ _id: { $in: subjectIds } }).select('code name semester category').lean()
-      : [],
+  const [data, documents, required] = await Promise.all([
+    withNames(application),
+    AdmissionDocument.find({ applicationId: application._id }).sort({ type: 1 }),
+    AdmissionDocument.requiredFor(application._id),
   ]);
   const order = new Map(subjectIds.map((subjectId, index) => [String(subjectId), index]));
   subjects.sort((a, b) => (order.get(String(a._id)) ?? 0) - (order.get(String(b._id)) ?? 0));
   return {
-    application: detail(application),
-    program,
-    academicYear,
-    subjects,
+    application: data,
+    documents: { required, documents: documents.map(documentView) },
+    program: data.program,
+    academicYear: data.academicYear,
   };
 }
 
 async function submitApplication(req, id) {
   const application = await loadApplication(req, id);
+  // An application saved before the Main Group followed the class gets the class's Main Group now.
+  if (application.isEditable()) await syncMainGroup(application);
+  // The form fields first (submit() names the empty ones), then the subjects, then the documents this applicant must upload.
+  if (application.isEditable() && !application.missingForSubmit().length) {
+    const subjectProblems = await application.subjectProblems();
+    if (subjectProblems.length) {
+      throw new AppError('Some subjects need attention', 400, subjectProblems, 'VALIDATION_ERROR');
+    }
+    const missing = await AdmissionDocument.missingRequired(application._id);
+    if (missing.length) {
+      throw new AppError(
+        'Some required documents are not uploaded',
+        400,
+        missing.map((type) => ({ field: `documents.${type}`, message: `${DOCUMENT_LABELS[type] || type} is required` })),
+        'VALIDATION_ERROR'
+      );
+    }
+  }
+  const wasReturned = application.status === APPLICATION_STATUS.RETURNED;
   const updated = await application.submit();
   await auditSafe(req, {
     action: 'applicationSubmitted',
     entityType: 'application',
     entityId: updated._id,
     details: { applicationNumber: updated.applicationNumber },
+  });
+  await notifyApplicant(updated, {
+    title: wasReturned ? 'Corrected application received' : 'Application submitted',
+    message: `Your admission application ${updated.applicationNumber || ''} was ${wasReturned ? 'submitted again after correction' : 'submitted'}. The admission office will review your subjects and documents.`,
   });
   return detail(updated);
 }
@@ -523,6 +677,14 @@ async function chooseSubjects(req, id, picks) {
 
 async function approveSubjects(req, id) {
   const application = await loadApplication(req, id);
+  // Approving the subjects means approving the subjects the applicant actually chose (not only the group names).
+  const offered = await Application.offeredSubjects(application.programId, application.yearOfStudy || 1);
+  const offersSubjects = Object.values(offered || {}).some((list) => list && list.length);
+  const chosen = (application.subjects && application.subjects.nep) || {};
+  const hasPicks = SUBJECT_CATEGORIES.some((group) => (chosen[group] || []).length);
+  if (offersSubjects && !hasPicks) {
+    throw new AppError('The applicant has not chosen any subjects yet. Return the form so the subjects can be chosen.', 409);
+  }
   const updated = await application.approveSubjects({ byUserId: getActor(req).id });
   await auditSafe(req, {
     action: 'applicationSubjectsApproved',
@@ -544,17 +706,53 @@ async function listDocuments(req, id) {
     .map((item) => item.type)
     .filter((type) => byType.has(type) && byType.get(type).status !== DOCUMENT_STATUS.VERIFIED);
 
+  // One line per document of this application: the required ones (from the same rules the server checks), the optional
+  // ones, and anything else that was uploaded. An optional document that is not uploaded is listed but never "missing".
+  const requiredTypes = new Set(required.map((item) => item.type));
+  const rules = documentChecklist(documentDetailsOf(application)).map((item) => ({ ...item, required: requiredTypes.has(item.type) }));
+  for (const item of required) {
+    if (!rules.some((rule) => rule.type === item.type)) rules.push({ type: item.type, label: DOCUMENT_LABELS[item.type] || item.type, required: true, why: item.why, image: null });
+  }
+  for (const document of documents) {
+    if (!rules.some((rule) => rule.type === document.type)) rules.push({ type: document.type, label: DOCUMENT_LABELS[document.type] || document.type, required: false, why: 'uploaded', image: null });
+  }
+  const reviewerIds = [...new Set(documents.map((d) => d.reviewedByUserId).filter(Boolean).map(String))];
+  const reviewers = reviewerIds.length ? await User.find({ _id: { $in: reviewerIds } }).select('fullName').lean() : [];
+  const reviewerName = new Map((reviewers || []).map((u) => [String(u._id), u.fullName]));
+  const checklist = rules.map((rule) => {
+    const doc = byType.get(rule.type);
+    return {
+      ...rule,
+      uploaded: !!doc,
+      state: doc ? doc.status : rule.required ? 'missing' : 'notUploaded',
+      documentId: doc ? String(doc._id) : null,
+      fileName: doc ? doc.fileName : null,
+      proofType: doc ? doc.proofType || null : null,
+      mimeType: doc ? doc.mimeType : null,
+      sizeBytes: doc ? doc.sizeBytes : null,
+      uploadedAt: doc ? doc.updatedAt || doc.createdAt : null,
+      reviewNote: doc ? doc.reviewNote || null : null,
+      reviewedAt: doc ? doc.reviewedAt || null : null,
+      reviewedBy: doc && doc.reviewedByUserId
+        ? { id: String(doc.reviewedByUserId), name: reviewerName.get(String(doc.reviewedByUserId)) || null }
+        : null,
+    };
+  });
+
   return {
     required: required.map((item) => {
       const uploaded = byType.get(item.type);
       return {
         ...item,
+        label: DOCUMENT_LABELS[item.type] || item.type,
         uploaded: !!uploaded,
         status: uploaded ? uploaded.status : null,
       };
     }),
     missing,
     notVerified,
+    checklist,
+    documentsApproved: !!application.documentsApprovedAt,
     documents: documents.map(documentView),
   };
 }
@@ -562,6 +760,19 @@ async function listDocuments(req, id) {
 async function uploadDocument(req, id, body) {
   if (!req.file) throw new AppError('Choose a file to upload', 400, [{ field: 'file', message: 'Required' }]);
   const verified = validateUploadedFile(req.file);
+  if (JPEG_ONLY_DOCUMENT_TYPES.includes(body.type) && verified.mimeType !== 'image/jpeg') {
+    const message = `${DOCUMENT_LABELS[body.type] || body.type} must be a JPEG / JPG image`;
+    throw new AppError(message, 400, [{ field: 'file', message }], 'VALIDATION_ERROR');
+  }
+  // The Local Address Proof says which document it is; no other document takes a type.
+  if (body.type === DOCUMENT_TYPES.ADDRESS_PROOF && !body.proofType) {
+    const message = 'Select the Local Address Proof document type (Light Bill, Aadhaar or Ration Card)';
+    throw new AppError(message, 400, [{ field: 'proofType', message }], 'VALIDATION_ERROR');
+  }
+  if (body.type !== DOCUMENT_TYPES.ADDRESS_PROOF && body.proofType) {
+    const message = 'A document type is only chosen for the Local Address Proof';
+    throw new AppError(message, 400, [{ field: 'proofType', message }], 'VALIDATION_ERROR');
+  }
   const sizeRule = DOCUMENT_RULES.size[body.type];
   if (sizeRule && (verified.width !== sizeRule.width || verified.height !== sizeRule.height)) {
     const message = `${body.type} must be ${sizeRule.width}x${sizeRule.height} pixels`;
@@ -590,6 +801,7 @@ async function uploadDocument(req, id, body) {
         width: verified.width,
         height: verified.height,
         storageKey,
+        proofType: body.proofType || undefined,
         status: DOCUMENT_STATUS.PENDING,
         reviewedByUserId: null,
         reviewedAt: null,
@@ -606,6 +818,7 @@ async function uploadDocument(req, id, body) {
         width: verified.width,
         height: verified.height,
         storageKey,
+        ...(body.proofType ? { proofType: body.proofType } : {}),
       });
     }
   } catch (err) {
@@ -674,10 +887,13 @@ async function verifyDocument(req, id, body) {
     entityId: document._id,
     details: { applicationId: String(application._id), type: document.type, note: body.note },
   });
-  await notify(application.applicantUserId, {
+  const label = DOCUMENT_LABELS[document.type] || document.type;
+  await notifyApplicant(application, {
     title: body.approve ? 'Document verified' : 'Document needs to be uploaded again',
-    message: body.approve ? `Your ${document.type} document was verified.` : `Your ${document.type} document was rejected${body.note ? `: ${body.note}` : '.'} Please upload it again.`,
+    message: body.approve ? `Your ${label} was verified.` : `Your ${label} was rejected${body.note ? `: ${body.note}` : '.'} Please upload it again.`,
     category: 'document', link: '/student/dashboard',
+    // Every verified document would be one email; only a rejection (the applicant must act) is emailed.
+    email: !body.approve,
   });
   return documentView(document);
 }
@@ -689,6 +905,11 @@ async function approveDocuments(req, id) {
     action: 'applicationDocumentsApproved',
     entityType: 'application',
     entityId: updated._id,
+  });
+  await notifyApplicant(updated, {
+    title: 'Documents approved',
+    message: `All required documents of your application ${updated.applicationNumber || ''} were verified and approved.`,
+    category: 'document',
   });
   return detail(updated);
 }
@@ -702,7 +923,14 @@ async function approveApplication(req, id) {
     entityId: updated._id,
     details: { feeAmountPaise: updated.feeAmountPaise, feeDueAt: updated.feeDueAt },
   });
-  await notify(updated.applicantUserId, { title: 'Application approved', message: `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`, category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, {
+    title: 'Application approved',
+    message: updated.status === APPLICATION_STATUS.FEE_PAID
+      ? `Your application ${updated.applicationNumber || ''} was approved. No admission fee is due; bring the printed form and original documents to the college.`
+      : `Your application ${updated.applicationNumber || ''} was approved. Please pay the admission fee from the Payments page.`,
+    category: 'admission',
+    link: '/student/dashboard',
+  });
   return detail(updated);
 }
 
@@ -715,7 +943,7 @@ async function waitlistApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application waitlisted', message: body.note || 'Your application has been placed on the waiting list.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -728,7 +956,7 @@ async function returnApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application returned for correction', message: body.note || 'Please correct your application and submit it again.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -741,7 +969,7 @@ async function rejectApplication(req, id, body) {
     entityId: updated._id,
     details: { note: body.note },
   });
-  await notify(updated.applicantUserId, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application rejected', message: body.note || 'Your application was not accepted.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -754,7 +982,7 @@ async function cancelApplication(req, id, body) {
     entityId: updated._id,
     details: { reason: body.reason },
   });
-  await notify(updated.applicantUserId, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
+  await notifyApplicant(updated, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
 
@@ -865,6 +1093,7 @@ export {
   feeSummary,
   getApplication,
   applicationPdfData,
+  documentRules,
   submitApplication,
   getSubjects,
   chooseSubjects,

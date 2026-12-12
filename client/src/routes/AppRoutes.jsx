@@ -117,6 +117,12 @@ const FacultyProfiles = lazy(
 const GalleryAndDocuments = lazy(
   () => import("../features/admin/website/GalleryAndDocuments"),
 );
+const EnquiryContacts = lazy(
+  () => import("../features/admin/website/EnquiryContacts"),
+);
+const EnquiriesInbox = lazy(
+  () => import("../features/enquiries/EnquiriesInbox"),
+);
 const SectionPdfLibrary = lazy(
   () => import("../features/admin/website/SectionPdfLibrary"),
 );
@@ -259,6 +265,7 @@ const ROLE_PAGES = {
     "audit-logs": AuditLogs,
     "academic-data": AcademicData,
     settings: Settings,
+    enquiries: EnquiriesInbox,
   },
   websiteAdmin: {
     content: ManageContent,
@@ -269,6 +276,8 @@ const ROLE_PAGES = {
     documents: SectionPdfLibrary,
     notices: NoticesAndAnnouncements,
     toppers: Toppers,
+    "enquiry-contacts": EnquiryContacts,
+    enquiries: EnquiriesInbox,
   },
   admissionAdmin: {
     applications: Applications,
@@ -295,6 +304,7 @@ const ROLE_PAGES = {
     marks: HodMarksApproval,
     timetable: HodTimetable,
     leave: HodLeaveApproval,
+    enquiries: EnquiriesInbox,
   },
  teacher: {
   classes: TeacherClasses,

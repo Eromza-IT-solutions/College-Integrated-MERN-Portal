@@ -203,6 +203,18 @@ Restoring `--uploads` first copies the current uploads to `backups/uploads-befor
 Both commands need `mongodump` and `mongorestore` on `PATH`, or `MONGO_TOOLS_DIR` pointing at their `bin` folder. They are downloaded by `npm run verify:restore-drill` and detected automatically from the OS temp folder. Install the [MongoDB Database Tools](https://www.mongodb.com/try/download/database-tools) if they are missing.
 
 `npm run backup` and `npm run restore` wrap the raw commands used in the migration sections below; the raw `mongodump`/`mongorestore` forms still work.
+### Enquiry form and Contact page contact list
+
+- **Permissions first.** The enquiry routing adds 8 rules to `permission-matrix.json` (HOD `enquiries` view/update with department scope; Website Admin and Super Admin `enquiryContacts` view/create/update). Existing databases only get them after `npm run seed:permissions` (insert-only). Until then HODs get 403 on their Enquiries page and the Website Admin cannot open Enquiry Contacts.
+- **Routing.** A form enquiry goes to the approved, active HOD of the chosen department: UG course → UG or All Sections HOD, PG course → PG or All Sections HOD, no course → every active HOD of the department. "Other", or a department with no eligible HOD, goes to every active Super Admin and Website Admin with status *Needs Assignment*. HODs are also emailed when SMTP is configured; email failures never block the enquiry.
+- **Contact list.** The Course / In-charge / Contact table is stored in `enquirycontacts` and edited in **Website Admin → Enquiry Contacts**. The public page shows active rows only and has no built-in fallback, so it is empty until rows are added. The rows that used to be hard-coded are kept, unverified, in `server/scripts/data/enquiry-contacts-from-contact-page.json`. After the college confirms them:
+
+```powershell
+npm run import:enquiry-contacts -- --file scripts/data/enquiry-contacts-from-contact-page.json            # dry run
+npm run import:enquiry-contacts -- --file scripts/data/enquiry-contacts-from-contact-page.json --apply    # write
+```
+
+It is add-only (matched by level + course name), safe to run again, refuses `NODE_ENV=production`, and prints the target database. To undo, deactivate the rows in Website Admin.
 
 ## Data-integrity migration
 

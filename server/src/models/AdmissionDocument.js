@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import * as C from '../utils/constants.js';
-import { requiredDocuments } from '../utils/documentRules.js';
+import { requiredDocuments, documentChecklist, documentDetailsOf } from '../utils/documentRules.js';
 
 // One uploaded file of an application: Aadhaar, address proof, L.C., marksheets, photo or signature.
 // The file itself lives in file storage (decided later); this record keeps its details and review state.
@@ -14,6 +14,9 @@ const admissionDocumentSchema = new mongoose.Schema(
     width: { type: Number, min: 1 }, // pixels, checked for photo and signature
     height: { type: Number, min: 1 },
     storageKey: { type: String, required: true, trim: true }, // where the file is kept
+    // Local Address Proof only: which document was uploaded (Light Bill / Aadhaar / Ration Card).
+    // Older address proofs have none; the applicant is asked to choose it and upload again.
+    proofType: { type: String, enum: { values: C.ADDRESS_PROOF_TYPES, message: '{PATH} has an unknown value' } },
     status: { type: String, enum: C.DOCUMENT_STATUS_VALUES, default: C.DOCUMENT_STATUS.PENDING },
     reviewedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     reviewedAt: Date,
@@ -30,6 +33,9 @@ admissionDocumentSchema.pre('validate', function checkImageSize() {
   if (rule && this.width != null && this.height != null && (this.width !== rule.width || this.height !== rule.height)) {
     this.invalidate('width', `${this.type} must be ${rule.width}x${rule.height} pixels`);
   }
+  if (this.proofType && this.type !== C.DOCUMENT_TYPES.ADDRESS_PROOF) {
+    this.invalidate('proofType', 'A document type is only chosen for the Local Address Proof');
+  }
   if (this.status === C.DOCUMENT_STATUS.REJECTED && !this.reviewNote) {
     this.invalidate('reviewNote', 'Say why the document was rejected');
   }
@@ -39,11 +45,14 @@ admissionDocumentSchema.pre('validate', function checkImageSize() {
 admissionDocumentSchema.statics.requiredFor = async function requiredFor(applicationId, { session } = {}) {
   const app = await this.db.model('Application').findById(applicationId).select('feesCategory student.casteCategory lastExam.hasGap').session(session || null);
   if (!app) return [];
-  return requiredDocuments({
-    casteCategory: app.student && app.student.casteCategory,
-    feesCategory: app.feesCategory,
-    hasGap: !!(app.lastExam && app.lastExam.hasGap),
-  });
+  return requiredDocuments(documentDetailsOf(app));
+};
+
+/** Every document this application may upload, required ones first (see documentChecklist in utils/documentRules.js). */
+admissionDocumentSchema.statics.checklistFor = async function checklistFor(applicationId, { session } = {}) {
+  const app = await this.db.model('Application').findById(applicationId).select('feesCategory student.casteCategory lastExam.hasGap').session(session || null);
+  if (!app) return [];
+  return documentChecklist(documentDetailsOf(app));
 };
 
 /** Which required documents an application still lacks (list of document types). */

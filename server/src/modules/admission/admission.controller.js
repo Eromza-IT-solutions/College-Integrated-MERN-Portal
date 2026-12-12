@@ -9,6 +9,7 @@ import {
   listQuery,
   statsQuery,
   subjectsQuery,
+  documentRulesQuery,
   subjectPicks,
   uploadBody,
   decisionBody,
@@ -26,6 +27,11 @@ const options = asyncHandler(async (req, res) => {
 const offeredSubjects = asyncHandler(async (req, res) => {
   const query = parse(subjectsQuery, req.query);
   ok(req, res, await service.listOfferedSubjects(query));
+});
+
+const documentRules = asyncHandler(async (req, res) => {
+  const query = parse(documentRulesQuery, req.query);
+  ok(req, res, service.documentRules(query));
 });
 
 const create = asyncHandler(async (req, res) => {
@@ -185,6 +191,7 @@ const exportApplications = asyncHandler(async (req, res) => {
 export {
   options,
   offeredSubjects,
+  documentRules,
   create,
   list,
   stats,

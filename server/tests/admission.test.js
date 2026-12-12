@@ -12,7 +12,7 @@ function completeApplication(over = {}) {
   const addr = { line1: 'A', line2: 'B', country: 'INDIA', pincode: '411001', state: 'Maharashtra', district: 'Pune', taluka: 'Pune City', location: 'Pune' };
   return new Application({
     ...base(),
-    admissionType: 'Provisional', divisionType: 'P.N.G.', feesCategory: 'PAYING', aadhaarNumber: '123412341234',
+    admissionType: 'Provisional', divisionType: 'P.N.G.', feesCategory: 'PAYING', aadhaarNumber: '123412341234', abcId: '444455556666',
     student: {
       surname: 'Shaikh', firstName: 'Aman', middleName: 'R', nameCombination: 'Surname First Middle', fullName: 'Shaikh Aman R',
       gender: 'Male', address: addr, mobile: '9876543210', email: 'Aman@Demo.example', birthDate: new Date('2007-01-02'),
@@ -162,7 +162,7 @@ describe('AdmissionDocument', () => {
   test('missingRequired lists the required documents not uploaded yet (open category)', async () => {
     Application.findById = () => ({ select: () => ({ session: async () => ({ feesCategory: 'PAYING', student: { casteCategory: 'OPEN' }, lastExam: { hasGap: false } }) }) });
     AdmissionDocument.find = () => ({ session: () => ({ distinct: async () => ['originalLc', 'photo', 'aadhaar'] }) });
-    expect(await AdmissionDocument.missingRequired(id())).toEqual(['marksheet10', 'marksheet12', 'addressProof']);
+    expect(await AdmissionDocument.missingRequired(id())).toEqual(['signature', 'marksheet10', 'marksheet12']);
   });
 });
 

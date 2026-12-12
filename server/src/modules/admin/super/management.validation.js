@@ -186,6 +186,8 @@ const subjectBody = z.object({
   programId: objectId('programId'),
   semester: z.number().int().min(1).max(12),
   category: z.enum(SUBJECT_CATEGORIES),
+  // An elective of its category; a major subject that is not an elective is compulsory on the admission form.
+  isElective: z.boolean().optional(),
   credits: z.number().min(0).max(100).optional(),
   maxInternal: z.number().min(0).max(1000).optional(),
   maxExternal: z.number().min(0).max(1000).optional(),
