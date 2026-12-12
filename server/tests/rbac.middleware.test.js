@@ -306,15 +306,28 @@ describe('the permission matrix, exhaustively', () => {
     }
   });
 
-  test('only the Super Admin can create, change or delete user accounts and departments, or approve refunds', () => {
+  test('only the Super Admin can create or delete user accounts, approve refunds, or read audit logs', () => {
     const sensitive = matrix.filter((r) =>
-      (['users', 'departments'].includes(r.resource) && ['create', 'delete'].includes(r.action)) ||
-      (r.resource === 'departments' && r.action === 'update') ||
+      (r.resource === 'users' && ['create', 'delete'].includes(r.action)) ||
       (['admissionRefunds', 'examRefunds'].includes(r.resource) && r.action === 'approve') ||
       (r.resource === 'auditLogs')
     );
     expect(sensitive.length).toBeGreaterThan(0);
     for (const r of sensitive) expect(r.roleKey).toBe('superAdmin');
+  });
+
+  test('only the Super Admin and the Website Admin manage the academic catalogue', () => {
+    const academic = new Set(['departments', 'programs', 'subjects']);
+    const writers = matrix.filter((r) => academic.has(r.resource) && ['create', 'update', 'delete'].includes(r.action));
+    expect(writers.length).toBeGreaterThan(0);
+    for (const r of writers) expect(['superAdmin', 'websiteAdmin']).toContain(r.roleKey);
+    // The Website Admin manages public content and the catalogue, never accounts, money or audit logs.
+    const forbidden = matrix.filter((r) => r.roleKey === 'websiteAdmin' && (
+      (r.resource === 'users' && ['create', 'delete'].includes(r.action))
+      || r.resource === 'auditLogs'
+      || (['admissionRefunds', 'examRefunds'].includes(r.resource) && r.action === 'approve')
+    ));
+    expect(forbidden).toEqual([]);
   });
 
   test('nobody except the Super Admin can read audit logs; nobody can delete marks, results or payments', () => {

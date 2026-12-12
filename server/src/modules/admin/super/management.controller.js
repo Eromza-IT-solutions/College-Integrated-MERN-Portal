@@ -7,6 +7,7 @@ import {
   listQuery, userListQuery, userCreateBody, userUpdateBody,
   departmentBody, departmentUpdateBody, academicYearBody, academicYearUpdateBody,
   programBody, programUpdateBody, programListQuery, subjectBody, subjectUpdateBody, subjectListQuery,
+  topperBody, topperUpdateBody, topperListQuery,
   feeStructureBody, feeStructureUpdateBody, teacherUpdateBody,
   idParam, parse,
 } from './management.validation.js';
@@ -161,6 +162,30 @@ export const deactivateSubject = asyncHandler(async (req, res) => {
   const subject = await s.deactivateSubject(parse(idParam, req.params.id));
   await audit(req, 'subjectDeactivated', 'subject', subject._id);
   send(req, res, subject);
+});
+
+// ---- toppers ----
+export const listToppers = asyncHandler(async (req, res) => {
+  const result = await s.listToppers(parse(topperListQuery, req.query));
+  send(req, res, result.items, 200, paged(result));
+});
+
+export const createTopper = asyncHandler(async (req, res) => {
+  const topper = await s.createTopper(parse(topperBody, req.body));
+  await audit(req, 'topperCreated', 'topper', topper._id, { name: topper.name });
+  send(req, res, topper, 201);
+});
+
+export const updateTopper = asyncHandler(async (req, res) => {
+  const topper = await s.updateTopper(parse(idParam, req.params.id), parse(topperUpdateBody, req.body));
+  await audit(req, 'topperUpdated', 'topper', topper._id, { fields: Object.keys(req.body || {}) });
+  send(req, res, topper);
+});
+
+export const deactivateTopper = asyncHandler(async (req, res) => {
+  const topper = await s.deactivateTopper(parse(idParam, req.params.id));
+  await audit(req, 'topperDeactivated', 'topper', topper._id);
+  send(req, res, topper);
 });
 
 // ---- fee structures ----

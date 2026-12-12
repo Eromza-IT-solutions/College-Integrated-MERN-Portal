@@ -8,6 +8,7 @@ import FeeStructure from '../../models/FeeStructure.js';
 import AdmissionDocument from '../../models/AdmissionDocument.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import Program from '../../models/Program.js';
+import Subject from '../../models/Subject.js';
 import Department from '../../models/Department.js';
 import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
@@ -611,6 +612,8 @@ async function applicationPdfData(req, id) {
     AdmissionDocument.find({ applicationId: application._id }).sort({ type: 1 }),
     AdmissionDocument.requiredFor(application._id),
   ]);
+  const order = new Map(subjectIds.map((subjectId, index) => [String(subjectId), index]));
+  subjects.sort((a, b) => (order.get(String(a._id)) ?? 0) - (order.get(String(b._id)) ?? 0));
   return {
     application: data,
     documents: { required, documents: documents.map(documentView) },

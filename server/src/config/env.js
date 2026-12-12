@@ -1,8 +1,10 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import dns from 'node:dns';
+import os from 'node:os';
 import { z } from 'zod';
 import { PAYMENT_GATEWAY, PAYMENT_GATEWAY_VALUES, RAZORPAY } from '../utils/constants.js';
+import { originList } from '../utils/origins.js';
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 const inTests = nodeEnv === 'test';
@@ -212,6 +214,38 @@ function positiveNumber(value, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+// The frontend can be opened from more than one address in development: localhost on the computer
+// running Vite, and the same port on that computer's LAN address from a phone or another laptop.
+// CLIENT_ORIGIN may list several origins (comma-separated); in development the private-network
+// equivalents of each one are accepted too, so a changing DHCP address does not break sign-in.
+function configuredClientOrigins() {
+  const list = originList(process.env.CLIENT_ORIGIN || 'http://localhost:5173');
+  return list.length ? list : ['http://localhost:5173'];
+}
+
+function devLanOrigins(origins) {
+  if (nodeEnv !== 'development') return [];
+  const extra = [];
+  for (const raw of origins) {
+    try {
+      const url = new URL(raw);
+      const port = url.port || (url.protocol === 'https:' ? '443' : '80');
+      for (const addresses of Object.values(os.networkInterfaces())) {
+        for (const address of addresses || []) {
+          if (address.internal || address.family !== 'IPv4') continue;
+          extra.push(`${url.protocol}//${address.address}:${port}`);
+        }
+      }
+    } catch {
+      // A malformed CLIENT_ORIGIN is still used exactly as configured; nothing safe can be derived.
+    }
+  }
+  return extra;
+}
+
+const baseClientOrigins = configuredClientOrigins();
+const clientOrigins = [...new Set([...baseClientOrigins, ...devLanOrigins(baseClientOrigins)])];
+
 if (config.MONGODB_URI?.startsWith('mongodb+srv://') && !process.env.USE_SYSTEM_DNS) {
   dns.setServers(['8.8.8.8', '1.1.1.1']);
 }
@@ -227,7 +261,8 @@ export default {
   fieldEncryptionKeyId: config.FIELD_ENCRYPTION_KEY_ID,
   fieldEncryptionPreviousKeys,
   rateLimitHashSecret,
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  clientOrigin: baseClientOrigins[0],
+  clientOrigins,
 
   sessionName: process.env.SESSION_NAME || 'icms.sid',
   sessionMaxAgeMs: positiveNumber(process.env.SESSION_MAX_AGE_MS, 30 * 60 * 1000),

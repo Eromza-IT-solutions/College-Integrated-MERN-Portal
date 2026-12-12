@@ -394,6 +394,13 @@ export default function FormWizard({ mode = "fill" }) {
   const set = (id, val) => {
     setV((p) => {
       const n = { ...p, [id]: val };
+      if (id === "programLevel") { n.class = ""; n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; }
+      if (id === "class") { n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; }
+      if (id === "mainGroup") {
+        if (n.majorGroup === val) n.majorGroup = "";
+        if (n.minorGroup === val) n.minorGroup = "";
+      }
+      if (id === "majorGroup" && n.minorGroup === val) n.minorGroup = "";
       // A new class has its own Main Group and subjects.
       if (id === "class") { n.mainGroup = ""; n.majorGroup = ""; n.minorGroup = ""; n.nep = {}; }
       // The full name is built again from the name parts and format; typing in it keeps the applicant's correction
@@ -542,7 +549,12 @@ export default function FormWizard({ mode = "fill" }) {
                   <button type="button" className="mini" onClick={() => goTo(i)}>Edit</button>
                 </header>
                 <dl>
-                  {sec.rows.map(([l, val]) => <div key={l}><dt>{l}</dt><dd>{val}</dd></div>)}
+                  {sec.rows.map(([l, val]) => (
+                    <div key={l}>
+                      <dt>{l}</dt>
+                      <dd>{sec.id === "subjects" && val !== "Not provided" ? <Pill>{val}</Pill> : val}</dd>
+                    </div>
+                  ))}
                   {sec.files.map(([l, f]) => <div key={l}><dt>{l}</dt><dd>{f ? `✓ ${f.name}` : "Not uploaded"}</dd></div>)}
                 </dl>
               </section>

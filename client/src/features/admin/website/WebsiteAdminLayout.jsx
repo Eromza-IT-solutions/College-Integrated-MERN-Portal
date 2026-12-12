@@ -11,11 +11,13 @@ function WebsiteAdminLayout() {
   const navItems = [
     { label: "Dashboard", to: "/website-admin/dashboard" },
     { label: "Manage Content", to: "/website-admin/content" },
+    { label: "Academic Records", to: "/website-admin/academic" },
     { label: "Departments & Courses", to: "/website-admin/departments" },
     { label: "Faculty Profiles", to: "/website-admin/faculty" },
     { label: "Gallery & Documents", to: "/website-admin/gallery" },
     { label: "Section PDF Library", to: "/website-admin/documents" },
     { label: "Notices & Announcements", to: "/website-admin/notices" },
+    { label: "University Toppers", to: "/website-admin/toppers" },
     { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts" },
     { label: "Enquiries", to: "/website-admin/enquiries" },
   ];

@@ -298,15 +298,18 @@ describe('document review and the approval workflow', () => {
     expect(pdf.status).toBe(200);
     expect(pdf.headers['content-type']).toMatch(/pdf/);
     expect(pdf.body.slice(0, 4).toString()).toBe('%PDF');
-    // The office PDF covers the same details as the applicant's form, not only the list columns.
+    // The office PDF covers the same six pages as the applicant's downloaded form.
     const text = pdf.body.toString('latin1');
     expect(text).toContain("Student's Information");
-    expect(text).toContain("Father's Full Name");
-    expect(text).toContain("Last Year's Details");
-    expect(text).toContain("Subject's Information");
-    expect(text).toContain('Workflow Student');
-    expect(text).toContain('Uploaded Documents');
-    expect(text).toContain('Aadhaar Card');
+    expect(text).toContain("Father's Name");
+    expect(text).toContain("Previous Year's Information");
+    expect(text).toContain('Subject Information');
+    expect(text).toContain('WORKFLOW STUDENT');
+    expect(text).toContain('/Count 6');
+    expect(text).toContain('ADMISSION RULES & REGULATIONS');
+    expect(text).toContain('ANTI-DRUG DECLARATION FORM');
+    expect(text).toContain('UNDERTAKING BY PARENT');
+    expect(text).toContain('to be submitted by the student');
   });
 });
 

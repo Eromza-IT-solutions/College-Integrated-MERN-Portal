@@ -1,4 +1,5 @@
 import { fetchPublicContent } from "../../services/websiteApi";
+import http from "../../services/http";
 
 // The public API returns at most 50 items at a time. The college has more courses,
 // faculty and department events than that, so read every page of published content.
@@ -15,4 +16,10 @@ export async function fetchAllPublic(type) {
   }
 
   return items;
+}
+
+// Public contact details (IGNOU cell, admission hours, WhatsApp, address) from System Settings.
+export async function fetchPublicSiteSettings() {
+  const response = await http.get("/public-site");
+  return response.data?.data ?? {};
 }

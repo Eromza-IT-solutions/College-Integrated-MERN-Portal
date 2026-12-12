@@ -20,11 +20,13 @@ import teachingRoutes from '../modules/academics/teaching.routes.js';
 import studentsRoutes from '../modules/students/students.routes.js';
 import reportsRoutes from '../modules/reports/reports.routes.js';
 import buildWebsiteRouter from '../modules/website/website.routes.js';
+import buildPublicCatalogRouter from '../modules/catalog/catalog.routes.js';
 import teachingResultsRoutes from '../modules/academics/teachingResults.routes.js';
 import { leavesRouter, examDutiesRouter, assignmentsRouter, facultyAttendanceRouter, departmentRecordsRouter, attendanceRemindersRouter } from '../modules/staff/staff.routes.js';
 import revaluationsRoutes from '../modules/examinations/revaluations.routes.js';
 import notificationsRoutes from '../modules/notifications/notifications.routes.js';
 import settingsRoutes from '../modules/settings/settings.routes.js';
+import publicSiteRoutes from '../modules/settings/publicSite.routes.js';
 import enquiriesRoutes from '../modules/enquiries/enquiries.routes.js';
 import enquiryContactsRoutes from '../modules/enquiries/enquiryContacts.routes.js';
 import staffRegistrationRoutes from '../modules/staffRegistration/staffRegistration.routes.js';
@@ -73,9 +75,11 @@ router.use('/attendance-reminders', ensureAuthenticated, requirePasswordChange, 
 router.use('/revaluations', ensureAuthenticated, requirePasswordChange, revaluationsRoutes);
 router.use('/notifications', ensureAuthenticated, requirePasswordChange, notificationsRoutes);
 router.use('/settings', ensureAuthenticated, requirePasswordChange, settingsRoutes);
+router.use('/public-site', publicSiteRoutes); // public contact details for the website
 router.use('/staff-registrations', ensureAuthenticated, requirePasswordChange, staffRegistrationRoutes); // approve Teacher / HOD registrations
 router.use('/enquiries', enquiriesRoutes); // POST is public (rate limited); reading needs a login (see the routes file)
 router.use('/enquiry-contacts', enquiryContactsRoutes); // GET is public (active rows); changes need the enquiryContacts permission
 router.use('/website', buildWebsiteRouter());
+router.use('/public-catalog', buildPublicCatalogRouter()); // public departments + programmes
 
 export default router;

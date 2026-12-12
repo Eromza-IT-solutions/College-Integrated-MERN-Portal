@@ -26,7 +26,7 @@ function sections(values, rules) {
 const submittedText = (on) => (on ? fmt(new Date(on)) : "—");
 
 export function fileName(application) {
-  return `Admission-Form-${application.ref}.html`;
+  return `Admission-Form-${application.ref || application.id || "application"}.pdf`;
 }
 
 /** A self-contained HTML copy of the form, used by the Download page. */

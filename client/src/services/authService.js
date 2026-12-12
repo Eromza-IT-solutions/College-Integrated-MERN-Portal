@@ -1,7 +1,9 @@
 import http from "./http";
+import { clearTabSessionToken, writeTabSessionToken } from "./tabSession";
 
-// The API returns `fullName`; the UI uses `name`. Passwords/tokens are never kept in the browser:
-// the session lives in an HttpOnly cookie.
+// The API returns `fullName`; the UI uses `name`. Passwords are never kept in the browser. The
+// session id lives in sessionStorage so each browser tab keeps its own sign-in (see tabSession.js);
+// the HttpOnly cookie remains the fallback for non-browser clients.
 function normalizeSession(data) {
   const user = data.user;
   return {
@@ -17,6 +19,8 @@ function normalizeSession(data) {
 
 export async function login({ identifier, password }) {
   const { data } = await http.post("/auth/login", { identifier, password });
+  // Remember this tab's own session, so a login in another tab does not replace it.
+  if (data.data?.sessionToken) writeTabSessionToken(data.data.sessionToken);
   return normalizeSession(data.data);
 }
 
@@ -26,13 +30,23 @@ export async function fetchCurrentSession() {
     const { data } = await http.get("/auth/me");
     return normalizeSession(data.data);
   } catch (err) {
-    if (err.cause?.response?.status === 401) return null;
+    if (err.cause?.response?.status === 401) {
+      // This tab's session is gone (idle timeout, password reset, account disabled): forget its id
+      // instead of retrying it forever. Other tabs keep theirs.
+      clearTabSessionToken();
+      return null;
+    }
     throw err;
   }
 }
 
 export async function logout() {
-  await http.post("/auth/logout");
+  try {
+    await http.post("/auth/logout");
+  } finally {
+    // Signing out is per tab: the other tabs' sessions are untouched.
+    clearTabSessionToken();
+  }
 }
 
 // Signed-in user replaces their password (required for accounts created by an admin with a temporary password).

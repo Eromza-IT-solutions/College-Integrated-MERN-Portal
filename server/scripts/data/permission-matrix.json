@@ -2,6 +2,18 @@
  {
   "roleKey": "websiteAdmin",
   "resource": "publicPages",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "superAdmin",
+  "resource": "publicPages",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "publicPages",
   "action": "create",
   "scope": "all"
  },
@@ -1500,6 +1512,27 @@
   "scope": "all"
  },
  {
+  "roleKey": "websiteAdmin",
+  "resource": "programs",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "subjects",
+  "action": "view",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "departments",
+  "action": "create",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "programs",
+  "action": "create",
   "roleKey": "hod",
   "resource": "enquiries",
   "action": "view",
@@ -1519,17 +1552,46 @@
  },
  {
   "roleKey": "websiteAdmin",
+  "resource": "subjects",
   "resource": "enquiryContacts",
   "action": "create",
   "scope": "all"
  },
  {
   "roleKey": "websiteAdmin",
+  "resource": "departments",
   "resource": "enquiryContacts",
   "action": "update",
   "scope": "all"
  },
  {
+  "roleKey": "websiteAdmin",
+  "resource": "programs",
+  "action": "update",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "subjects",
+  "action": "update",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "departments",
+  "action": "delete",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "programs",
+  "action": "delete",
+  "scope": "all"
+ },
+ {
+  "roleKey": "websiteAdmin",
+  "resource": "subjects",
+  "action": "delete",
   "roleKey": "superAdmin",
   "resource": "enquiryContacts",
   "action": "view",

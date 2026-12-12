@@ -1,4 +1,5 @@
 import { buildPdf } from './pdf.js';
+import { admissionFormPdf } from './admissionPdf.js';
 
 const dash = (value) => (value == null || value === '' ? '-' : String(value));
 const money = (paise) => `INR ${((Number(paise) || 0) / 100).toFixed(2)}`;
@@ -374,6 +375,7 @@ function resultPdf(result) {
 }
 
 function applicationPdf(application, context = {}) {
+  return admissionFormPdf(application, context);
   const student = application.student || {};
   const name = [student.firstName, student.middleName, student.surname].filter(Boolean).join(' ') || student.fullName;
   const program = context.program || {};

@@ -3,6 +3,8 @@ import http from "./http";
 // Same lists as server/src/utils/constants.js (the server rejects any other value).
 export const LEVELS = ["Undergraduate", "Post Graduate", "Ph.D.", "Post-Doctoral", "UG Diploma", "PG Diploma", "Certificate Course"];
 export const FACULTIES = ["Arts and Humanities", "Science and Technology", "Commerce and Management"];
+export const STREAMS = ["Arts", "Commerce", "Science"];
+export const TOPPER_SEMESTERS = ["Semester I", "Semester II", "Full Year"];
 export const CATEGORIES = ["major", "minor", "openElective", "vsc", "sec", "aec", "iks", "vec", "ccProject"];
 
 const asPage = ({ data }) => ({ rows: data.data, meta: data.meta }); // list answer: { rows, meta }
@@ -19,6 +21,12 @@ export const listPrograms = async (params = {}) => asPage(await http.get("/admin
 export const createProgram = async (body) => asOne(await http.post("/admin/programs", body));
 export const updateProgram = async (id, body) => asOne(await http.patch(`/admin/programs/${id}`, body));
 export const deactivateProgram = async (id) => asOne(await http.delete(`/admin/programs/${id}`));
+
+// ---- toppers  (/api/v1/admin/toppers) ----
+export const listToppers = async (params = {}) => asPage(await http.get("/admin/toppers", { params: { limit: 100, ...params } }));
+export const createTopper = async (body) => asOne(await http.post("/admin/toppers", body));
+export const updateTopper = async (id, body) => asOne(await http.patch(`/admin/toppers/${id}`, body));
+export const deactivateTopper = async (id) => asOne(await http.delete(`/admin/toppers/${id}`));
 
 // ---- subjects  (/api/v1/admin/subjects) ----
 export const listSubjects = async (params = {}) => asPage(await http.get("/admin/subjects", { params: { limit: 100, ...params } }));

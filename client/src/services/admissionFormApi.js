@@ -54,6 +54,7 @@ export async function loadAdmissionOptions() {
   const classes = (options?.programs || []).map((p) => ({
     id: String(p._id || p.id),
     name: p.name,
+    level: p.level || "",
     section: sectionOfDepartment(deptName.get(String(p.departmentId)) || ""),
     // Main Group of the class, set by the server from the program (shown read-only in step 6).
     mainGroup: p.mainGroup || "",
@@ -145,6 +146,8 @@ function fromServer(app, programName) {
   );
   return {
     ...INITIAL_VALUES,
+    programLevel: PROGRAM_LEVELS.find((p) => p.value === programLevelOfClass(programName))?.label || "",
+   
     class: app.program?.name || programName || "",
     admissionType: str(app.admissionType), divisionType: str(app.divisionType), feesCategory: str(app.feesCategory),
     abcId: str(app.abcId), aadhaar: "", aadhaarMasked: app.aadhaarMasked || "",
@@ -398,6 +401,30 @@ export async function loadApplicationForm(applicationId) {
     // Revoke the preview URLs when the form is closed.
     release: () => Object.values(docs.files).forEach((f) => f.data && URL.revokeObjectURL(f.data)),
   };
+}
+
+function applicationIdOf(application) {
+  const id = application?.id || application?._id;
+  if (!id) throw new Error("The application is not saved yet.");
+  return id;
+}
+
+/** Fetches the official six-page admission form PDF as an object URL. */
+export async function applicantApplicationPdfUrl(application) {
+  const response = await http.get(`/admissions/applications/${applicationIdOf(application)}/pdf`, { responseType: "blob" });
+  return URL.createObjectURL(response.data);
+}
+
+/** Downloads the official six-page admission form PDF (the same form the admission office sees). */
+export async function downloadApplicantApplicationPdf(application) {
+  const url = await applicantApplicationPdfUrl(application);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Admission-Form-${application.ref || applicationIdOf(application)}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** The approved application waiting for its admission fee, if any. */

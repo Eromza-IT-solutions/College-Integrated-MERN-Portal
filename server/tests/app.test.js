@@ -1,5 +1,6 @@
 import request from 'supertest'
 import app from '../src/app.js'
+import env from '../src/config/env.js'
 
 describe('app', () => {
   it('GET /api/v1/health returns ok', async () => {
@@ -20,6 +21,21 @@ describe('app', () => {
     expect(res.body.meta.requestId).toBeTruthy()
   })
 
+  it('a browser opening the API address is pointed at the web app', async () => {
+    const res = await request(app).get('/login').set('Accept', 'text/html')
+
+    expect(res.status).toBe(404)
+    expect(res.headers['content-type']).toContain('text/html')
+    expect(res.text).toContain('This is the API server')
+    expect(res.text).toContain('5173')
+  })
+
+  it('CORS reflects the configured frontend origin and not a stranger', async () => {
+    const allowed = await request(app).get('/api/v1/health').set('Origin', env.clientOrigin)
+    expect(allowed.headers['access-control-allow-origin']).toBe(env.clientOrigin)
+
+    const blocked = await request(app).get('/api/v1/health').set('Origin', 'https://evil.example')
+    expect(blocked.headers['access-control-allow-origin']).toBeUndefined()
   it('enquiry and enquiry-contact staff routes are mounted and need a login', async () => {
     for (const path of ['/api/v1/enquiries', '/api/v1/enquiry-contacts/manage']) {
       const res = await request(app).get(path)

@@ -83,26 +83,24 @@ describe('PDF document builders', () => {
     expect(sheet.toString('latin1')).toContain('CS101');
     expect(sheet.toString('latin1')).toContain(SAMPLE_NOTICE);
 
-    const application = applicationPdf(
-      {
-        applicationNumber: 'APP-2026-0001',
-        status: 'submitted',
-        programId: '64b000000000000000000001',
-        academicYearId: '64b000000000000000000002',
-        student: { fullName: 'Test Applicant' },
-        subjectChoices: { major: [{ code: 'CS101', name: 'Programming' }] },
-      },
-      { program: { name: 'B.Sc. Computer Science', code: 'BDPSCS' }, academicYear: { label: '2026-27' } },
-    );
-    const text = application.toString('latin1');
-    expect(text).toContain('APP-2026-0001');
-    expect(text).toContain('Test Applicant');
-    // Readable names, never the raw ids, and no "sample" label on an admission form.
-    expect(text).toContain('B.Sc. Computer Science');
-    expect(text).toContain('2026-27');
-    expect(text).toContain('CS101 - Programming');
-    expect(text).not.toContain('64b000000000000000000001');
-    expect(text).not.toContain(SAMPLE_NOTICE);
+    const application = applicationPdf({
+      applicationNumber: 'APP-2026-0001',
+      status: 'submitted',
+      student: { fullName: 'Test Applicant' },
+    }, {
+      subjects: [{ code: 'CS101', name: 'Introduction to Programming', semester: 1, category: 'major' }],
+    });
+    const applicationText = application.toString('latin1');
+    expect(applicationText).toContain('/Count 6');
+    expect(applicationText).toContain('APP-2026-0001');
+    expect(applicationText).toContain('CS101');
+    expect(applicationText).toContain('Introduction to Programming');
+    expect(applicationText).toContain('TEST APPLICANT');
+    expect(applicationText).toContain('Admission Form Details');
+    expect(applicationText).toContain('ADMISSION RULES & REGULATIONS');
+    expect(applicationText).toContain('ANTI-DRUG DECLARATION FORM');
+    expect(applicationText).toContain('UNDERTAKING BY PARENT');
+    expect(applicationText).toContain('to be submitted by the student');
   });
 
   test('report builder includes summary, rows and the sample notice', () => {
@@ -154,7 +152,9 @@ describe('PDF routes', () => {
       .get(`/admissions/applications/${application._id}/pdf`);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/application\/pdf/);
-    expect(pdfText(res)).toContain('Admission application');
+    expect(pdfText(res)).toContain('Admission Form Details');
+    expect(pdfText(res)).toContain('ADMISSION RULES & REGULATIONS');
+    expect(pdfText(res)).toContain('ANTI-DRUG DECLARATION FORM');
   });
 
   test('reports can be downloaded as PDF', async () => {

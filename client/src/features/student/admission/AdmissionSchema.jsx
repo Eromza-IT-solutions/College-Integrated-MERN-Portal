@@ -12,6 +12,24 @@ export function setAdmissionClasses(list) {
   CLASSES.splice(0, CLASSES.length, ...(list || []));
 }
 
+// Admission form "Select Program" categories -> program levels coming from the server.
+// Ph.D. / Post-Doctoral are research programmes, so they appear under PG.
+export const PROGRAM_LEVELS = [
+  { value: "UG", label: "UG (Undergraduate)", levels: ["Undergraduate"] },
+  { value: "PG", label: "PG (Post Graduate)", levels: ["Post Graduate", "Ph.D.", "Post-Doctoral"] },
+  { value: "Certificate", label: "Certificate", levels: ["Certificate Course"] },
+  { value: "Diploma", label: "Diploma", levels: ["UG Diploma", "PG Diploma"] },
+];
+const levelOfProgram = (programLevel) => PROGRAM_LEVELS.find((p) => p.value === programLevel)?.levels || [];
+export const programLevelOfClass = (className) => {
+  const level = CLASSES.find((c) => c.name === className)?.level;
+  return PROGRAM_LEVELS.find((p) => p.levels.includes(level))?.value || "";
+};
+const classesForProgram = (programLevel) => {
+  const levels = levelOfProgram(programLevel);
+  if (!levels.length) return [];
+  return CLASSES.filter((c) => levels.includes(c.level)).map((c) => c.name);
+};
 // The documents this applicant must / may upload, exactly as the server's document rules say: from
 // GET /admissions/document-rules while the form is filled in, and from the application's own checklist afterwards.
 // [{ type, label, required, why, image: { width, height } | null }]. Filled by setDocumentRules().
@@ -140,7 +158,11 @@ export const STEPS = [
   {
     id: "admission", title: "Admission Form Information", short: "Admission",
     fields: [
-      sel("class", "Select Class", () => CLASSES.map((c) => c.name)),
+      sel("programLevel", "Select Program", PROGRAM_LEVELS.map((p) => p.label), { hint: "Choose UG / PG / Certificate / Diploma first" }),
+      sel("class", "Select Class", (v) => {
+        const code = PROGRAM_LEVELS.find((p) => p.label === v.programLevel)?.value;
+        return code ? classesForProgram(code) : [];
+      }, { hint: "Select a program first" }),
       sel("admissionType", "Admission Type", ADMISSION_TYPES),
       f("section", "Section", "text", { readOnly: true, auto: (v) => sectionOf(v) }),
       f("classShown", "Class", "text", { readOnly: true, auto: (v) => v.class || "" }),
@@ -270,11 +292,26 @@ export const STEPS = [
   {
     id: "subjects", title: "Subject's Information", short: "Subjects",
     fields: [
-      // Follows the class chosen in step 1 (the server sets and checks it the same way); never chosen by hand.
-      f("mainGroup", "Main Group", "text", { readOnly: true, auto: (v) => mainGroupOf(v) || v.mainGroup || "", hintIf: (v) => (v.class ? "" : "Select your class first") }),
-      // The subjects of the class (from its subject list), saved with PUT /admissions/applications/:id/subjects:
-      // Major Groups = the compulsory major subjects (always ticked), Minor Groups = the minor subjects the applicant picks.
-      f("nep", "Subjects", "nep", { wide: true, reqIf: () => offeredCount() > 0 }),
+      sel("mainGroup", "Main Group", (v) => DEPARTMENTS[sectionOf(v)] || [], { hint: "Select your class first" }),
+      sel("majorGroup", "Major Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup)),
+      sel("minorGroup", "Minor Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup && d !== v.majorGroup)),
+    ],
+  },
+  {
+    id: "documents", title: "Upload Required Documents", short: "Documents",
+    fields: [
+      file("docAadhaar", "1) Aadhar Card", { req: false }),
+      file("docAddress", "2) Local Address Proof"),
+      file("docLc", "3) Original L.C."),
+      file("docMark10", "4) Xerox Mark Sheet (10th)"),
+      file("docMark12", "5) Xerox Mark Sheet (12th)"),
+    ],
+  },
+  {
+    id: "photo", title: "Photo & Signature", short: "Photo",
+    fields: [
+      file("photo", "Upload Passport Size Photo", { req: false, photo: true }),
+      file("signature", "Upload Scanned Signature", { req: false, photo: true }),
     ],
   },
   // The upload fields come from the server's document rules (DOCUMENT_RULES): only the documents that apply to this
@@ -300,6 +337,7 @@ export const fieldsOf = (step, rules = DOCUMENT_RULES) => (step.docs ? documentF
 export const INITIAL_VALUES = {
   country: "India", birthCountry: "India", nationality: "Indian", marital: "Single", handicap: "No",
   nameFormat: "Surname First Middle", passportNA: true, sameAddress: false, noMiddle: false,
+  programLevel: "",
 };
 
 /* ------------------------------------------------------------------ */

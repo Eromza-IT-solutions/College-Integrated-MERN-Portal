@@ -37,16 +37,45 @@ const TABS = [
 const SEMESTERS = Array.from({ length: 12 }, (_, i) => i + 1);
 const humanize = (v) => String(v).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
 
-const mapDepartment = (d) => ({ id: d._id, code: d.code, name: d.name, stream: d.stream || "", active: d.isActive });
+const mapDepartment = (d) => ({
+  id: d._id, code: d.code, name: d.name, stream: d.stream || "", active: d.isActive,
+  tagline: d.tagline || "", summary: d.summary || "", description: d.description || "",
+  imageUrl: d.imageUrl || "", profileImageUrl: d.profileImageUrl || "",
+  location: d.location || "", contactEmail: d.contact?.email || "", contactPhone: d.contact?.phone || "",
+  contactLocation: d.contact?.location || "",
+  hodName: d.hod?.name || "", hodEducation: d.hod?.education || "", hodExperience: d.hod?.experience || "",
+  hodEmail: d.hod?.email || "", hodPhone: d.hod?.phone || "", hodImageUrl: d.hod?.imageUrl || "",
+  stats: (d.stats || []).map((s) => s.label).join("\n"),
+  achievements: (d.achievements || []).map((a) => [a.name, a.cls, a.text, a.imageUrl].filter(Boolean).join(" | ")).join("\n"),
+  displayOrder: d.displayOrder ?? 0,
+});
 const mapCourse = (p, deptById) => ({
   id: p._id, code: p.code, name: p.name, active: p.isActive,
   parent: deptById[p.departmentId]?.code ?? "", level: p.level, faculty: p.faculty, durationYears: p.durationYears,
+  note: p.note || "", description: p.description || "", specialisation: p.specialisation || "",
+  displayDuration: p.displayDuration || "", displayOrder: p.displayOrder ?? 0,
+  admissionContacts: (p.admissionContacts || []).map((c) => [c.name, c.phone].filter(Boolean).join(" | ")).join("\n"),
 });
 const mapSubject = (s, courseById) => ({
   id: s._id, code: s.code, name: s.name, active: s.isActive,
   parent: courseById[s.programId]?.code ?? "", semester: s.semester, category: s.category, credits: s.credits,
 });
 const byId = (rows) => Object.fromEntries(rows.map((r) => [r._id, r]));
+
+// The editor takes statistics and achievements one per line, which keeps the form simple.
+const lines = (text) => String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+const parseAchievements = (text) => lines(text)
+  .map((line) => {
+    const [name, cls, award, imageUrl] = line.split("|").map((part) => part.trim());
+    return { name, cls, text: award, imageUrl };
+  })
+  .filter((row) => row.name);
+const parseAdmissionContacts = (text) => lines(text)
+  .map((line) => {
+    const [name, phone] = line.split("|").map((part) => part.trim());
+    return { name: name || "", phone: phone || "" };
+  })
+  .filter((row) => row.name || row.phone);
 
 // The server sends field-by-field errors for a bad form; show them instead of just "Invalid request".
 const describe = (err) => {
@@ -94,7 +123,31 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
     level: item?.level ?? "",
     semester: item?.semester ? String(item.semester) : "1",
     category: item?.category ?? "major",
+    // public profile (departments) and programme details (courses)
+    tagline: item?.tagline ?? "",
+    summary: item?.summary ?? "",
+    description: item?.description ?? "",
+    imageUrl: item?.imageUrl ?? "",
+    profileImageUrl: item?.profileImageUrl ?? "",
+    location: item?.location ?? "",
+    contactEmail: item?.contactEmail ?? "",
+    contactPhone: item?.contactPhone ?? "",
+    contactLocation: item?.contactLocation ?? "",
+    hodName: item?.hodName ?? "",
+    hodEducation: item?.hodEducation ?? "",
+    hodExperience: item?.hodExperience ?? "",
+    hodEmail: item?.hodEmail ?? "",
+    hodPhone: item?.hodPhone ?? "",
+    hodImageUrl: item?.hodImageUrl ?? "",
+    stats: item?.stats ?? "",
+    achievements: item?.achievements ?? "",
+    displayOrder: item?.displayOrder ?? 0,
+    note: item?.note ?? "",
+    specialisation: item?.specialisation ?? "",
+    displayDuration: item?.displayDuration ?? "",
+    admissionContacts: item?.admissionContacts ?? "",
   });
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState("");
@@ -127,6 +180,14 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
         code, name, parent: tab.parent ? form.parent : undefined,
         stream: tab.key === "departments" ? form.stream || undefined : undefined,
         level: form.level, semester: Number(form.semester), category: form.category,
+        tagline: form.tagline, summary: form.summary, description: form.description,
+        imageUrl: form.imageUrl, profileImageUrl: form.profileImageUrl, location: form.location,
+        contactEmail: form.contactEmail, contactPhone: form.contactPhone, contactLocation: form.contactLocation,
+        hodName: form.hodName, hodEducation: form.hodEducation, hodExperience: form.hodExperience,
+        hodEmail: form.hodEmail, hodPhone: form.hodPhone, hodImageUrl: form.hodImageUrl,
+        stats: form.stats, achievements: form.achievements, displayOrder: Number(form.displayOrder) || 0,
+        note: form.note, specialisation: form.specialisation, displayDuration: form.displayDuration,
+        admissionContacts: form.admissionContacts,
       });
     } catch (err) {
       setServerError(describe(err)); // the page keeps the form open so nothing typed is lost
@@ -151,7 +212,7 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md origin-bottom animate-[pop_.18s_ease-out] rounded-2xl bg-white shadow-2xl"
+        className="max-h-[92vh] w-full max-w-2xl origin-bottom animate-[pop_.18s_ease-out] overflow-y-auto rounded-2xl bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <h3 className="font-display text-2xl font-bold tracking-tight text-slate-900">
@@ -201,6 +262,146 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
                 Chooses which public department page (Arts, Commerce or Science) lists this department.
               </p>
               {errors.stream && <p className="mt-1 text-xs text-rose-600">{errors.stream}</p>}
+            </div>
+          )}
+
+          {tab.key === "departments" && (
+            <div className="space-y-4 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-800">Public profile</h4>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Shown on the department page. Leave a field empty to hide it.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Tagline</label>
+                  <input value={form.tagline} onChange={set("tagline")} className={inputCls(false)} placeholder="Short line under the department name" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Summary</label>
+                  <textarea value={form.summary} onChange={set("summary")} rows={2} className={inputCls(false)} placeholder="One or two sentences for listings" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Full profile</label>
+                  <textarea value={form.description} onChange={set("description")} rows={5} className={inputCls(false)} placeholder="About the department, its history and facilities" />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Cover image URL</label>
+                  <input value={form.imageUrl} onChange={set("imageUrl")} className={inputCls(false)} placeholder="https://… or /assets/…" />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Profile image URL</label>
+                  <input value={form.profileImageUrl} onChange={set("profileImageUrl")} className={inputCls(false)} placeholder="https://… or /assets/…" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Location</label>
+                  <input value={form.location} onChange={set("location")} className={inputCls(false)} placeholder="Building / floor" />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Contact email</label>
+                  <input value={form.contactEmail} onChange={set("contactEmail")} className={inputCls(false)} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Contact phone</label>
+                  <input value={form.contactPhone} onChange={set("contactPhone")} className={inputCls(false)} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Contact location</label>
+                  <input value={form.contactLocation} onChange={set("contactLocation")} className={inputCls(false)} />
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-slate-800">Head of Department</h4>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600">Name</label>
+                    <input value={form.hodName} onChange={set("hodName")} className={inputCls(false)} />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600">Qualification</label>
+                    <input value={form.hodEducation} onChange={set("hodEducation")} className={inputCls(false)} />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600">Experience</label>
+                    <input value={form.hodExperience} onChange={set("hodExperience")} className={inputCls(false)} />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600">Photo URL</label>
+                    <input value={form.hodImageUrl} onChange={set("hodImageUrl")} className={inputCls(false)} />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600">Email</label>
+                    <input value={form.hodEmail} onChange={set("hodEmail")} className={inputCls(false)} />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600">Phone</label>
+                    <input value={form.hodPhone} onChange={set("hodPhone")} className={inputCls(false)} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Statistics (one per line)</label>
+                  <textarea value={form.stats} onChange={set("stats")} rows={4} className={inputCls(false)} placeholder={"15 Faculty members\n3 Laboratories"} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">
+                    Achievements (Name | Class | Award | Photo URL)
+                  </label>
+                  <textarea value={form.achievements} onChange={set("achievements")} rows={4} className={inputCls(false)} placeholder={"Student name | T.Y.B.A. | 1st Rank | https://…"} />
+                </div>
+              </div>
+
+              <div className="w-40">
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Display order</label>
+                <input type="number" min="0" value={form.displayOrder} onChange={set("displayOrder")} className={inputCls(false)} />
+              </div>
+            </div>
+          )}
+
+          {tab.key === "courses" && (
+            <div className="space-y-4 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-800">Programme details</h4>
+                <p className="mt-0.5 text-xs text-slate-500">Shown on the department page under the programme list.</p>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Note</label>
+                <input value={form.note} onChange={set("note")} className={inputCls(false)} placeholder="Intake, eligibility or a short note" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Description</label>
+                <textarea value={form.description} onChange={set("description")} rows={3} className={inputCls(false)} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Specialisation</label>
+                  <input value={form.specialisation} onChange={set("specialisation")} className={inputCls(false)} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Duration shown</label>
+                  <input value={form.displayDuration} onChange={set("displayDuration")} className={inputCls(false)} placeholder="e.g. 3 Years" />
+                </div>
+              </div>
+              <div className="w-40">
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Display order</label>
+                <input type="number" min="0" value={form.displayOrder} onChange={set("displayOrder")} className={inputCls(false)} />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Admission contacts</label>
+                <textarea
+                  value={form.admissionContacts}
+                  onChange={set("admissionContacts")}
+                  rows={3}
+                  className={inputCls(false)}
+                  placeholder={"Ms. Sana Shaikh | 8446451754\nAdmission office | 020-12345678"}
+                />
+                <p className="mt-1 text-xs text-slate-500">One person per line: name | phone. Shown on the public Contact page.</p>
+              </div>
             </div>
           )}
 
@@ -413,8 +614,42 @@ export default function AcademicData() {
   const save = async (values) => {
     const editing = modal?.item;
     const body = { code: values.code, name: values.name };
-    if (activeKey === "departments" && values.stream) body.stream = values.stream;
-    if (activeKey === "courses") Object.assign(body, { departmentId: idOfParent(values.parent), level: values.level });
+    if (activeKey === "departments") {
+      if (values.stream) body.stream = values.stream;
+      Object.assign(body, {
+        tagline: values.tagline.trim(),
+        summary: values.summary.trim(),
+        description: values.description.trim(),
+        imageUrl: values.imageUrl.trim(),
+        profileImageUrl: values.profileImageUrl.trim(),
+        location: values.location.trim(),
+        contact: {
+          email: values.contactEmail.trim(),
+          phone: values.contactPhone.trim(),
+          location: values.contactLocation.trim(),
+        },
+        hod: {
+          name: values.hodName.trim(),
+          education: values.hodEducation.trim(),
+          experience: values.hodExperience.trim(),
+          email: values.hodEmail.trim(),
+          phone: values.hodPhone.trim(),
+          imageUrl: values.hodImageUrl.trim(),
+        },
+        stats: lines(values.stats).map((label) => ({ label })),
+        achievements: parseAchievements(values.achievements),
+        displayOrder: values.displayOrder,
+      });
+    }
+    if (activeKey === "courses") {
+      Object.assign(body, {
+        departmentId: idOfParent(values.parent), level: values.level,
+        note: values.note.trim(), description: values.description.trim(),
+        specialisation: values.specialisation.trim(), displayDuration: values.displayDuration.trim(),
+        displayOrder: values.displayOrder,
+        admissionContacts: parseAdmissionContacts(values.admissionContacts),
+      });
+    }
     if (activeKey === "subjects") Object.assign(body, { programId: idOfParent(values.parent), semester: values.semester, category: values.category });
     if (editing) await apiFor.update(editing.id, body);
     else await apiFor.create(body);

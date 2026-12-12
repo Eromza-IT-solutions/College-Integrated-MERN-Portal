@@ -48,6 +48,7 @@ const emptyForm = (sectionKey = SECTIONS[0].key) => ({
   title: "",
   programme: "",
   year: "",
+  faculty: "",
   description: "",
   order: "",
   status: "Published",
@@ -121,6 +122,7 @@ export default function SectionPdfLibrary() {
       title: row.label || "",
       programme: row.programme || "",
       year: row.year || "",
+      faculty: row.faculty || "",
       description: row.description || "",
       order: row.order && row.order !== FALLBACK_ORDER ? String(row.order) : "",
       status: row.status === "published" ? "Published" : "Draft",
@@ -179,6 +181,8 @@ export default function SectionPdfLibrary() {
       else delete meta.programme;
       if (form.section === "syllabus" && form.year) meta.year = form.year;
       else delete meta.year;
+      if (form.section === "syllabus" && form.faculty.trim()) meta.faculty = form.faculty.trim();
+      else delete meta.faculty;
       if (form.order.trim()) meta.order = form.order.trim();
       else delete meta.order;
 
@@ -544,19 +548,30 @@ export default function SectionPdfLibrary() {
               </div>
 
               {form.section === "syllabus" && (
-                <label className="block text-sm font-semibold text-gray-700">
-                  Year <span className="font-normal text-gray-400">(optional, places it in the matching column)</span>
-                  <select
-                    value={form.year}
-                    onChange={(event) => setForm({ ...form, year: event.target.value })}
-                    className="mt-1 w-full rounded-xl border border-gray-200 bg-white p-3 font-normal outline-none focus:border-[#A00018]"
-                  >
-                    <option value="">Not year-specific</option>
-                    <option value="fy">First Year</option>
-                    <option value="sy">Second Year</option>
-                    <option value="ty">Third Year</option>
-                  </select>
-                </label>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold text-gray-700">
+                    Year <span className="font-normal text-gray-400">(places it in the matching column)</span>
+                    <select
+                      value={form.year}
+                      onChange={(event) => setForm({ ...form, year: event.target.value })}
+                      className="mt-1 w-full rounded-xl border border-gray-200 bg-white p-3 font-normal outline-none focus:border-[#A00018]"
+                    >
+                      <option value="">Not year-specific</option>
+                      <option value="fy">First Year</option>
+                      <option value="sy">Second Year</option>
+                      <option value="ty">Third Year</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm font-semibold text-gray-700">
+                    Faculty / group <span className="font-normal text-gray-400">(the heading above the programme)</span>
+                    <input
+                      value={form.faculty}
+                      onChange={(event) => setForm({ ...form, faculty: event.target.value })}
+                      placeholder="Faculty of Arts"
+                      className="mt-1 w-full rounded-xl border border-gray-200 p-3 font-normal outline-none focus:border-[#A00018]"
+                    />
+                  </label>
+                </div>
               )}
 
               <label className="block text-sm font-semibold text-gray-700">

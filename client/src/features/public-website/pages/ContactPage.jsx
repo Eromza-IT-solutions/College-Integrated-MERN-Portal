@@ -1,3 +1,11 @@
+import { useEffect, useState } from 'react';
+import { CheckCircle2, AlertCircle, Loader2, MessageCircle } from 'lucide-react';
+import { useApiData } from '../../../hooks/useApiData';
+import { fetchPublicCatalog } from '../publicCatalogApi';
+import { fetchPublicSiteSettings } from '../publicContent';
+import { API_BASE } from '../../../services/apiBase';
+
+/* ------------------------------ Page content ------------------------------ */
 import { useMemo, useState } from 'react';
 import { CheckCircle2, AlertCircle, Loader2, MessageCircle } from 'lucide-react';
 import { useApiData } from '../../../hooks/useApiData';
@@ -9,13 +17,16 @@ const ADMISSION_HOURS = '10:00 AM to 05:00 PM';
 const WHATSAPP_NUMBER = '919209194303'; // country code + number, no "+" (change if needed)
 
 const TABS = [
-  { key: 'undergraduate', label: 'Undergraduate' },
-  { key: 'postgraduate', label: 'Post Graduate' },
+  { key: 'ug', label: 'Undergraduate' },
+  { key: 'pg', label: 'Post Graduate' },
 ];
 
 const TAB_SECTION = { undergraduate: 'UG', postgraduate: 'PG' };
 const EMPTY_FORM = { name: '', email: '', phone: '', departmentId: '', programId: '', message: '', website: '' };
 const OTHER = 'other';
+
+// Everything that is not a postgraduate award is grouped as undergraduate.
+const isPostgraduate = (level) => /post|ph\.?\s?d|pg\s+diploma|doctoral/i.test(String(level ?? ''));
 
 /* ------------------------------ Course table ------------------------------ */
 // Rows come from the database (Website Admin > Enquiry Contacts); there is no built-in fallback list.
@@ -241,23 +252,66 @@ function EnquiryForm() {
 
 /* ---------------------------------- Page ---------------------------------- */
 export default function AdmissionEnquiry() {
-  const [tab, setTab] = useState('undergraduate');
-  const contacts = useApiData(fetchEnquiryContacts);
-  const rows = (contacts.data ?? []).filter((r) => r.section === TAB_SECTION[tab]);
+  const [tab, setTab] = useState('ug');
+  const [rows, setRows] = useState({ ug: [], pg: [] });
+  const [subjects, setSubjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  // Contact details come from System Settings, so the college can change them without a code change.
+  const { data: site } = useApiData(() => fetchPublicSiteSettings().catch(() => ({})));
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicCatalog()
+      .then((departments) => {
+        if (!active) return;
+        const programs = (departments ?? []).flatMap((department) => department.programs ?? []);
+
+        const names = new Map();
+        for (const program of programs) {
+          if (program.name) names.set(program.name.toLowerCase(), program.name);
+        }
+        setSubjects([...names.values()].sort((a, b) => a.localeCompare(b)));
+
+        const toRow = (program, index) => ({
+          id: index + 1,
+          course: program.name,
+          incharge: (program.admissionContacts ?? []).map((contact) => contact.name).filter(Boolean),
+          contact: (program.admissionContacts ?? []).map((contact) => contact.phone).filter(Boolean),
+        });
+        const withContacts = programs.filter((program) =>
+          (program.admissionContacts ?? []).some((contact) => contact.phone),
+        );
+        setRows({
+          ug: withContacts.filter((program) => !isPostgraduate(program.level)).map(toRow),
+          pg: withContacts.filter((program) => isPostgraduate(program.level)).map(toRow),
+        });
+      })
+      .catch(() => {
+        // Leave the tables empty; the page still works for a generic enquiry.
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         {/* Left: contacts + course table */}
         <section aria-label="Admission contacts">
-          <p className="text-lg font-bold uppercase leading-snug text-red-600 sm:text-xl">
-            For IGNOU related queries contact only: {IGNOU_CONTACT.name} :{' '}
-            <a href={`tel:+91${IGNOU_CONTACT.phone}`} className="hover:underline">
-              {IGNOU_CONTACT.phone}
-            </a>
-          </p>
+          {site?.ignouContactPhone && (
+            <p className="text-lg font-bold uppercase leading-snug text-red-600 sm:text-xl">
+              For IGNOU related queries contact only: {site.ignouContactName || 'the IGNOU cell'} :{' '}
+              <a href={`tel:+91${site.ignouContactPhone}`} className="hover:underline">
+                {site.ignouContactPhone}
+              </a>
+            </p>
+          )}
           <p className="mt-3 text-lg font-bold uppercase leading-snug text-slate-800 sm:text-xl">
-            For admission enquiry contact ({ADMISSION_HOURS})
+            For admission enquiry contact{site?.admissionHours ? ` (${site.admissionHours})` : ''}
           </p>
 
           <div className="mt-6" role="tablist" aria-label="Course level">
@@ -305,20 +359,22 @@ export default function AdmissionEnquiry() {
       </div>
 
       {/* Floating WhatsApp button */}
-      <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Message us on WhatsApp"
-        className="fixed bottom-6 right-5 z-40 flex items-center gap-3"
-      >
-        <span className="hidden rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-md sm:block">
-          Message us
-        </span>
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white shadow-lg transition hover:scale-105 hover:bg-green-600">
-          <MessageCircle className="h-7 w-7" />
-        </span>
-      </a>
+      {site?.whatsappNumber && (
+        <a
+          href={`https://wa.me/${site.whatsappNumber}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Message us on WhatsApp"
+          className="fixed bottom-6 right-5 z-40 flex items-center gap-3"
+        >
+          <span className="hidden rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-md sm:block">
+            Message us
+          </span>
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white shadow-lg transition hover:scale-105 hover:bg-green-600">
+            <MessageCircle className="h-7 w-7" />
+          </span>
+        </a>
+      )}
     </main>
   );
 }

@@ -45,11 +45,13 @@ export const navigationByRole = Object.freeze({
   websiteAdmin: [
     { label: "Dashboard", to: "/website-admin/dashboard", icon: LayoutDashboard },
     { label: "Manage Content", to: "/website-admin/content", icon: FileText },
+    { label: "Academic Records", to: "/website-admin/academic", icon: BookOpen },
     { label: "Departments & Courses", to: "/website-admin/departments", icon: Building2 },
     { label: "Faculty Profiles", to: "/website-admin/faculty", icon: GraduationCap },
     { label: "Gallery & Documents", to: "/website-admin/gallery", icon: Image },
     { label: "Section PDF Library", to: "/website-admin/documents", icon: FileDown },
     { label: "Notices & Announcements", to: "/website-admin/notices", icon: Megaphone },
+    { label: "University Toppers", to: "/website-admin/toppers", icon: Award },
     { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts", icon: PhoneCall },
     { label: "Enquiries", to: "/website-admin/enquiries", icon: Inbox },
   ],
