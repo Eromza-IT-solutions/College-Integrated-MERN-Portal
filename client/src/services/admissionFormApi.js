@@ -1,7 +1,7 @@
 import http from "./http";
 import {
-  CLASSES, DEPARTMENTS, DOCUMENT_RULES, INITIAL_VALUES, SUBJECT_GROUP_LABELS, composeName, docFieldId, docTypeOf, fullNameOf,
-  isDocField, mainGroupOf, passportRequired, setAdmissionClasses, setDocumentRules,
+  CLASSES, DEPARTMENTS, DOCUMENT_RULES, INITIAL_VALUES, PROGRAM_LEVELS, SUBJECT_GROUP_LABELS, composeName, docFieldId, docTypeOf, fullNameOf,
+  isDocField, mainGroupOf, passportRequired, programLevelOfClass, setAdmissionClasses, setDocumentRules,
 } from "../features/student/admission/AdmissionSchema";
 
 // The admission form of the student portal, for an applicant (registered, not admitted yet).

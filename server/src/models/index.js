@@ -22,6 +22,7 @@ import './Permission.js';
 import './Program.js';
 import './Refund.js';
 import './Result.js';
+import './Revision.js';
 import './Role.js';
 import './Student.js';
 import './Subject.js';

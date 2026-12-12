@@ -26,6 +26,11 @@ const paymentSchema = new Schema(
     },
     // Total of refunds that are requested or approved. Updated atomically so a payment can never be over-refunded.
     reservedRefundPaise: { type: Number, default: 0, min: 0 },
+    // Total that has actually gone back through the gateway. When it reaches amountPaise the payment is "refunded".
+    refundedPaise: { type: Number, default: 0, min: 0 },
+    refundedAt: Date,
+    // Refunds already counted in refundedPaise, so repeating a callback cannot add the same money twice.
+    processedRefundIds: { type: [Schema.Types.ObjectId], default: [] },
 
     status: { type: String, enum: PAYMENT_STATUS_VALUES, default: PAYMENT_STATUS.CREATED, index: true },
     isTestMode: { type: Boolean, default: true }, // the demo only uses test payments
@@ -65,6 +70,7 @@ paymentSchema.pre('validate', function checks() {
     this.invalidate('amountPaise', 'The amount and purpose of a payment cannot be changed');
   }
   if (this.reservedRefundPaise > this.amountPaise) this.invalidate('reservedRefundPaise', 'Refunds cannot be more than the amount paid');
+  if (this.refundedPaise > this.reservedRefundPaise) this.invalidate('refundedPaise', 'Refunded amount cannot be more than the reserved refunds');
 });
 
 /**
@@ -75,6 +81,7 @@ paymentSchema.statics.markPaid = async function markPaid(id, { gatewayPaymentId,
   const current = await this.findById(id).session(session || null);
   if (!current) throw new AppError('Payment not found', 404);
   if (current.status === PAYMENT_STATUS.FAILED) throw new AppError('A failed payment cannot be marked paid', 409);
+  if (current.status === PAYMENT_STATUS.REFUNDED) return this.ensureReceipt(id, { session }); // gateways may repeat an old event
 
   if (current.status === PAYMENT_STATUS.CREATED) {
     // Only one caller can win this change from "created" to "paid".
@@ -87,11 +94,38 @@ paymentSchema.statics.markPaid = async function markPaid(id, { gatewayPaymentId,
   return this.ensureReceipt(id, { session });
 };
 
+/**
+ * Record that a refund has really gone back through the gateway. When the processed total reaches the amount paid,
+ * the payment moves from "paid" to "refunded" so lists can tell a fully refunded payment from a live one.
+ * The refund's id is stored on the payment first, so sending the same refund twice (a retry after a crash) can
+ * never count the money twice.
+ */
+paymentSchema.statics.markRefundProcessed = async function markRefundProcessed(id, refundId, amountPaise, { session } = {}) {
+  const updated = await this.findOneAndUpdate(
+    {
+      _id: id,
+      status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] },
+      processedRefundIds: { $ne: refundId }, // already counted
+    },
+    { $addToSet: { processedRefundIds: refundId }, $inc: { refundedPaise: amountPaise } },
+    { new: true, session }
+  );
+  if (!updated) return this.findById(id).session(session || null);
+  if (updated.status === PAYMENT_STATUS.PAID && updated.refundedPaise >= updated.amountPaise) {
+    return this.findOneAndUpdate(
+      { _id: id, status: PAYMENT_STATUS.PAID },
+      { $set: { status: PAYMENT_STATUS.REFUNDED, refundedAt: new Date() } },
+      { new: true, session }
+    );
+  }
+  return updated;
+};
+
 /** Give a paid payment its receipt number if it has none yet. Also repairs a payment that was paid but crashed before numbering. */
 paymentSchema.statics.ensureReceipt = async function ensureReceipt(id, { session } = {}) {
   const payment = await this.findById(id).session(session || null);
   if (!payment) throw new AppError('Payment not found', 404);
-  if (payment.status !== PAYMENT_STATUS.PAID) throw new AppError('Only a paid payment gets a receipt', 409);
+  if (![PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(payment.status)) throw new AppError('Only a paid payment gets a receipt', 409);
   if (payment.receiptNumber) return payment;
 
   const Counter = this.db.model('Counter');

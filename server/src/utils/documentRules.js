@@ -43,9 +43,8 @@ function requiredDocuments({ casteCategory, feesCategory, hasGap } = {}) {
   return out;
 }
 
-// Allowed online for everyone but never required: a local address proof, and the three forms that are
-// collected with the hard copy (see the list above).
-const OPTIONAL_FOR_EVERYONE = [T.ADDRESS_PROOF, T.ELIGIBILITY_FORM, T.ANTI_RAGING_FORM, T.UNDERTAKING_FORM];
+// Allowed online for everyone but never required: the three forms that are collected with the hard copy.
+const OPTIONAL_FOR_EVERYONE = [T.ELIGIBILITY_FORM, T.ANTI_RAGING_FORM, T.UNDERTAKING_FORM];
 
 /**
  * The full upload list for an application, in the order the form shows it: every required document, then the optional

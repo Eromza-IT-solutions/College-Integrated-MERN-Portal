@@ -4,6 +4,7 @@ import ExamForm from '../src/models/ExamForm.js';
 import { stripSecrets } from '../src/models/AuditLog.js';
 import env from '../src/config/env.js';
 import { hashMobile } from '../src/utils/blindIndex.js';
+import { hashAadhaar } from '../src/utils/loginId.js';
 import {
   PREFIX,
   ciphertextKeyId,
@@ -139,19 +140,28 @@ describe('search and audit safeguards', () => {
 describe('encrypted application fields', () => {
   test('stores ciphertext but exposes plaintext through getters and toObject', () => {
     const application = new Application();
-    application.set('aadhaarNumber', '123456789012');
     application.set('student.mobile', '9000000001');
     application.set('student.birthDate', new Date('2000-01-01T00:00:00.000Z'));
 
-    expect(isEncrypted(application.get('aadhaarNumber', null, { getters: false }))).toBe(true);
-    expect(application.get('aadhaarNumber')).toBe('123456789012');
     expect(application.get('student.mobile')).toBe('9000000001');
     expect(application.get('student.birthDate')).toEqual(new Date('2000-01-01T00:00:00.000Z'));
 
     const view = application.toObject();
-    expect(view.aadhaarNumber).toBe('123456789012');
     expect(view.student.mobile).toBe('9000000001');
     expect(view.student.birthDate).toEqual(new Date('2000-01-01T00:00:00.000Z'));
+  });
+
+  test('never stores the Aadhaar number: only a keyed hash and the last four digits', () => {
+    const application = new Application();
+    application.set('aadhaarNumber', '123456789012');
+
+    expect(application.aadhaarHash).toBe(hashAadhaar('123456789012'));
+    expect(application.aadhaarLast4).toBe('9012');
+    expect(application.get('aadhaarNumber', null, { getters: false })).toBeUndefined();
+
+    const bad = new Application();
+    bad.set('aadhaarNumber', '123');
+    expect(bad.validateSync().errors.aadhaarNumber.reason.message).toMatch(/Aadhaar number must be 12 digits/);
   });
 
   test('encrypts the exam form mobile snapshot but exposes it through getters', () => {
@@ -164,14 +174,12 @@ describe('encrypted application fields', () => {
 
   test('rejects malformed encrypted identifiers during validation', async () => {
     const application = new Application();
-    application.set('aadhaarNumber', '123');
     application.set('student.mobile', '123');
 
     await expect(application.validate()).rejects.toThrow(/Application validation failed/);
     try {
       await application.validate();
     } catch (error) {
-      expect(error.errors.aadhaarNumber.reason.message).toMatch(/Aadhaar number must be 12 digits/);
       expect(error.errors['student.mobile'].reason.message).toMatch(/Mobile number must be 10 digits/);
     }
   });

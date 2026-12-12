@@ -235,8 +235,7 @@ function subjectTable(ops, y, subjects = []) {
     { label: 'Sr.', width: 26 },
     { label: 'Sem.', width: 34 },
     { label: 'Subject Group', width: 66 },
-    { label: 'Subject Code', width: 108 },
-    { label: 'Subject Name', width: CONTENT_WIDTH - 26 - 34 - 66 - 108 },
+    { label: 'Subject (Code - Name)', width: CONTENT_WIDTH - 26 - 34 - 66 },
   ];
   const headerHeight = 16;
   ops.push(box(LEFT, y, CONTENT_WIDTH, headerHeight, [0.94, 0.95, 0.98]));
@@ -255,14 +254,16 @@ function subjectTable(ops, y, subjects = []) {
   if (!rows.length) rows.push({ empty: true });
   rows.forEach((subject, index) => {
     const rowHeight = subject.empty ? 22 : 12;
+    const subjectLabel = [valueOf(subject.code), valueOf(subject.name)]
+      .filter((part) => part !== '-')
+      .join(' - ') || '-';
     const values = subject.empty
-      ? ['', '', '', '', 'No subjects chosen.']
+      ? ['', '', '', 'No subjects chosen.']
       : [
           String(index + 1),
           roman(subject.semester),
           GROUP_LABELS[subject.category] || valueOf(subject.category),
-          valueOf(subject.code),
-          valueOf(subject.name),
+          subjectLabel,
         ];
     let colX = LEFT;
     values.forEach((value, colIndex) => {

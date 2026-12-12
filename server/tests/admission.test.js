@@ -43,7 +43,6 @@ describe('Application', () => {
   test.each([
     ['gender', { 'student.gender': 'Robot' }],
     ['fees category', { feesCategory: 'FREE' }],
-    ['aadhaar length', { aadhaarNumber: '123' }],
     ['mobile', { 'student.mobile': '12345' }],
     ['pincode', { 'student.address.pincode': '41' }],
     ['email', { 'student.email': 'nope' }],
@@ -70,10 +69,17 @@ describe('Application', () => {
     expect(a.parent.address.line1).toBe('Home');
   });
 
-  test('email is lowercased; Aadhaar is hidden from normal queries', () => {
+  test('email is lowercased; Aadhaar keeps only a keyed hash and the last four digits', () => {
     const a = completeApplication();
     expect(a.student.email).toBe('aman@demo.example');
-    expect(Application.schema.path('aadhaarNumber').options.select).toBe(false);
+    expect(a.aadhaarLast4).toBe('1234');
+    expect(a.aadhaarHash).toMatch(/^[a-f\d]{64}$/);
+    expect(a.get('aadhaarNumber', null, { getters: false })).toBeUndefined();
+    expect(Application.schema.path('aadhaarHash').options.select).toBe(false);
+
+    const bad = new Application();
+    bad.set('aadhaarNumber', '123');
+    expect(bad.validateSync().errors.aadhaarNumber.reason.message).toMatch(/Aadhaar number must be 12 digits/);
   });
 
   test('a complete application has nothing missing', async () => {
@@ -162,7 +168,7 @@ describe('AdmissionDocument', () => {
   test('missingRequired lists the required documents not uploaded yet (open category)', async () => {
     Application.findById = () => ({ select: () => ({ session: async () => ({ feesCategory: 'PAYING', student: { casteCategory: 'OPEN' }, lastExam: { hasGap: false } }) }) });
     AdmissionDocument.find = () => ({ session: () => ({ distinct: async () => ['originalLc', 'photo', 'aadhaar'] }) });
-    expect(await AdmissionDocument.missingRequired(id())).toEqual(['signature', 'marksheet10', 'marksheet12']);
+    expect(await AdmissionDocument.missingRequired(id())).toEqual(['signature', 'marksheet10', 'marksheet12', 'addressProof']);
   });
 });
 

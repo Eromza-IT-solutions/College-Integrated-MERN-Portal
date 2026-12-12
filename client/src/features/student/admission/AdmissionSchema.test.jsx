@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   PROGRAM_LEVELS,
   STEPS,
+  fieldsOf,
   isRequired,
   optionsOf,
   setAdmissionClasses,
@@ -47,8 +48,13 @@ describe("admission form: Select Program -> Select Class", () => {
 
 describe("admission form: documents", () => {
   it("makes the local address proof a required upload", () => {
-    const documents = STEPS.find((s) => s.id === "documents");
-    const addressProof = documents.fields.find((f) => f.id === "docAddress");
+    // The upload fields come from the server's document rules; addressProof is required for every applicant.
+    const rules = [
+      { type: "aadhaar", label: "Aadhar Card", required: false },
+      { type: "addressProof", label: "Local Address Proof", required: true },
+    ];
+    const documents = fieldsOf(STEPS.find((s) => s.id === "documents"), rules);
+    const addressProof = documents.find((f) => f.id === "docAddress");
     expect(addressProof.label).toBe("2) Local Address Proof");
     expect(isRequired(addressProof, {})).toBe(true);
   });
@@ -56,26 +62,31 @@ describe("admission form: documents", () => {
 
 describe("admission form: review rows", () => {
   const subjects = (values) => sheetRows(values).find((s) => s.id === "subjects");
+  const pick = (code, name) => ({ id: code, code, name });
 
-  it("lists the selected subjects in a readable structure", () => {
-    const section = subjects({ mainGroup: "English", majorGroup: "History", minorGroup: "Economics" });
+  it("lists each group of selected subjects in a readable structure", () => {
+    const section = subjects({
+      mainGroup: "English",
+      nep: { major: [pick("CS101", "Programming")], minor: [pick("CS102", "Mathematics")] },
+    });
     expect(section.rows).toEqual([
       ["Main Group", "English"],
-      ["Major Groups", "History"],
-      ["Minor Groups", "Economics"],
+      ["Major subjects", "CS101 – Programming"],
+      ["Minor subjects", "CS102 – Mathematics"],
     ]);
   });
 
-  it("keeps only the subjects that were actually picked", () => {
-    expect(subjects({ mainGroup: "English" }).rows).toEqual([["Main Group", "English"]]);
-  });
-
   it("says so when no subject was picked", () => {
-    expect(subjects({}).rows).toEqual([["Selected subjects", "Not provided"]]);
+    expect(subjects({ mainGroup: "English" }).rows).toEqual([
+      ["Main Group", "English"],
+      ["Subjects", "—"],
+    ]);
   });
 
-  it("never shows the empty placeholder as a picked subject", () => {
-    const section = subjects({ mainGroup: "English", majorGroup: "", minorGroup: "" });
-    expect(section.rows).toEqual([["Main Group", "English"]]);
+  it("never shows an empty group as a picked subject", () => {
+    expect(subjects({ mainGroup: "English", nep: { major: [], minor: [] } }).rows).toEqual([
+      ["Main Group", "English"],
+      ["Subjects", "—"],
+    ]);
   });
 });

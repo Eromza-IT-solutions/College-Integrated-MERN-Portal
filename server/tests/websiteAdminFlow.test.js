@@ -17,6 +17,7 @@ import User from '../src/models/User.js';
 import Permission from '../src/models/Permission.js';
 import AuditLog from '../src/models/AuditLog.js';
 import WebsiteContent from '../src/models/WebsiteContent.js';
+import Revision from '../src/models/Revision.js';
 import { hashPassword } from '../src/utils/password.js';
 import { clearPermissionCache } from '../src/services/permissionService.js';
 
@@ -112,6 +113,15 @@ describe('website pages: create, edit, publish, unpublish, delete', () => {
     expect(actions).toEqual(expect.arrayContaining([
       'websiteContentCreated', 'websiteContentUpdated', 'websiteContentPublished', 'websiteContentUnpublished', 'websiteContentDeleted',
     ]));
+
+    // History outlives the deleted page, and the edit kept the title it replaced.
+    const revisions = await Revision.find({ entityType: 'websiteContent', entityId: pageId }).lean();
+    expect(revisions.map((r) => r.action)).toEqual(expect.arrayContaining([
+      'websiteContentCreated', 'websiteContentUpdated', 'websiteContentPublished', 'websiteContentUnpublished', 'websiteContentDeleted',
+    ]));
+    const edit = revisions.find((r) => r.action === 'websiteContentUpdated');
+    expect(edit.before.title).toBe('About College');
+    expect(edit.after.title).toBe('About Our College');
   });
 
   test('publishing incomplete content is refused with the reason; invalid input is 400', async () => {

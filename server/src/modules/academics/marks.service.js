@@ -6,6 +6,7 @@ import { getActor } from '../../middleware/requirePermission.js';
 import { scopeFilter } from '../../utils/scope.js';
 import { sectionProgramFilter } from '../../utils/sectionScope.js';
 import { auditSafe } from '../../services/auditService.js';
+import { recordRevision } from '../../services/revisionService.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
 
 // Internal marks (test, assignment, practical...). Flow: draft -> submitted -> HOD approve / return.
@@ -21,11 +22,22 @@ async function enterMarks(req, body) {
     throw new AppError('You can enter marks only for the subjects you teach', 403);
   }
 
+  // Read what is there now once, so every corrected entry keeps the version it replaced.
+  const beforeRows = await Marks.find({
+    studentId: { $in: entries.map((e) => e.studentId) }, subjectId, semester, academicYearId, component: String(component || '').trim(),
+  }).lean();
+  const beforeOf = new Map(beforeRows.map((r) => [String(r.studentId), r]));
+
   const saved = [];
   const failed = [];
   for (const e of entries) {
     try {
       const row = await Marks.enter({ studentId: e.studentId, subjectId, semester, academicYearId, component, obtained: e.obtained, outOf, byUserId: actor.id });
+      const before = beforeOf.get(String(e.studentId)) || null;
+      await recordRevision({
+        entityType: 'marks', entityId: row._id, action: before ? 'marksUpdated' : 'marksEntered',
+        byUserId: actor.id, before, after: row,
+      });
       saved.push({ markId: row._id, studentId: e.studentId, obtained: row.obtained, outOf: row.outOf, status: row.status });
     } catch (err) {
       if (!err.isOperational && err.name !== 'ValidationError') throw err; // asli bug ho to chhupana nahi
@@ -39,7 +51,16 @@ async function enterMarks(req, body) {
 // Teacher apne draft / returned marks approval ke liye bhejta hai. Sirf apni entries hi jaati hain (model filter karta hai).
 async function submitMarks(req, { ids }) {
   const actor = getActor(req);
+  const beforeRows = await Marks.find({ _id: { $in: ids } }).lean();
   const result = await Marks.submitMany(ids, { byUserId: actor.id });
+  const afterRows = await Marks.find({ _id: { $in: ids } }).lean();
+  const afterOf = new Map(afterRows.map((r) => [String(r._id), r]));
+  for (const before of beforeRows) {
+    const after = afterOf.get(String(before._id));
+    if (after && after.status !== before.status) {
+      await recordRevision({ entityType: 'marks', entityId: before._id, action: 'marksSubmitted', byUserId: actor.id, before, after });
+    }
+  }
   await auditSafe(req, { action: 'marksSubmitted', entityType: 'marks', details: { requested: ids.length, ...result } });
   return result;
 }
@@ -51,7 +72,19 @@ async function decideMarks(req, { ids, approve, note }) {
   // A U.G. / P.G. HOD decides only marks of their own section's programs; the rest count as skipped.
   const sectionFilter = await sectionProgramFilter(req);
   const allowedIds = sectionFilter.programId ? (await Marks.distinct('_id', { _id: { $in: ids }, ...sectionFilter })) : ids;
+  const beforeRows = allowedIds.length ? await Marks.find({ _id: { $in: allowedIds } }).lean() : [];
   const { decided } = await Marks.decideMany(allowedIds, { approve, byUserId: actor.id, note, departmentId: actor.departmentId });
+  const afterRows = allowedIds.length ? await Marks.find({ _id: { $in: allowedIds } }).lean() : [];
+  const afterOf = new Map(afterRows.map((r) => [String(r._id), r]));
+  for (const before of beforeRows) {
+    const after = afterOf.get(String(before._id));
+    if (after && after.status !== before.status) {
+      await recordRevision({
+        entityType: 'marks', entityId: before._id, action: approve ? 'marksApproved' : 'marksReturned',
+        byUserId: actor.id, before, after,
+      });
+    }
+  }
   const result = { decided, skipped: ids.length - decided };
   await auditSafe(req, {
     action: approve ? 'marksApproved' : 'marksReturned', entityType: 'marks',

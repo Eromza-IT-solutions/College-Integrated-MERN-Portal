@@ -27,6 +27,8 @@ const examFormSchema = new Schema(
   {
     examId: { type: Schema.Types.ObjectId, ref: 'Exam', required: true, index: true },
     studentId: { type: Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    // Human-readable number printed on the form and used on the hall ticket list. Assigned once when the form starts.
+    formNumber: { type: String, trim: true },
     // Copied when the form is started, so a later change to the student record does not change a filed form.
     details: {
       enrollmentNumber: String, fullName: String, mobile: encryptedMobile, email: String,
@@ -53,8 +55,17 @@ const examFormSchema = new Schema(
 
 // One form per student per exam.
 examFormSchema.index({ examId: 1, studentId: 1 }, { unique: true });
+// A form number belongs to one form only. Forms created before numbering was added have none.
+examFormSchema.index({ examId: 1, formNumber: 1 }, { unique: true, name: 'uniq_exam_form_number', partialFilterExpression: { formNumber: { $type: 'string' } } });
 
 const EDITABLE = [EXAM_FORM_STATUS.DRAFT, EXAM_FORM_STATUS.PENDING_PAYMENT];
+
+/** Next number for this exam, for example "EXF-000007". Counter.next is atomic, so two students never share one. */
+examFormSchema.statics.nextFormNumber = async function nextFormNumber(exam, { session } = {}) {
+  const Counter = this.db.model('Counter');
+  const seq = await Counter.next(`examForm:${exam._id}`, { session });
+  return Counter.format({ prefix: 'EXF', seq });
+};
 
 /**
  * Start (or continue) the student's form for an exam. Checks the exam is open and the student belongs to it.
@@ -80,7 +91,7 @@ examFormSchema.statics.start = async function start({ examId, studentId }, { ses
   const a = application.student || {};
   const [form] = await this.create(
     [{
-      examId, studentId,
+      examId, studentId, formNumber: await this.nextFormNumber(exam, { session }),
       details: {
         enrollmentNumber: student.enrollmentNumber, fullName: a.fullName, mobile: a.mobile, email: a.email,
         semester: exam.semester, feesCategory: application.feesCategory, divisionType: application.divisionType,

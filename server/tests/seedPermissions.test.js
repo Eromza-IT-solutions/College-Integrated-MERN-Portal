@@ -38,15 +38,17 @@ async function duplicateGroups() {
 // 252 signed-off rules, minus Super Admin timetable create/update (removed: only the HOD changes the timetable) = 250.
 // +13 on 2026-12-10: the Website Admin now manages the same academic catalogue as the Super Admin - departments,
 // programmes and subjects create/update/delete, plus programme/subject view and publicPages view for both admins.
-const MATRIX_RULES = 263;
+// +8 on 2026-12-10 for the public enquiry routing (HOD enquiries view/update, department scope) and the
+// Contact page contact list (enquiryContacts view/create/update for Website Admin and Super Admin).
+const MATRIX_RULES = 271;
 
 describe('seedPermissions (insert-only)', () => {
-  test(`the signed-off matrix still has 263 unique rules`, () => {
+  test(`the signed-off matrix still has ${MATRIX_RULES} unique rules`, () => {
     expect(matrix).toHaveLength(MATRIX_RULES);
     expect(new Set(matrix.map(keyOf)).size).toBe(MATRIX_RULES);
   });
 
-  test(`initial seeding creates all 263 rules, equal to the matrix, with timestamps`, async () => {
+  test(`initial seeding creates all ${MATRIX_RULES} rules, equal to the matrix, with timestamps`, async () => {
     const s = await seedPermissions();
     expect(s).toMatchObject({ total: MATRIX_RULES, added: MATRIX_RULES, preserved: 0, customised: 0, removed: 0, extra: 0 });
     const stored = await Permission.find().lean();

@@ -30,6 +30,7 @@ const classesForProgram = (programLevel) => {
   if (!levels.length) return [];
   return CLASSES.filter((c) => levels.includes(c.level)).map((c) => c.name);
 };
+
 // The documents this applicant must / may upload, exactly as the server's document rules say: from
 // GET /admissions/document-rules while the form is filled in, and from the application's own checklist afterwards.
 // [{ type, label, required, why, image: { width, height } | null }]. Filled by setDocumentRules().
@@ -160,6 +161,9 @@ export const STEPS = [
     fields: [
       sel("programLevel", "Select Program", PROGRAM_LEVELS.map((p) => p.label), { hint: "Choose UG / PG / Certificate / Diploma first" }),
       sel("class", "Select Class", (v) => {
+        // Until a program is chosen there are no classes to show. A saved draft has its class already, so keep its
+        // class list available even when the server did not give the class a program level.
+        if (!v.programLevel) return v.class ? CLASSES.map((c) => c.name) : [];
         const code = PROGRAM_LEVELS.find((p) => p.label === v.programLevel)?.value;
         return code ? classesForProgram(code) : [];
       }, { hint: "Select a program first" }),
@@ -292,26 +296,11 @@ export const STEPS = [
   {
     id: "subjects", title: "Subject's Information", short: "Subjects",
     fields: [
-      sel("mainGroup", "Main Group", (v) => DEPARTMENTS[sectionOf(v)] || [], { hint: "Select your class first" }),
-      sel("majorGroup", "Major Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup)),
-      sel("minorGroup", "Minor Groups", (v) => (DEPARTMENTS[sectionOf(v)] || []).filter((d) => d !== v.mainGroup && d !== v.majorGroup)),
-    ],
-  },
-  {
-    id: "documents", title: "Upload Required Documents", short: "Documents",
-    fields: [
-      file("docAadhaar", "1) Aadhar Card", { req: false }),
-      file("docAddress", "2) Local Address Proof"),
-      file("docLc", "3) Original L.C."),
-      file("docMark10", "4) Xerox Mark Sheet (10th)"),
-      file("docMark12", "5) Xerox Mark Sheet (12th)"),
-    ],
-  },
-  {
-    id: "photo", title: "Photo & Signature", short: "Photo",
-    fields: [
-      file("photo", "Upload Passport Size Photo", { req: false, photo: true }),
-      file("signature", "Upload Scanned Signature", { req: false, photo: true }),
+      // Follows the class chosen in step 1 (the server sets and checks it the same way); never chosen by hand.
+      f("mainGroup", "Main Group", "text", { readOnly: true, auto: (v) => mainGroupOf(v) || v.mainGroup || "", hintIf: (v) => (v.class ? "" : "Select your class first") }),
+      // The subjects of the class (from its subject list), saved with PUT /admissions/applications/:id/subjects:
+      // Major Groups = the compulsory major subjects (always ticked), Minor Groups = the minor subjects the applicant picks.
+      f("nep", "Subjects", "nep", { wide: true, reqIf: () => offeredCount() > 0 }),
     ],
   },
   // The upload fields come from the server's document rules (DOCUMENT_RULES): only the documents that apply to this

@@ -41,6 +41,21 @@ describe('POST /refunds/:id/retry', () => {
     expect(w.lastAudit('refundRetried')).toMatchObject({ outcome: 'success', details: { gatewayRefundId: res.body.data.gatewayRefundId } });
   });
 
+  test('a partly refunded payment stays "paid" and remembers how much has gone back', async () => {
+    const p = w.addPayment({ amountPaise: 1200000, reservedRefundPaise: 500000 });
+    const r = w.addRefund({ paymentId: p._id, amountPaise: 500000 });
+    expect((await retry(asSuper(), r._id)).status).toBe(200);
+    expect(w.payments[String(p._id)]).toMatchObject({ status: 'paid', refundedPaise: 500000 });
+  });
+
+  test('a payment refunded in full moves to "refunded"', async () => {
+    const p = w.addPayment({ amountPaise: 500000, reservedRefundPaise: 500000 });
+    const r = w.addRefund({ paymentId: p._id, amountPaise: 500000 });
+    expect((await retry(asSuper(), r._id)).status).toBe(200);
+    expect(w.payments[String(p._id)]).toMatchObject({ status: 'refunded', refundedPaise: 500000 });
+    expect(w.payments[String(p._id)].refundedAt).toBeInstanceOf(Date);
+  });
+
   test('the whole story: approved while the gateway is down, then a retry that works', async () => {
     const p = w.addPayment(); const r = w.addRefund({ paymentId: p._id, status: 'requested', decidedByUserId: null });
     const working = w.gateway.refund;
@@ -64,6 +79,9 @@ describe('POST /refunds/:id/retry', () => {
     expect(w.refunds[r._id].gatewayRefundId).toBe(res.body.data.gatewayRefundId);
     expect((await retry(asSuper(), r._id)).status).toBe(409); // so a retry right after is refused
     expect(w.gatewayCalls).toHaveLength(1);
+    // The refused retry must not count the same money a second time.
+    expect(w.payments[String(p._id)].refundedPaise).toBe(500000);
+    expect(w.payments[String(p._id)].processedRefundIds).toHaveLength(1);
   });
 
   test('409 when the refund was already sent: the gateway is not called again', async () => {

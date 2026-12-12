@@ -199,7 +199,7 @@ export const YEAR_LABELS = Object.freeze({ "Undergraduate": ["F.Y.", "S.Y.", "T.
 
 export const PAYMENT_PURPOSE = Object.freeze({"ADMISSION": "admission", "EXAM": "exam"});
 export const PAYMENT_PURPOSE_VALUES = Object.values(PAYMENT_PURPOSE);
-export const PAYMENT_STATUS = Object.freeze({"CREATED": "created", "PAID": "paid", "FAILED": "failed"});
+export const PAYMENT_STATUS = Object.freeze({"CREATED": "created", "PAID": "paid", "FAILED": "failed", "REFUNDED": "refunded"});
 export const PAYMENT_STATUS_VALUES = Object.values(PAYMENT_STATUS);
 // Razorpay is the real gateway. "fake" exists only so offline demos and tests can run without any account.
 export const PAYMENT_GATEWAY = Object.freeze({"RAZORPAY": "razorpay", "FAKE": "fake"});

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Save, CheckCircle2, UploadCloud, Printer, Download, Eye, X, Crop } from "lucide-react";
 import {
   STEPS, CLASSES, OFFERED_SUBJECTS, SUBJECT_GROUP_LABELS, ADDRESS_PROOF_TYPES, NAME_PARTS, getValue, isDocField, isCompulsory, isDisabled,
-  isRequired, optionsOf, stepFields, validateStep, validateAll, completion, sheetRows, setDocumentRules, setOfferedSubjects, withCompulsory,
+  isRequired, optionsOf, programLevelOfClass, stepFields, validateStep, validateAll, completion, sheetRows, setDocumentRules, setOfferedSubjects, withCompulsory,
 } from "./AdmissionSchema";
-import { Card, Notice, useAdmission } from "./AdmissionShared";
+import { Card, Notice, Pill, useAdmission } from "./AdmissionShared";
 import ImageCropModal from "./ImageCropModal";
 import { croppedName, sourceProblem } from "./imageCrop";
 import { fetchDocumentRules, fetchOfferedSubjects } from "../../../services/admissionFormApi";
@@ -250,7 +250,13 @@ export default function FormWizard({ mode = "fill" }) {
 
   // A saved draft opens on the step it was saved on (never past the review step).
   const resume = (n) => (!update && Number.isInteger(n) ? Math.min(Math.max(n, 0), STEPS.length) : 0);
-  const [v, setV] = useState(() => (update && application ? application.values : draft));
+  // A saved draft already has its class: show the matching Select Program too, so the class stays listed.
+  const initialValues = () => {
+    const base = update && application ? application.values : draft;
+    if (base?.class && !base.programLevel) return { ...base, programLevel: programLevelOfClass(base.class) };
+    return base;
+  };
+  const [v, setV] = useState(initialValues);
   const [step, setStep] = useState(() => resume(progress?.step));
   const [max, setMax] = useState(() => Math.max(resume(progress?.furthestStep), resume(progress?.step)));
   const [errors, setErrors] = useState({});
