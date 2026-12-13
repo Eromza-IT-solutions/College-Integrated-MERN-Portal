@@ -19,6 +19,7 @@ import AuditLog from '../src/models/AuditLog.js';
 import WebsiteContent from '../src/models/WebsiteContent.js';
 import { hashPassword } from '../src/utils/password.js';
 import { clearPermissionCache } from '../src/services/permissionService.js';
+import { copyLocalWebsiteFilesToShared, WEBSITE_BUCKET } from '../src/modules/website/website.files.js';
 
 const matrix = JSON.parse(readFileSync(new URL('../scripts/data/permission-matrix.json', import.meta.url), 'utf8'));
 const PASSWORD = 'Correct-Horse-Battery-9';
@@ -285,5 +286,65 @@ describe('who may manage website content', () => {
     expect((await sup.patch(`/api/v1/admin/users/${users.web2._id}`).send({ status: 'active' })).status).toBe(200);
     const again = await signIn('web2');
     expect((await again.get('/api/v1/website/content?type=page')).status).toBe(200);
+  });
+});
+
+describe('shared storage (GridFS) for website files', () => {
+  const sharedFiles = () => mongoose.connection.db.collection(`${WEBSITE_BUCKET}.files`);
+  // A fresh UPLOAD_DIR: the earlier (local mode) tests left their own files in the shared one.
+  beforeAll(async () => {
+    process.env.DOCUMENT_STORAGE = 'gridfs';
+    await fs.rm(uploadDir, { recursive: true, force: true });
+    uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'web-uploads-gridfs-'));
+    process.env.UPLOAD_DIR = uploadDir;
+  });
+  afterAll(() => { process.env.DOCUMENT_STORAGE = 'local'; });
+
+  test('an upload goes to GridFS (not this disk), is served from there and is removed with its content', async () => {
+    const web = await signIn('web');
+    const up = await web.post('/api/v1/website/uploads').attach('file', PNG, 'faculty.png');
+    expect(up.status).toBe(201);
+    const name = up.body.data.url.split('/').pop();
+    const stored = await sharedFiles().findOne({ filename: name });
+    expect(stored).toMatchObject({ length: PNG.length, metadata: { contentType: 'image/png', kind: 'image', originalName: 'faculty.png' } });
+    await expect(fs.access(path.join(uploadDir, 'website', name))).rejects.toThrow();
+
+    const served = await request(testApp()).get(up.body.data.url);
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toBe('image/png');
+    expect(Buffer.compare(served.body, PNG)).toBe(0);
+
+    const item = await web.post('/api/v1/website/content').send({ type: 'gallery', title: 'Faculty', category: 'Campus', images: [{ url: up.body.data.url }] });
+    expect((await web.delete(`/api/v1/website/content/${item.body.data.id}`)).status).toBe(200);
+    expect(await sharedFiles().findOne({ filename: name })).toBeNull();
+    expect((await request(testApp()).get(up.body.data.url)).status).toBe(404);
+  });
+
+  test('a file uploaded before GridFS (only on this disk) is still served, and the migration copies it once', async () => {
+    const name = 'abcdefabcdefabcdefabcdef.pdf';
+    await fs.mkdir(path.join(uploadDir, 'website'), { recursive: true });
+    await fs.writeFile(path.join(uploadDir, 'website', name), PDF);
+    await fs.writeFile(path.join(uploadDir, 'website', 'not-ours.exe'), 'x');
+    const url = `/api/v1/website/files/${name}`;
+    expect((await request(testApp()).get(url)).status).toBe(200);
+
+    const dry = await copyLocalWebsiteFilesToShared();
+    expect(dry).toMatchObject({ wouldCopy: 1, copied: 0, names: [name] });
+    expect(await sharedFiles().findOne({ filename: name })).toBeNull();
+
+    expect(await copyLocalWebsiteFilesToShared({ apply: true })).toMatchObject({ copied: 1, failed: 0 });
+    expect(await sharedFiles().findOne({ filename: name })).toMatchObject({ length: PDF.length, metadata: { contentType: 'application/pdf' } });
+    expect(await copyLocalWebsiteFilesToShared({ apply: true })).toMatchObject({ alreadyShared: 1, copied: 0 });
+
+    // Served from GridFS even after the local copy is gone; the original local file was never touched by the copy.
+    await fs.unlink(path.join(uploadDir, 'website', name));
+    const served = await request(testApp()).get(url);
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toBe('application/pdf');
+  });
+
+  test('names that are not ours never reach GridFS or the disk', async () => {
+    expect((await request(testApp()).get('/api/v1/website/files/..%2F..%2Fpackage.json')).status).toBe(404);
+    expect((await request(testApp()).get('/api/v1/website/files/not-ours.exe')).status).toBe(404);
   });
 });

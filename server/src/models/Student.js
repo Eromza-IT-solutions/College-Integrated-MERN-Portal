@@ -24,7 +24,7 @@ const studentSchema = new Schema(
     admittedAt: { type: Date, default: Date.now },
     // Student self-service (Examinations section): Academic Bank of Credits ID and a private passport photo.
     abcId: { type: String, trim: true, match: [/^\d{12}$/, 'ABC ID must be 12 digits'], default: undefined },
-    photoKey: { type: String, default: undefined, select: false }, // path inside the private upload folder
+    photoKey: { type: String, default: undefined, select: false }, // storage key of the passport photo (GridFS "studentFiles", see utils/fileStore.js)
   },
   { timestamps: true }
 );

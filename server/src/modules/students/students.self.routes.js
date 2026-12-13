@@ -1,7 +1,4 @@
 import express from 'express';
-import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import multer from 'multer';
 import { z } from 'zod';
 import asyncHandler from '../../utils/asyncHandler.js';
@@ -11,7 +8,7 @@ import Application from '../../models/Application.js';
 import AdmissionDocument from '../../models/AdmissionDocument.js';
 import { requirePermission, getActor } from '../../middleware/requirePermission.js';
 import { validateUploadedFile } from '../../utils/imageValidation.js';
-import { deleteStoredFile, readStoredFile } from '../../utils/fileStore.js';
+import { deleteStoredFile, readStoredFile, saveStudentPhoto } from '../../utils/fileStore.js';
 import { auditSafe } from '../../services/auditService.js';
 import { DOCUMENT_RULES } from '../../utils/constants.js';
 import { parse } from './students.validation.js';
@@ -78,7 +75,7 @@ router.patch('/me/abc-id', ownUpdate, studentOnly, asyncHandler(async (req, res)
   ok(req, res, { abcId: student.abcId });
 }));
 
-// POST /students/me/photo (multipart "file") — passport photo, JPEG only, kept in private storage.
+// POST /students/me/photo (multipart "file") — passport photo, JPEG only, kept in private shared storage (GridFS).
 router.post('/me/photo', ownUpdate, studentOnly, (req, res, next) => upload.single('file')(req, res, (err) => {
   if (!err) return next();
   const message = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE' ? 'File is too large' : 'Could not read the uploaded file';
@@ -93,11 +90,8 @@ router.post('/me/photo', ownUpdate, studentOnly, (req, res, next) => upload.sing
   if (meta.mimeType !== 'image/jpeg') throw new AppError('Only JPEG / JPG photos are accepted', 400, [{ field: 'file', message: 'Only JPEG / JPG photos are accepted' }], 'VALIDATION_ERROR');
 
   const student = await ownStudent(req, '+photoKey');
-  const base = path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), 'uploads'));
-  const storageKey = path.posix.join('students', String(student._id), `photo-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.jpg`);
-  const full = path.resolve(base, ...storageKey.split('/'));
-  await fs.mkdir(path.dirname(full), { recursive: true });
-  await fs.writeFile(full, req.file.buffer, { flag: 'wx' });
+  // Shared storage (GridFS bucket "studentFiles") unless DOCUMENT_STORAGE=local; see utils/fileStore.js.
+  const storageKey = await saveStudentPhoto({ studentId: student._id, buffer: req.file.buffer });
   const previous = student.photoKey;
   student.photoKey = storageKey;
   await student.save();
