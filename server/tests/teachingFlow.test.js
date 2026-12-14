@@ -3,6 +3,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { createTestMongo } from './helpers/memoryMongo.js';
 import TeachingPlan from '../src/models/TeachingPlan.js';
+import Revision from '../src/models/Revision.js';
 import { prepareDatabase, appFor, buildWorld } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
@@ -78,6 +79,14 @@ describe('teaching plan routes', () => {
     const approved = await request(hod()).post(`/teaching-plans/${planId}/decision`).send({ approve: true });
     expect(approved.status).toBe(200);
     expect(approved.body.data.status).toBe('approved');
+
+    // Every step of the plan's life keeps a before/after version.
+    const revisions = async (action) => Revision.countDocuments({ entityType: 'teachingPlan', entityId: planId, action });
+    expect(await revisions('teachingPlanStarted')).toBe(1);
+    expect(await revisions('teachingPlanTopicsSet')).toBe(2);
+    expect(await revisions('teachingPlanSubmitted')).toBe(2);
+    expect(await revisions('teachingPlanReturned')).toBe(1);
+    expect(await revisions('teachingPlanApproved')).toBe(1);
   });
 
   test('progress is recorded after approval and the HOD can list department plans', async () => {
@@ -85,6 +94,7 @@ describe('teaching plan routes', () => {
       .send({ status: 'done', completedOn: '2026-11-16' });
     expect(progress.status).toBe(200);
     expect(progress.body.data.progressPercent).toBe(100);
+    expect(await Revision.countDocuments({ entityType: 'teachingPlan', entityId: planId, action: 'teachingPlanProgressUpdated' })).toBe(1);
 
     const list = await request(hod()).get('/teaching-plans');
     expect(list.status).toBe(200);

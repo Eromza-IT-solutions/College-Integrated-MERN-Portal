@@ -5,6 +5,7 @@ import { createTestMongo } from './helpers/memoryMongo.js';
 import Attendance from '../src/models/Attendance.js';
 import AuditLog from '../src/models/AuditLog.js';
 import Marks from '../src/models/Marks.js';
+import Revision from '../src/models/Revision.js';
 import { prepareDatabase, appFor, buildWorld, shiftDate } from './helpers/academicsWorld.js';
 
 // Asli MongoDB (memory me) par poora flow: timetable -> attendance -> marks -> result publish.
@@ -108,6 +109,13 @@ describe('attendance', () => {
     expect(res.body.data.corrected).toBe(true);
     expect(await Attendance.countDocuments({ slotId: w.slot1._id })).toBe(1);
     expect(await AuditLog.countDocuments({ action: 'attendanceCorrected' })).toBe(1);
+
+    // The register kept the version it replaced, so the correction can be explained later.
+    const register = await Attendance.findOne({ slotId: w.slot1._id });
+    const revision = await Revision.findOne({ entityType: 'attendance', entityId: register._id, action: 'attendanceCorrected' }).lean();
+    const statusOf = (snapshot, stu) => (snapshot.records.find((r) => String(r.studentId) === String(stu)) || {}).status;
+    expect(statusOf(revision.before, w.stu2._id)).toBe('absent');
+    expect(statusOf(revision.after, w.stu2._id)).toBe('present');
   });
 
   test('future date and wrong weekday are refused (400)', async () => {
@@ -155,11 +163,14 @@ describe('internal marks', () => {
     expect(res.body.data.failed).toHaveLength(1);
     expect(res.body.data.failed[0].studentId).toBe(String(w.stu2._id));
     markIds = res.body.data.saved.map((s) => String(s.markId));
+    const revision = await Revision.findOne({ entityType: 'marks', entityId: markIds[0], action: 'marksEntered' }).lean();
+    expect(revision).toMatchObject({ before: null, after: { obtained: 18, outOf: 20 } });
   });
 
   test('submitted marks are not visible to the student yet', async () => {
     const sub = await request(teacher1()).post('/marks/submit').send({ ids: markIds });
     expect(sub.body.data).toMatchObject({ submitted: 1, skipped: 0 });
+    expect(await Revision.countDocuments({ entityType: 'marks', action: 'marksSubmitted' })).toBe(1);
     const res = await request(as({ id: w.stu1User._id, role: 'student' })).get('/marks');
     expect(res.body.meta.total).toBe(0);
   });
@@ -177,6 +188,9 @@ describe('internal marks', () => {
     expect(res.body.data).toMatchObject({ decided: 1, skipped: 0 });
     expect(await AuditLog.countDocuments({ action: 'marksApproved', outcome: 'success' })).toBe(1);
     expect(await AuditLog.countDocuments({ action: 'marksApproved', outcome: 'denied' })).toBe(1);
+    const revision = await Revision.findOne({ entityType: 'marks', entityId: markIds[0], action: 'marksApproved' }).lean();
+    expect(revision.before.status).toBe('submitted');
+    expect(revision.after.status).toBe('approved');
   });
 
   test('now the student sees the approved mark; an approved mark cannot be changed', async () => {

@@ -66,7 +66,11 @@ const getPdf = asyncHandler(async (req, res) => {
   const application = data.application;
   sendPdf(
     res,
-    applicationPdf(application, { program: data.program, academicYear: data.academicYear, documents: data.documents }),
+    applicationPdf(application, {
+      program: data.program,
+      academicYear: data.academicYear,
+      subjects: data.subjects,
+    }),
     pdfFilename(`application-${application.applicationNumber || application._id}`),
   );
 });

@@ -30,6 +30,7 @@ export const SECTIONS = [
       { key: "timetable", label: "Examination Timetable" },
       { key: "internal-marks", label: "Internal Marks" },
       { key: "result", label: "Results" },
+      { key: "credit", label: "Credit & Grade Point Sheet" },
     ],
   },
   {
@@ -37,8 +38,8 @@ export const SECTIONS = [
     label: "Syllabus",
     route: "/syllabus",
     subsections: [
-      { key: "2026", label: "Syllabus 2026" },
-      { key: "2023", label: "Syllabus 2023" },
+      { key: "2026", label: "Syllabus 2026", note: "NEP 2.0 – First Year / Part I" },
+      { key: "2023", label: "Syllabus 2023", note: "NEP 2023 pattern" },
     ],
   },
   {
@@ -102,6 +103,8 @@ export function toDocumentItem(item) {
     subsection: item?.meta?.subsection ?? "",
     programme: item?.meta?.programme ?? "",
     year: item?.meta?.year ?? "",
+    faculty: item?.meta?.faculty ?? "",
+    linkLabel: item?.meta?.linkLabel ?? "",
     order: Number(item?.meta?.order) || FALLBACK_ORDER,
     label: item?.title ?? "",
     description: item?.summary ?? "",
@@ -151,13 +154,18 @@ export function mergeSectionDocuments(section, subsection, items = [], fallback 
   );
 }
 
-/** Published documents for a section (all subsections), for the public pages. */
-export function useSectionDocuments(section) {
-  const { data } = useApiData(
+/** Published documents for a section (all subsections), plus the initial-load flag. */
+export function useSectionDocumentsState(section) {
+  const { data, loading } = useApiData(
     () => fetchAllPublic("document")
       .then((items) => (items ?? []).map(toDocumentItem))
       .catch(() => []),
     section,
   );
-  return (data ?? []).filter((item) => item.section === section && item.url);
+  return { documents: (data ?? []).filter((item) => item.section === section && item.url), loading };
+}
+
+/** Published documents for a section (all subsections), for the public pages. */
+export function useSectionDocuments(section) {
+  return useSectionDocumentsState(section).documents;
 }

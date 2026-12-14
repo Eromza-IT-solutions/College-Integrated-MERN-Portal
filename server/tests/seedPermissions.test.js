@@ -35,10 +35,12 @@ async function duplicateGroups() {
 // Signed-off number of rules in scripts/data/permission-matrix.json. MATRIX_RULES originally; +56 on 2026-12-01 for the
 // leaves, exam duties, assignments, faculty attendance, department records, notifications, settings, enquiries,
 // revaluations and teaching-results modules (insert-only, no existing rule changed). Change it only on purpose.
-// 252 signed-off rules, minus Super Admin timetable create/update (removed: only the HOD changes the timetable).
+// 252 signed-off rules, minus Super Admin timetable create/update (removed: only the HOD changes the timetable) = 250.
+// +13 on 2026-12-10: the Website Admin now manages the same academic catalogue as the Super Admin - departments,
+// programmes and subjects create/update/delete, plus programme/subject view and publicPages view for both admins.
 // +8 on 2026-12-10 for the public enquiry routing (HOD enquiries view/update, department scope) and the
 // Contact page contact list (enquiryContacts view/create/update for Website Admin and Super Admin).
-const MATRIX_RULES = 258;
+const MATRIX_RULES = 271;
 
 describe('seedPermissions (insert-only)', () => {
   test(`the signed-off matrix still has ${MATRIX_RULES} unique rules`, () => {

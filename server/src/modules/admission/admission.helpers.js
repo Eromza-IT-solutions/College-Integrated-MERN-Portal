@@ -1,3 +1,5 @@
+import { decryptField, isEncrypted } from '../../utils/fieldCrypto.js';
+
 const ok = (req, res, data, status = 200, meta = {}) =>
   res.status(status).json({ success: true, data, meta: { ...meta, requestId: req.id } });
 
@@ -69,18 +71,20 @@ function summary(application, extras = {}) {
 
 function detail(application) {
   const data = application.toObject ? application.toObject() : { ...application };
-  // Only the last four digits ever leave the server (for the printed form); the number itself stays encrypted.
-  const aadhaar = typeof data.aadhaarNumber === 'string' && /^\d{12}$/.test(data.aadhaarNumber) ? data.aadhaarNumber : null;
-  data.aadhaarMasked = aadhaar ? `XXXX XXXX ${aadhaar.slice(-4)}` : null;
+  // Only the last four digits ever leave the server (for the printed form). New rows store just those digits;
+  // older rows carried an encrypted number, which is decrypted here only long enough to read its last four.
+  let last4 = typeof data.aadhaarLast4 === 'string' && /^\d{4}$/.test(data.aadhaarLast4) ? data.aadhaarLast4 : null;
+  if (!last4 && data.aadhaarNumber) {
+    const legacy = isEncrypted(data.aadhaarNumber) ? decryptField(data.aadhaarNumber) : data.aadhaarNumber;
+    if (typeof legacy === 'string' && /^\d{12}$/.test(legacy)) last4 = legacy.slice(-4);
+  }
+  data.aadhaarMasked = last4 ? `XXXX XXXX ${last4}` : null;
   delete data.aadhaarNumber;
+  delete data.aadhaarHash;
   if (data.student) delete data.student.mobileHash;
   delete data.__v;
   data.isEditable = application.isEditable ? application.isEditable() : false;
-  if (!application.isSelected || application.isSelected('aadhaarNumber')) {
-    data.missingForSubmit = application.missingForSubmit ? application.missingForSubmit() : [];
-  } else {
-    delete data.missingForSubmit;
-  }
+  data.missingForSubmit = application.missingForSubmit ? application.missingForSubmit() : [];
   return data;
 }
 

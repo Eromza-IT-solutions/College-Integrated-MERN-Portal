@@ -59,6 +59,7 @@ async function sendToGateway(req, refund, { action, details, failurePrefix }) {
       { $set: { gatewayRefundId: sentId, processedAt: new Date() }, $unset: { processingAt: 1 } },
       { new: true }
     );
+    await Payment.markRefundProcessed(claimed.paymentId, claimed._id, claimed.amountPaise);
     await auditSafe(req, { action, entityType: 'refund', entityId: claimed._id, details: { ...details, gatewayRefundId: sentId } });
     return sentId;
   } catch (err) {
@@ -157,6 +158,7 @@ async function retryRefund(req, refundId) {
       { _id: refund._id, ...notSentYet },
       { $set: { gatewayRefundId: alreadySent.details.gatewayRefundId, processedAt: alreadySent.createdAt } }
     ); // write it on the refund too, so it is on record from now on
+    await Payment.markRefundProcessed(refund.paymentId, refund._id, refund.amountPaise);
     return refuse('This refund was already sent back through the gateway');
   }
 

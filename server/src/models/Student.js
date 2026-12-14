@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
 import { firstSemesterOf } from '../utils/academic.js';
+import { decryptField } from '../utils/fieldCrypto.js';
 import { STUDENT_STATUS, STUDENT_STATUS_VALUES, ROLES, APPLICATION_STATUS, ENROLLMENT_STATUS } from '../utils/constants.js';
 
 const { Schema } = mongoose;
@@ -46,7 +47,7 @@ studentSchema.statics.createFromApplication = async function createFromApplicati
   const AcademicYear = db.model('AcademicYear');
   const s = session || null;
 
-  const application = await Application.findById(applicationId).select('+aadhaarNumber').session(s);
+  const application = await Application.findById(applicationId).select('+aadhaarHash +aadhaarNumber').session(s);
   if (!application) throw new AppError('Application not found', 404);
   if (application.status !== APPLICATION_STATUS.ADMITTED) throw new AppError('Only an admitted application (fee paid and hard copy received) can become a student', 409);
   if (await this.findOne({ applicationId }).session(s)) throw new AppError('This application already has a student record', 409);
@@ -61,7 +62,13 @@ studentSchema.statics.createFromApplication = async function createFromApplicati
 
   user.role = ROLES.STUDENT;
   if (application.student && application.student.mobile) user.mobile = application.student.mobile;
-  if (application.aadhaarNumber) user.setAadhaar(application.aadhaarNumber);
+  if (application.aadhaarHash) {
+    user.aadhaarHash = application.aadhaarHash;
+    user.aadhaarLast4 = application.aadhaarLast4;
+  } else if (application.aadhaarNumber) {
+    // Applications saved before the hash change kept the number encrypted; convert it now.
+    user.setAadhaar(decryptField(application.aadhaarNumber));
+  }
   await user.save({ session });
 
   const sub = application.subjects || {};

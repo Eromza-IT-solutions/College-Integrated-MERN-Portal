@@ -6,17 +6,20 @@
 // they pass; they still need a valid session cookie and permission like everyone else.
 import env from '../config/env.js';
 import AppError from '../utils/AppError.js';
+import { isSameOrigin, normalizeOrigin, originList } from '../utils/origins.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const clean = (value) => String(value).trim().replace(/\/+$/, '').toLowerCase();
 
-export function originCheck(allowedOrigin = env.clientOrigin) {
-  const allowed = clean(allowedOrigin);
+// `allowedOrigins` may be one string or a list (tests and app.js both use it). The API's own origin
+// is also trusted: a page served by this same server is not a cross-site request, and that is how a
+// single-domain deployment (or `npm run preview` behind the Vite proxy) reaches the API.
+export function originCheck(allowedOrigins = env.clientOrigins) {
+  const allowed = new Set(originList(allowedOrigins));
   return (req, res, next) => {
     if (SAFE_METHODS.has(req.method)) return next();
     const origin = req.get('origin');
     if (origin === undefined) return next();
-    if (clean(origin) === allowed) return next();
+    if (allowed.has(normalizeOrigin(origin)) || isSameOrigin(req, origin)) return next();
     return next(new AppError('This request was blocked because it came from an untrusted website.', 403, undefined, 'CSRF_BLOCKED'));
   };
 }

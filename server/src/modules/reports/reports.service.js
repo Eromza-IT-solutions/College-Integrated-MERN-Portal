@@ -189,15 +189,20 @@ async function paymentReport(req, q) {
   const match = { purpose: { $in: purposes }, ...(q.academicYearId ? { academicYearId: oid(q.academicYearId) } : {}), ...(createdBetween(q) || {}) };
   const [byStatus, byMethod, paymentIds] = await Promise.all([
     Payment.aggregate([{ $match: match }, { $group: { _id: { p: '$purpose', s: '$status' }, n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } }]),
-    Payment.aggregate([{ $match: { ...match, status: PAYMENT_STATUS.PAID } }, { $group: { _id: '$gatewayMethod', n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } }]),
+    Payment.aggregate([{ $match: { ...match, status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] } } }, { $group: { _id: '$gatewayMethod', n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } }]),
     Payment.distinct('_id', match),
   ]);
   // Refunds wahi gine jaate hain jo is filter ki payments ke hain, taaki "net" sahi rahe.
   const refunds = await Refund.aggregate([{ $match: { paymentId: { $in: paymentIds } } }, { $group: { _id: { p: '$purpose', s: '$status' }, n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } }]);
 
   const pick = (list, p, s) => list.find((x) => x._id.p === p && x._id.s === s) || { n: 0, paise: 0 };
+  // Gross money collected includes payments that were fully refunded afterwards; refunds are subtracted below.
+  const paidOf = (list, p) => [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].reduce(
+    (acc, s) => { const row = pick(list, p, s); acc.n += row.n; acc.paise += row.paise; return acc; },
+    { n: 0, paise: 0 }
+  );
   const rows = purposes.map((p) => {
-    const paid = pick(byStatus, p, PAYMENT_STATUS.PAID);
+    const paid = paidOf(byStatus, p);
     const refunded = pick(refunds, p, REFUND_STATUS.APPROVED);
     return {
       purpose: p,

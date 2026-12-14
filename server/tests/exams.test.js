@@ -7,6 +7,7 @@ import Enrollment from '../src/models/Enrollment.js';
 import Subject from '../src/models/Subject.js';
 import FeeStructure from '../src/models/FeeStructure.js';
 import Payment from '../src/models/Payment.js';
+import Counter from '../src/models/Counter.js';
 
 const id = () => new mongoose.Types.ObjectId();
 const hours = (h) => new Date(Date.now() + h * 3600 * 1000);
@@ -41,9 +42,11 @@ describe('Exam model', () => {
 // ---- the exam form flow, with an in-memory stand-in for the database ----
 const programId = id();
 const yearId = id();
-let exam; let student; let application; let subjects; let enrolledRows; let fee; let payments; let forms;
+let exam; let student; let application; let subjects; let enrolledRows; let fee; let payments; let forms; let formSeq;
 
 function wire() {
+  formSeq = 0;
+  Counter.next = async () => { formSeq += 1; return formSeq; };
   exam = new Exam({ name: 'End Sem', academicYearId: yearId, programId, semester: 1, formOpensAt: hours(-24), formClosesAt: hours(24), status: 'open' });
   student = new Student({ userId: id(), applicationId: id(), programId, admissionYearId: yearId, enrollmentNumber: 'ENR-2026-27-000001', currentSemester: 1 });
   application = new Application({
@@ -90,6 +93,7 @@ describe('ExamForm.start', () => {
     expect(f.status).toBe('draft');
     expect(f.details).toMatchObject({ enrollmentNumber: 'ENR-2026-27-000001', fullName: 'Shaikh Aman R', mobile: '9876543210', semester: 1, feesCategory: 'PAYING' });
     expect(f.subjects).toHaveLength(0);
+    expect(f.formNumber).toBe('EXF-000001');
   });
   test('starting again returns the same form', async () => {
     const a = await startForm();

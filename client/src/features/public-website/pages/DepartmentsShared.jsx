@@ -15,26 +15,6 @@ import { withDepartmentImages } from "./departmentImages";
 export const IMG = "https://abedainamdarcollege.org.in/assets/images";
 export const DETAIL_URL = (id) => `https://abedainamdarcollege.org.in/Departments_detail/d/${id}`;
 
-const TOPPERS = [
-  {
-    img: `${IMG}/top3.jpg`, name: "Fernandes Valerie Jerome", course: "M.A. English II",
-    rank: "1st Rank in order of the Merit(Gold Medalists)", marks: "81.81%", year: "2018",
-    award: "Alegaonkar Bandu Suvarna Smruti",
-  },
-  {
-    img: `${IMG}/top2.jpg`, name: "Ahmed Tayyeba Irshad", course: "T.Y.B.B.A (C.A)",
-    rank: "8th Rank in order of the Merit in SPPU", marks: "84.00%", year: "2018", award: "-",
-  },
-  {
-    img: `${IMG}/top1.jpg`, name: "Memon Rooman", course: "M.Sc-II(Mathematics)",
-    rank: "6th Rank in order of the Merit in SPPU", marks: "85.00%", year: "2018", award: "-",
-  },
-  {
-    img: `${IMG}/top4.jpg`, name: "Pathan Asiya Mukhtar", course: "ADVANCED COST ACCOUNTING & COST SYSTEM",
-    rank: "1st rank in special subject 4th rank in M.COM, S.P.P.U.", marks: "85.00%", year: "2018", award: "-",
-  },
-];
-
 const fmtDate = (d) => {
   if (!d || d === "0000-00-00") return "";
   const t = new Date(d);
@@ -107,10 +87,11 @@ const eventTime = (value) => {
 /* Toppers carousel                                                    */
 /* ------------------------------------------------------------------ */
 
-function Toppers() {
+function Toppers({ toppers = [] }) {
   const [i, setI] = useState(0);
-  const n = TOPPERS.length;
-  const t = TOPPERS[i];
+  const n = toppers.length;
+  if (!n) return null;
+  const t = toppers[Math.min(i, n - 1)];
   const rows = [
     ["NAME", t.name], ["COURSE & SUBJECT", t.course], ["RANK", t.rank],
     ["MARKS OBTAIN", t.marks], ["YEAR OF PASSING", t.year], ["AWARD OF IF ANY", t.award],
@@ -127,7 +108,7 @@ function Toppers() {
       </div>
 
       <div className="topper" key={i} aria-live="polite">
-        <img src={t.img} alt={t.name} onError={hideBroken} />
+        <img src={t.imageUrl || t.img} alt={t.name} onError={hideBroken} />
         <dl>
           {rows.map(([k, v]) => (
             <div key={k}><dt>{k} :</dt> <dd>{v}</dd></div>
@@ -136,7 +117,7 @@ function Toppers() {
       </div>
 
       <div className="dots" role="tablist" aria-label="Choose topper">
-        {TOPPERS.map((_, k) => (
+        {toppers.map((_, k) => (
           <button key={k} type="button" role="tab" aria-selected={k === i} aria-label={`Topper ${k + 1}`}
             className={k === i ? "on" : ""} onClick={() => setI(k)} />
         ))}
@@ -236,6 +217,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
   const profile = data?.profile ?? "";
   const teachers = data?.teachers ?? [];
   const programs = data?.programs ?? [];
+  const toppers = data?.toppers ?? [];
   const hod = data?.hod;
 
   const eventSeen = new Set();
@@ -288,6 +270,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
   const hasEvents = events.length > 0;
   const hasAchievements = achievements.length > 0;
   const hasPrograms = programs.length > 0;
+  const hasToppers = toppers.length > 0;
   const visibleEvents = showAllEvents ? events : events.slice(0, 6);
   const stats = data?.stats?.length
     ? data.stats
@@ -304,6 +287,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
   const tabs = [
     { key: "overview", label: "Overview", enabled: Boolean(data) },
     { key: "programs", label: "Programs", enabled: hasPrograms },
+    { key: "toppers", label: "Toppers", enabled: hasToppers },
     { key: "faculty", label: "Faculty", enabled: hasFaculty },
     { key: "events", label: "Events", enabled: hasEvents },
     { key: "achievements", label: "Achievements", enabled: hasAchievements },
@@ -425,6 +409,48 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
                     <Link className="program-link" to="/student-register">Apply / Details <ChevronRight size={14} /></Link>
                   </article>
                 ))}
+              </div>
+            </Reveal>
+          </section>
+        )}
+
+        {hasToppers && (
+          <section
+            className="dept-section"
+            ref={(node) => { sectionRefs.current.toppers = node; }}
+          >
+            <Reveal className="panel" min={260}>
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">Academic toppers</span>
+                  <h2>Department toppers</h2>
+                </div>
+                <span className="count-pill">{toppers.length} toppers</span>
+              </div>
+              <div className="dept-topper-grid">
+                {toppers.map((topper) => {
+                  const period = [topper.academicYear, topper.semester].filter(Boolean).join(" · ");
+                  return (
+                    <article className="dept-topper-card" key={topper.id ?? `${topper.name}-${period || topper.year}`}>
+                      <div className="dept-topper-photo">
+                        {topper.imageUrl
+                          ? <img src={topper.imageUrl} alt={topper.name} loading="lazy" onError={hideBroken} />
+                          : <div className="photo-fallback" aria-hidden="true">{initialsOf(topper.name)}</div>}
+                      </div>
+                      <div className="dept-topper-body">
+                        {period && <span className="eyebrow">{period}</span>}
+                        <h3>{topper.name}</h3>
+                        {topper.course && <p className="dept-topper-course">{topper.course}</p>}
+                        <div className="fame-badges">
+                          {topper.rank && <span className="award-badge"><Award size={13} /> {topper.rank}</span>}
+                          {topper.marks && <span className="fame-year">{topper.marks}</span>}
+                          {!topper.rank && !topper.marks && topper.year && <span className="fame-year">{topper.year}</span>}
+                        </div>
+                        {topper.award && <p className="dept-topper-award">{topper.award}</p>}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </Reveal>
           </section>
@@ -582,7 +608,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
 /**
  * faculty = { title, departments: [{ id, name }], details: { [id]: {...} } }
  */
-export default function DepartmentsPage({ faculty, initialDept = null }) {
+export default function DepartmentsPage({ faculty, toppers = [], initialDept = null }) {
   const fac = faculty;
   const navigate = useNavigate();
   const location = useLocation();
@@ -651,7 +677,7 @@ export default function DepartmentsPage({ faculty, initialDept = null }) {
               facultyTitle={fac.title}
               basePath={basePath}
             />
-          ) : <Toppers />}
+          ) : <Toppers toppers={toppers} />}
         </main>
       </div>
     </div>
@@ -803,6 +829,15 @@ const css = `
 .program-duration{display:inline-flex;align-items:center;gap:6px;margin-top:14px;color:#4b5268;font-size:15px;font-weight:600}
 .program-link{display:inline-flex;align-items:center;gap:4px;margin-top:16px;color:var(--navy);text-decoration:none;font:700 15px 'Open Sans',sans-serif}
 .program-link:hover{text-decoration:underline}
+.dept-topper-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.dept-topper-card{display:flex;align-items:flex-start;gap:14px;padding:14px;border-radius:16px;background:#fbfcff;box-shadow:0 8px 20px rgba(20,35,75,.06)}
+.dept-topper-photo{flex:0 0 auto;width:86px;height:108px;border-radius:12px;overflow:hidden;background:#e9edf5}
+.dept-topper-photo img{width:100%;height:100%;object-fit:cover}
+.dept-topper-photo .photo-fallback{min-height:0;border-radius:0;font-size:23.5px;color:#33436b}
+.dept-topper-body{min-width:0}
+.dept-topper-body h3{margin:2px 0 0;font-size:17.5px;line-height:1.3;color:var(--navy)}
+.dept-topper-course{margin:5px 0 0;color:#596077;font-size:14px;line-height:1.5}
+.dept-topper-award{margin:7px 0 0;color:#596077;font-size:13.5px;line-height:1.5}
 .faculty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
 .faculty-card{padding:14px;border-radius:16px;background:#fbfcff;box-shadow:0 8px 20px rgba(20,35,75,.06);transition:transform .22s,box-shadow .22s}
 .faculty-card:hover{transform:translateY(-4px);box-shadow:0 16px 30px rgba(20,35,75,.12)}

@@ -98,7 +98,10 @@ async function createOrder(req, { purpose, applicationId, examFormId }) {
   if (target.amountPaise < 1) throw new AppError('Nothing to pay: the fee is zero', 409);
 
   const earlier = await Payment.find(target.existingFilter);
-  if (earlier.some((p) => p.status === PAYMENT_STATUS.PAID)) throw new AppError('This fee is already paid', 409);
+  // A fully refunded payment still means this fee was settled once; a fresh order would pay it twice.
+  if (earlier.some((p) => [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(p.status))) {
+    throw new AppError('This fee is already paid', 409);
+  }
 
   for (const waiting of earlier.filter((p) => p.status === PAYMENT_STATUS.CREATED)) {
     if (waiting.amountPaise === target.amountPaise && waiting.gateway === gateway.name && waiting.gatewayOrderId) {
@@ -164,7 +167,7 @@ async function settlePaid(req, payment, gatewayPaymentId, { source, method } = {
     return await withTransaction(async ({ session }) => {
       const before = await Payment.findById(payment._id).session(session || null);
       if (!before) throw new AppError('Payment not found', 404);
-      const alreadyPaid = before.status === PAYMENT_STATUS.PAID;
+      const alreadyPaid = [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(before.status);
       const updated = await Payment.markPaid(payment._id, { gatewayPaymentId, fields, session });
 
       if (updated.purpose === PAYMENT_PURPOSE.EXAM) {
@@ -205,7 +208,7 @@ async function verifyPayment(req, payment, { gatewayPaymentId, signature }) {
   const gateway = getGateway();
 
   if (payment.status === PAYMENT_STATUS.FAILED) throw new AppError('This payment has failed and cannot be completed. Start a new payment.', 409);
-  if (payment.status === PAYMENT_STATUS.PAID && payment.gatewayPaymentId && payment.gatewayPaymentId !== gatewayPaymentId) {
+  if ([PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(payment.status) && payment.gatewayPaymentId && payment.gatewayPaymentId !== gatewayPaymentId) {
     throw new AppError('This payment was already completed with a different gateway payment', 409);
   }
   if (!payment.gatewayOrderId || payment.gateway !== gateway.name) throw new AppError('This payment cannot be verified here', 409);
@@ -333,7 +336,7 @@ async function exportPayments(req, { purpose, status }) {
 /** The receipt of a paid payment, ready for the Receipt screen. */
 async function getReceipt(req, payment) {
   if (!isInScope(req, payment, OWNER)) throw new AppError('Payment not found', 404);
-  if (payment.status !== PAYMENT_STATUS.PAID) throw new AppError('A receipt is available only after the payment is paid', 409);
+  if (![PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(payment.status)) throw new AppError('A receipt is available only after the payment is paid', 409);
   const complete = payment.receiptNumber ? payment : await Payment.ensureReceipt(payment._id); // repairs a paid payment that has no number yet
   const [payer, year] = await Promise.all([
     User.findById(complete.payerUserId).select('fullName'),

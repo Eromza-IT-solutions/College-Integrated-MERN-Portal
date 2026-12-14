@@ -4,6 +4,7 @@ import TeachingPlan from '../../models/TeachingPlan.js';
 import { scopeFilter, isInScope } from '../../utils/scope.js';
 import { isProgramInSection, sectionProgramFilter } from '../../utils/sectionScope.js';
 import { getActor } from '../../middleware/requirePermission.js';
+import { recordRevision } from '../../services/revisionService.js';
 
 const FIELDS = { ownerField: 'teacherUserId', departmentField: 'departmentId' };
 const notFound = () => new AppError('Teaching plan not found', 404, undefined, 'NOT_FOUND');
@@ -43,6 +44,10 @@ export async function listPlans(req, query) {
 export async function startPlan(req, body) {
   try {
     const plan = await TeachingPlan.start({ teacherUserId: getActor(req).id, ...body });
+    await recordRevision({
+      entityType: 'teachingPlan', entityId: plan._id, action: 'teachingPlanStarted',
+      byUserId: getActor(req).id, after: plan,
+    });
     return withProgress(plan.toObject());
   } catch (err) {
     if (err?.code === 11000) throw new AppError('A plan for this subject and semester already exists.', 409, undefined, 'PLAN_EXISTS');
@@ -56,17 +61,34 @@ export async function getPlan(req, id) {
 
 export async function setTopics(req, id, topics) {
   const plan = await load(req, id);
-  return withProgress((await plan.setTopics(topics)).toObject());
+  const before = plan.toObject();
+  const saved = await plan.setTopics(topics);
+  await recordRevision({
+    entityType: 'teachingPlan', entityId: plan._id, action: 'teachingPlanTopicsSet',
+    byUserId: getActor(req).id, before, after: saved,
+  });
+  return withProgress(saved.toObject());
 }
 
 export async function submitPlan(req, id) {
   const plan = await load(req, id);
-  return withProgress((await plan.submit()).toObject());
+  const before = plan.toObject();
+  const saved = await plan.submit();
+  await recordRevision({
+    entityType: 'teachingPlan', entityId: plan._id, action: 'teachingPlanSubmitted',
+    byUserId: getActor(req).id, before, after: saved,
+  });
+  return withProgress(saved.toObject());
 }
 
 export async function decidePlan(req, id, { approve, note }) {
   const plan = await load(req, id);
+  const before = plan.toObject();
   const decided = await TeachingPlan.decide(plan._id, { approve, byUserId: getActor(req).id, note });
+  await recordRevision({
+    entityType: 'teachingPlan', entityId: plan._id, action: approve ? 'teachingPlanApproved' : 'teachingPlanReturned',
+    byUserId: getActor(req).id, before, after: decided,
+  });
   return withProgress(decided.toObject());
 }
 
@@ -74,5 +96,11 @@ export async function updateProgress(req, id, topicId, { status, completedOn }) 
   const plan = await load(req, id);
   const topic = plan.topics.id(topicId);
   if (!topic) throw new AppError('Topic not found', 404, undefined, 'NOT_FOUND');
-  return withProgress((await plan.updateProgress(topic._id, status, completedOn)).toObject());
+  const before = plan.toObject();
+  const saved = await plan.updateProgress(topic._id, status, completedOn);
+  await recordRevision({
+    entityType: 'teachingPlan', entityId: plan._id, action: 'teachingPlanProgressUpdated',
+    byUserId: getActor(req).id, before, after: saved,
+  });
+  return withProgress(saved.toObject());
 }

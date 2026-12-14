@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { SYLLABUS_SETS } from "./syllabusData";
-import { useSectionDocuments } from "../sectionDocuments";
+import { sectionByKey, useSectionDocumentsState } from "../sectionDocuments";
 
 /**
  * Syllabus page – Abeda Inamdar Senior College
@@ -14,8 +13,6 @@ import { useSectionDocuments } from "../sectionDocuments";
  */
 
 const serif = { fontFamily: "'Playfair Display', Georgia, 'Times New Roman', serif" };
-
-const normalise = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /* ---------- small pieces ---------- */
 
@@ -118,49 +115,57 @@ function FacultyPanel({ faculty, programmes, open, onToggle, id }) {
 /* ---------- page ---------- */
 
 export default function Syllabus() {
-  const [activeSet, setActiveSet] = useState(SYLLABUS_SETS[0].id);
+  const sets = sectionByKey("syllabus")?.subsections ?? [];
+  const [activeSet, setActiveSet] = useState(sets[0]?.key ?? "");
   const [query, setQuery] = useState("");
   const [openMap, setOpenMap] = useState({}); // keyed "<set>:<faculty>"
-  const documents = useSectionDocuments("syllabus");
+  const { documents, loading: documentsLoading } = useSectionDocumentsState("syllabus");
 
-  const current = SYLLABUS_SETS.find((s) => s.id === activeSet);
+  const current = sets.find((s) => s.key === activeSet) ?? sets[0];
   const searching = query.trim().length > 0;
 
-  // Merge published "syllabus" documents into the grid: a document with a
-  // programme and year lands in that programme's cell. Anything that cannot be
-  // matched is listed separately so it still appears on the page.
-  const { faculties, leftover } = useMemo(() => {
+  // The whole grid comes from the Section PDF Library. A document with a faculty,
+  // programme and year fills that cell; anything that cannot be placed is listed
+  // separately below the grid so it still appears on the page.
+  const { faculties, leftover, total } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const uploads = documents.filter((doc) => doc.subsection === activeSet);
     const used = new Set();
+    const byFaculty = new Map();
 
-    const withUploads = (programme) => {
-      const cells = {};
-      for (const year of ["fy", "sy", "ty"]) {
-        const base = programme[year] ?? [];
-        const extra = uploads
-          .filter((doc) => doc.year === year && normalise(doc.programme) === normalise(programme.name))
-          .filter((doc) => !base.some((link) => link.url === doc.url));
-        extra.forEach((doc) => used.add(doc.id));
-        cells[year] = extra.length
-          ? [...base, ...extra.map((doc) => ({ label: doc.label, url: doc.url }))]
-          : base;
+    for (const doc of uploads) {
+      if (!doc.programme || !["fy", "sy", "ty"].includes(doc.year)) continue;
+      const facultyName = doc.faculty || "Other programmes";
+      let faculty = byFaculty.get(facultyName);
+      if (!faculty) {
+        faculty = { faculty: facultyName, programmes: new Map() };
+        byFaculty.set(facultyName, faculty);
       }
-      return { ...programme, ...cells };
-    };
+      let programme = faculty.programmes.get(doc.programme);
+      if (!programme) {
+        programme = { name: doc.programme, fy: [], sy: [], ty: [] };
+        faculty.programmes.set(doc.programme, programme);
+      }
+      programme[doc.year].push({ label: doc.linkLabel || doc.label || "Download", url: doc.url });
+      used.add(doc.id);
+    }
+
+    const nextFaculties = [...byFaculty.values()]
+      .map((faculty) => ({
+        faculty: faculty.faculty,
+        programmes: [...faculty.programmes.values()]
+          .filter((programme) => !q || programme.name.toLowerCase().includes(q))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      }))
+      .filter((faculty) => faculty.programmes.length > 0)
+      .sort((a, b) => a.faculty.localeCompare(b.faculty));
 
     return {
-      faculties: current.faculties
-        .map((faculty) => ({
-          ...faculty,
-          programmes: faculty.programmes
-            .map(withUploads)
-            .filter((programme) => !q || programme.name.toLowerCase().includes(q)),
-        }))
-        .filter((faculty) => faculty.programmes.length > 0),
+      faculties: nextFaculties,
       leftover: uploads.filter((doc) => !used.has(doc.id)),
+      total: uploads.length,
     };
-  }, [current, query, documents, activeSet]);
+  }, [documents, activeSet, query]);
 
   const isOpen = (faculty) => {
     if (searching) return true; // show matches straight away
@@ -192,19 +197,19 @@ export default function Syllabus() {
         {/* controls */}
         <div className="flex flex-col gap-4 rounded-lg border border-[#d9deec] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div role="tablist" aria-label="Syllabus year" className="inline-flex rounded-md bg-[#eef1f8] p-1">
-            {SYLLABUS_SETS.map((s) => (
+            {sets.map((s) => (
               <button
-                key={s.id}
+                key={s.key}
                 role="tab"
-                aria-selected={s.id === activeSet}
-                onClick={() => setActiveSet(s.id)}
+                aria-selected={s.key === activeSet}
+                onClick={() => setActiveSet(s.key)}
                 className={`rounded px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e8b737] ${
-                  s.id === activeSet
+                  s.key === activeSet
                     ? "bg-[#172854] text-white shadow"
                     : "text-[#172854] hover:bg-white"
                 }`}
               >
-                {s.title}
+                {s.label}
               </button>
             ))}
           </div>
@@ -225,9 +230,11 @@ export default function Syllabus() {
           </label>
         </div>
 
-        <p className="mt-4 px-1 text-sm text-slate-600">
-          <span className="font-semibold text-[#172854]">{current.title}</span> · {current.note}
-        </p>
+        {current?.note && (
+          <p className="mt-4 px-1 text-sm text-slate-600">
+            <span className="font-semibold text-[#172854]">{current.label}</span> · {current.note}
+          </p>
+        )}
 
         {/* Programmes are matched to a year; the rest (no year or unknown programme) still show here. */}
         {leftover.length > 0 && (
@@ -257,7 +264,13 @@ export default function Syllabus() {
         <div className="mt-3 space-y-4">
           {faculties.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[#c9d0e3] bg-white p-10 text-center text-slate-500">
-              No programme matches “{query}”. Try a shorter name.
+              {documentsLoading
+                ? "Loading syllabus documents…"
+                : total === 0
+                  ? "No syllabus documents have been published yet. Please check back later."
+                  : searching
+                    ? `No programme matches “${query.trim()}”. Try a shorter name.`
+                    : "The syllabus documents for this year are listed above."}
             </div>
           ) : (
             faculties.map((f, i) => (

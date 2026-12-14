@@ -12,6 +12,25 @@ export function setAdmissionClasses(list) {
   CLASSES.splice(0, CLASSES.length, ...(list || []));
 }
 
+// Admission form "Select Program" categories -> program levels coming from the server.
+// Ph.D. / Post-Doctoral are research programmes, so they appear under PG.
+export const PROGRAM_LEVELS = [
+  { value: "UG", label: "UG (Undergraduate)", levels: ["Undergraduate"] },
+  { value: "PG", label: "PG (Post Graduate)", levels: ["Post Graduate", "Ph.D.", "Post-Doctoral"] },
+  { value: "Certificate", label: "Certificate", levels: ["Certificate Course"] },
+  { value: "Diploma", label: "Diploma", levels: ["UG Diploma", "PG Diploma"] },
+];
+const levelOfProgram = (programLevel) => PROGRAM_LEVELS.find((p) => p.value === programLevel)?.levels || [];
+export const programLevelOfClass = (className) => {
+  const level = CLASSES.find((c) => c.name === className)?.level;
+  return PROGRAM_LEVELS.find((p) => p.levels.includes(level))?.value || "";
+};
+const classesForProgram = (programLevel) => {
+  const levels = levelOfProgram(programLevel);
+  if (!levels.length) return [];
+  return CLASSES.filter((c) => levels.includes(c.level)).map((c) => c.name);
+};
+
 // The documents this applicant must / may upload, exactly as the server's document rules say: from
 // GET /admissions/document-rules while the form is filled in, and from the application's own checklist afterwards.
 // [{ type, label, required, why, image: { width, height } | null }]. Filled by setDocumentRules().
@@ -140,7 +159,14 @@ export const STEPS = [
   {
     id: "admission", title: "Admission Form Information", short: "Admission",
     fields: [
-      sel("class", "Select Class", () => CLASSES.map((c) => c.name)),
+      sel("programLevel", "Select Program", PROGRAM_LEVELS.map((p) => p.label), { hint: "Choose UG / PG / Certificate / Diploma first" }),
+      sel("class", "Select Class", (v) => {
+        // Until a program is chosen there are no classes to show. A saved draft has its class already, so keep its
+        // class list available even when the server did not give the class a program level.
+        if (!v.programLevel) return v.class ? CLASSES.map((c) => c.name) : [];
+        const code = PROGRAM_LEVELS.find((p) => p.label === v.programLevel)?.value;
+        return code ? classesForProgram(code) : [];
+      }, { hint: "Select a program first" }),
       sel("admissionType", "Admission Type", ADMISSION_TYPES),
       f("section", "Section", "text", { readOnly: true, auto: (v) => sectionOf(v) }),
       f("classShown", "Class", "text", { readOnly: true, auto: (v) => v.class || "" }),
@@ -300,6 +326,7 @@ export const fieldsOf = (step, rules = DOCUMENT_RULES) => (step.docs ? documentF
 export const INITIAL_VALUES = {
   country: "India", birthCountry: "India", nationality: "Indian", marital: "Single", handicap: "No",
   nameFormat: "Surname First Middle", passportNA: true, sameAddress: false, noMiddle: false,
+  programLevel: "",
 };
 
 /* ------------------------------------------------------------------ */

@@ -33,6 +33,11 @@ router.post('/subjects', requirePermission('subjects', 'create'), c.createSubjec
 router.patch('/subjects/:id', requirePermission('subjects', 'update'), c.updateSubject);
 router.delete('/subjects/:id', requirePermission('subjects', 'delete'), c.deactivateSubject);
 
+router.get('/toppers', requirePermission('publicPages', 'view'), c.listToppers);
+router.post('/toppers', requirePermission('publicPages', 'create'), c.createTopper);
+router.patch('/toppers/:id', requirePermission('publicPages', 'update'), c.updateTopper);
+router.delete('/toppers/:id', requirePermission('publicPages', 'delete'), c.deactivateTopper);
+
 router.get('/fee-structures', requirePermission('feeStructures', 'view'), c.listFeeStructures);
 router.post('/fee-structures', requirePermission('feeStructures', 'create'), c.createFeeStructure);
 router.patch('/fee-structures/:id', requirePermission('feeStructures', 'update'), c.updateFeeStructure);

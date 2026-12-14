@@ -104,7 +104,7 @@ describe('successful login', () => {
       expect(res.status).toBe(200);
       expect(res.body.data.user.email).toBe('student@demo.example');
     }
-  });
+  }, 15000); // five real logins, each with a password-hash check; the 5 s default is too tight on a busy machine
 
   test('a role sent by the browser is ignored', async () => {
     const res = await request(testApp()).post('/api/v1/auth/login').send({ identifier: 'student@demo.example', password: PASSWORD, role: 'superAdmin' });
@@ -240,7 +240,7 @@ describe('audit log', () => {
     for (const secret of ['wrong-password-123', PASSWORD, 'ghost-user', '1234 5678 9013', '123456789013', 'teacher@demo.example']) {
       expect(dump).not.toContain(secret);
     }
-  });
+  }, 15000); // five real logins; the 5 s default is too tight on a busy machine
 });
 
 describe('wiring in the real app', () => {
