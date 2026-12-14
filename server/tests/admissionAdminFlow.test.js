@@ -14,6 +14,7 @@ import Application from '../src/models/Application.js';
 import AdmissionDocument from '../src/models/AdmissionDocument.js';
 import FeeStructure from '../src/models/FeeStructure.js';
 import Payment from '../src/models/Payment.js';
+import Notification from '../src/models/Notification.js';
 import Refund from '../src/models/Refund.js';
 import apiRoutes from '../src/routes/index.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
@@ -284,6 +285,13 @@ describe('document review and the approval workflow', () => {
     // The fee comes from the fee sheet on the server.
     expect(approved.body.data.feeAmountPaise).toBe(FEE_PAISE);
     expect(String(approved.body.data.feeStructureId)).toBe(String(fee._id));
+
+    // The applicant (and only the applicant) was told about each step, including the earlier document rejection reason.
+    const told = await Notification.find({ userId: flowApplicant._id }).lean();
+    const titles = told.map((n) => n.title);
+    expect(titles).toEqual(expect.arrayContaining(['Documents approved', 'Subject selection approved', 'Application approved']));
+    expect(told.find((n) => /needs to be uploaded again/.test(n.title)).message).toMatch(/Blurred scan/);
+    expect(await Notification.countDocuments({ userId: admissionAdmin._id })).toBe(0);
 
     const verified = await as(admissionAdmin).get('/api/v1/admissions/applications?documentStatus=verified&limit=100');
     expect(verified.body.data.map((row) => row.id)).toContain(String(app._id));

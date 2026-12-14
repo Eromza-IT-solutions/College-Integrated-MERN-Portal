@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import AppError from '../../utils/AppError.js';
 import { withTransaction } from '../../config/transactions.js';
 import { audit, auditSafe } from '../../services/auditService.js';
+import { notify } from '../../services/notificationService.js';
 import { getGateway } from '../../services/payment/index.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope, scopeFilter } from '../../utils/scope.js';
@@ -164,7 +165,7 @@ async function settlePaid(req, payment, gatewayPaymentId, { source, method } = {
       : { confirmedVia: PAYMENT_CONFIRMED_VIA.CHECKOUT, signatureVerifiedAt: new Date() };
 
   try {
-    return await withTransaction(async ({ session }) => {
+    const settled = await withTransaction(async ({ session }) => {
       const before = await Payment.findById(payment._id).session(session || null);
       if (!before) throw new AppError('Payment not found', 404);
       const alreadyPaid = [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(before.status);
@@ -190,6 +191,17 @@ async function settlePaid(req, payment, gatewayPaymentId, { source, method } = {
       }
       return { payment: updated, alreadyPaid };
     });
+    // Only after the money is safely recorded, and only the first time (a webhook repeat or a retry is silent).
+    if (!settled.alreadyPaid && settled.payment.purpose === PAYMENT_PURPOSE.ADMISSION) {
+      const paid = settled.payment;
+      await notify(paid.payerUserId, {
+        title: 'Admission fee paid',
+        message: `Your admission fee of ₹${(paid.amountPaise / 100).toLocaleString('en-IN')} was received${paid.receiptNumber ? ` (receipt ${paid.receiptNumber})` : ''}.`,
+        category: 'payment', link: '/student/payments/payment-receipts', entityType: 'payment', entityId: paid._id,
+        dedupeKey: `admissionFeePaid:${paid._id}`,
+      });
+    }
+    return settled;
   } catch (err) {
     await auditSafe(req, {
       action: 'paymentVerified', entityType: 'payment', entityId: payment._id, outcome: AUDIT_OUTCOME.FAILED,
