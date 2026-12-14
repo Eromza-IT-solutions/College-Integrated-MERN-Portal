@@ -58,7 +58,7 @@ async function feeReminders({ now = new Date(), daysBefore = env.jobs.feeReminde
       userId: app.applicantUserId,
       title: 'Admission fee due soon',
       message: `Your admission fee${app.feeAmountPaise != null ? ` of ${rupees(app.feeAmountPaise)}` : ''} for application ${app.applicationNumber || ''} is due by ${dueText(app.feeDueAt)}. Please pay it from the Payments page.`.replace(/\s+/g, ' '),
-      category: 'payment', link: '/student/payments/admission-fee', entityType: 'application', entityId: app._id,
+      category: 'payment', link: '/student/payments/pay-admission-fee', entityType: 'application', entityId: app._id,
       dedupeKey: `feeReminder:${app._id}:${step}`,
     });
   }

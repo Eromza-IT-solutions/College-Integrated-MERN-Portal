@@ -197,7 +197,7 @@ async function settlePaid(req, payment, gatewayPaymentId, { source, method } = {
       await notify(paid.payerUserId, {
         title: 'Admission fee paid',
         message: `Your admission fee of ₹${(paid.amountPaise / 100).toLocaleString('en-IN')} was received${paid.receiptNumber ? ` (receipt ${paid.receiptNumber})` : ''}.`,
-        category: 'payment', link: '/student/payments/payment-receipts', entityType: 'payment', entityId: paid._id,
+        category: 'payment', link: '/student/payments/download-payment-receipts', entityType: 'payment', entityId: paid._id,
         dedupeKey: `admissionFeePaid:${paid._id}`,
       });
     }

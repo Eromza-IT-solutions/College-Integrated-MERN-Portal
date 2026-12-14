@@ -35,6 +35,7 @@ import Subject from '../../models/Subject.js';
 import User from '../../models/User.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
 import { notifyApplicant } from '../../services/admissionNotifications.js';
+import { notify } from '../../services/notificationService.js';
 
 const FORM_ROOTS = [
   'admissionType',

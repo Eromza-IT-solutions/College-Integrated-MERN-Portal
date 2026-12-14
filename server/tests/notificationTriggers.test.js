@@ -92,7 +92,7 @@ describe('results published', () => {
     await request(examAdmin()).post(`/results/${one._id}/publish`); // repeat: nothing new
     const mine = await Notification.find({ userId: w.stu1User._id, category: 'result' }).lean();
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ title: 'Result Available', message: 'Your result is available. Please log in to view your result.' });
+    expect(mine[0]).toMatchObject({ title: 'Result Available', message: 'Your result is available. Please log in to view your result.', link: '/student/results' });
     expect(await Notification.countDocuments({ userId: w.stu2User._id })).toBe(0);
   });
 
@@ -147,7 +147,7 @@ describe('fee reminders', () => {
     expect(out.sent).toBe(1);
     expect(out.skippedPaid).toBe(1);
     const note = await Notification.findOne({ userId: w.stu1User._id }).lean();
-    expect(note).toMatchObject({ title: 'Admission fee due soon', category: 'payment', entityType: 'application' });
+    expect(note).toMatchObject({ title: 'Admission fee due soon', category: 'payment', entityType: 'application', link: '/student/payments/pay-admission-fee' });
     expect(String(note.entityId)).toBe(String(soon));
     expect(note.message).toMatch(/12,00,000|12,000/); // amount (₹ with Indian grouping)
     expect(note.message).toMatch(/due by/);
@@ -170,7 +170,8 @@ describe('low attendance reminders', () => {
     semester: 1, division: 'A', subjectId: w.subject1._id, period: 1, teacherUserId: w.teacher1._id, markedByUserId: w.teacher1._id,
     records: [{ studentId: w.stu1._id, status: statusOf1 }, { studentId: w.stu2._id, status: statusOf2 }],
   });
-  const day = () => `2026-08-${String(10 + n++).padStart(2, '0')}`;
+  // A new real calendar day for each lecture (the test makes more than 21, so "2026-08-32" must never be built).
+  const day = () => new Date(Date.UTC(2026, 7, 10 + n++)).toISOString().slice(0, 10);
 
   beforeAll(async () => {
     await clearNotifications();
