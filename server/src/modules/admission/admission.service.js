@@ -35,6 +35,7 @@ import Subject from '../../models/Subject.js';
 import User from '../../models/User.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
 import { notifyApplicant } from '../../services/admissionNotifications.js';
+import { notify } from '../../services/notificationService.js';
 
 const FORM_ROOTS = [
   'admissionType',
@@ -697,6 +698,10 @@ async function approveSubjects(req, id) {
     action: 'applicationSubjectsApproved',
     entityType: 'application',
     entityId: updated._id,
+  });
+  await notify(updated.applicantUserId, {
+    title: 'Subject selection approved', message: 'Your subject selection was approved.',
+    category: 'admission', link: '/student/dashboard', entityType: 'application', entityId: updated._id,
   });
   return detail(updated);
 }
