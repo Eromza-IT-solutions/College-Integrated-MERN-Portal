@@ -9,11 +9,10 @@ vi.mock("../../../services/admissionAdminApi", async () => {
 
 import * as api from "../../../services/admissionAdminApi";
 import ManageApplications from "./ManageApplications";
-import VerifyDocuments from "./VerifyDocuments";
-import AdmissionStatus from "./AdmissionStatus";
 import FeesPayments from "./FeesPayments";
 
-const renderPage = (page) => render(<MemoryRouter>{page}</MemoryRouter>);
+const renderPage = (page, url = "/admission-admin/applications") =>
+  render(<MemoryRouter initialEntries={[url]}>{page}</MemoryRouter>);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -30,68 +29,85 @@ async function openRow(name, buttonName) {
   fireEvent.click(within(row).getByRole("button", { name: buttonName }));
 }
 
-describe("Manage Applications", () => {
-  it("asks the server with filters and pages instead of using local data", async () => {
+// Manage Applications is the one screen for the whole review (it replaced the separate Verify Documents and
+// Admission Status pages). Its Review panel has three tabs: Details, Documents and Mark Status.
+describe("Manage Applications (one review screen)", () => {
+  const dialog = () => screen.getByRole("dialog");
+  const TAB_OF = { "Submitted Details": /^details/i, "Verify Documents": /^documents/i, "Mark Status": /^mark status/i };
+  // Opens the tab that holds the section (if it is not open yet) and returns the section.
+  const section = (heading) => {
+    const tab = within(dialog()).getByRole("tab", { name: TAB_OF[heading] });
+    if (tab.getAttribute("aria-selected") !== "true") fireEvent.click(tab);
+    return within(dialog()).getByText(heading, { selector: "h4" }).closest("section");
+  };
+
+  it("asks the server with filters and pages, and lists documents and status together", async () => {
     renderPage(<ManageApplications />);
     await screen.findByText("Aarav Sharma");
     expect(api.fetchApplications).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, limit: 5, status: expect.stringContaining("submitted") }),
     );
+    const aarav = screen.getByText("Aarav Sharma").closest("tr");
+    expect(within(aarav).getByText("Verified")).toBeInTheDocument(); // documents
+    expect(within(aarav).getByText("8/8")).toBeInTheDocument();
+    expect(within(aarav).getByText("Documents Verified")).toBeInTheDocument(); // admission status
+    const rahul = screen.getByText("Rahul Patil").closest("tr");
+    expect(within(rahul).getByText("Pending")).toBeInTheDocument();
+    expect(within(rahul).getByText("Application Submitted")).toBeInTheDocument();
     expect(screen.queryByText("Edit")).not.toBeInTheDocument();
   });
 
-  it("shows every submitted detail in the View panel, not only the table columns", async () => {
+  it("the Review panel shows the submitted details, the documents and the status, one tab at a time", async () => {
     renderPage(<ManageApplications />);
-    await openRow("Aarav Sharma", /view/i);
+    await openRow("Aarav Sharma", /review/i);
 
-    expect(await screen.findByText("Father's Full Name (As per documents)")).toBeInTheDocument();
-    expect(await screen.findByText("Ramesh Sharma")).toBeInTheDocument();
-    expect(screen.getByText("Last Attended Institute Name")).toBeInTheDocument();
-    expect(screen.getByText("City Junior College")).toBeInTheDocument();
-    expect(screen.getByText("Uploaded — photo.jpg (Pending)")).toBeInTheDocument();
+    expect(await within(dialog()).findByText("Father's Full Name (As per documents)")).toBeInTheDocument();
+    expect(await within(dialog()).findByText("Ramesh Sharma")).toBeInTheDocument();
+    expect(within(dialog()).getByText("City Junior College")).toBeInTheDocument();
+    expect(within(dialog()).queryByText("Verify Documents", { selector: "h4" })).not.toBeInTheDocument(); // one tab at a time
+    expect(await within(section("Verify Documents")).findByText("Passport Photo")).toBeInTheDocument();
+    expect(within(section("Mark Status")).getByRole("button", { name: /approve application/i })).toBeEnabled();
+    expect(api.fetchApplication).toHaveBeenCalledWith("app-1");
+    expect(api.fetchApplicationDocuments).toHaveBeenCalledWith("app-1");
   });
 
   it("approves through the workflow: subjects first, then the form", async () => {
     renderPage(<ManageApplications />);
-    await openRow("Aarav Sharma", /view/i);
-    fireEvent.click(screen.getByRole("button", { name: /approve application/i }));
+    await openRow("Aarav Sharma", /review/i);
+    fireEvent.click(within(section("Mark Status")).getByRole("button", { name: /approve application/i }));
     await waitFor(() => expect(api.approveApplication).toHaveBeenCalledWith("app-1"));
     expect(api.approveSubjects).toHaveBeenCalledWith("app-1");
     expect(await screen.findByText(/admission fee is now due/i)).toBeInTheDocument();
   });
 
-  it("does not approve before the documents are approved", async () => {
+  it("verifies the documents and approves the application without leaving the panel", async () => {
     renderPage(<ManageApplications />);
-    await openRow("Rahul Patil", /view/i);
-    fireEvent.click(screen.getByRole("button", { name: /approve application/i }));
-    expect(await screen.findByText(/approve this applicant's documents first/i)).toBeInTheDocument();
-    expect(api.approveApplication).not.toHaveBeenCalled();
-  });
-
-  it("needs a reason to reject or return; cancelling the prompt sends nothing", async () => {
-    const prompt = vi.spyOn(window, "prompt");
-    renderPage(<ManageApplications />);
-    await openRow("Aarav Sharma", /view/i);
-
-    prompt.mockReturnValueOnce(null);
-    fireEvent.click(screen.getByRole("button", { name: /^reject$/i }));
-    expect(api.rejectApplication).not.toHaveBeenCalled();
-
-    prompt.mockReturnValueOnce("Marks below cut-off");
-    fireEvent.click(screen.getByRole("button", { name: /^reject$/i }));
-    await waitFor(() => expect(api.rejectApplication).toHaveBeenCalledWith("app-1", "Marks below cut-off"));
-  });
-});
-
-describe("Verify Documents", () => {
-  it("verifies a real uploaded document and offers no action for a missing one", async () => {
-    renderPage(<VerifyDocuments />);
     await openRow("Rahul Patil", /review/i);
-    const photo = (await screen.findByText("Passport Photo")).closest("div.flex.flex-col");
+    const approve = within(section("Mark Status")).getByRole("button", { name: /approve application/i });
+    expect(approve).toBeDisabled(); // documents not approved yet
+    expect(within(section("Mark Status")).getByText(/approve the documents before approving/i)).toBeInTheDocument();
+
+    await within(section("Verify Documents")).findByText("Passport Photo");
+    fireEvent.click(within(section("Verify Documents")).getByRole("button", { name: /verify all & approve documents/i }));
+    await waitFor(() => expect(api.approveDocuments).toHaveBeenCalledWith("app-2"));
+    expect(api.verifyDocument).toHaveBeenCalledWith("doc-1", { approve: true });
+
+    await waitFor(() =>
+      expect(within(section("Mark Status")).getByRole("button", { name: /approve application/i })).toBeEnabled(),
+    );
+    fireEvent.click(within(section("Mark Status")).getByRole("button", { name: /approve application/i }));
+    await waitFor(() => expect(api.approveApplication).toHaveBeenCalledWith("app-2"));
+  });
+
+  it("verifies a real uploaded document and offers no action for a missing one", async () => {
+    renderPage(<ManageApplications />);
+    await openRow("Rahul Patil", /review/i);
+    section("Verify Documents");
+    const photo = await screen.findByTestId("document-photo");
     fireEvent.click(within(photo).getByRole("button", { name: "Verify" }));
     await waitFor(() => expect(api.verifyDocument).toHaveBeenCalledWith("doc-1", { approve: true }));
 
-    const aadhaar = screen.getByText("Aadhaar Card").closest("div.flex.flex-col");
+    const aadhaar = screen.getByTestId("document-aadhaar");
     expect(within(aadhaar).getByText("Missing")).toBeInTheDocument();
     expect(within(aadhaar).queryByRole("button", { name: "Verify" })).not.toBeInTheDocument();
   });
@@ -110,30 +126,85 @@ describe("Verify Documents", () => {
         { type: "signature", label: "Scanned Signature", required: false, uploaded: false, state: "notUploaded" },
       ],
     });
-    renderPage(<VerifyDocuments />);
+    renderPage(<ManageApplications />);
     await openRow("Rahul Patil", /review/i);
+    section("Verify Documents");
 
-    const caste = (await screen.findByText("Caste Certificate")).closest("div.flex.flex-col");
+    const caste = await screen.findByTestId("document-casteCertificate");
     expect(within(caste).getByText("Rejected")).toBeInTheDocument();
     expect(within(caste).getByText(/Reason: Name does not match · Rejected by Office Clerk on/)).toBeInTheDocument();
-    const ncl = screen.getByText("Non-Creamy Layer Certificate").closest("div.flex.flex-col");
-    expect(within(ncl).getByText("Missing")).toBeInTheDocument();
+    expect(within(screen.getByTestId("document-nonCreamyLayer")).getByText("Missing")).toBeInTheDocument();
     expect(screen.getByText("Address Proof (optional)")).toBeInTheDocument();
     expect(screen.queryByText(/Scanned Signature/)).not.toBeInTheDocument(); // optional and not uploaded: not listed
-    expect(screen.getByText("4 Documents")).toBeInTheDocument();
+    expect(within(section("Verify Documents")).getAllByText("Rejected").length).toBeGreaterThan(0); // the panel badge
   });
-});
 
-describe("Admission Status", () => {
-  it("offers only the steps allowed from the current status", async () => {
-    vi.spyOn(window, "prompt").mockReturnValue("Not eligible");
-    renderPage(<AdmissionStatus />);
-    await openRow("Aarav Sharma", /track/i);
-    const select = screen.getByRole("option", { name: "Choose an action…" }).closest("select");
-    expect(screen.getByRole("option", { name: /approve application/i })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /hard copy/i })).not.toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "reject" } });
-    await waitFor(() => expect(api.rejectApplication).toHaveBeenCalledWith("app-1", "Not eligible"));
+  it("needs a reason to reject or send back; cancelling the prompt sends nothing", async () => {
+    const prompt = vi.spyOn(window, "prompt");
+    renderPage(<ManageApplications />);
+    await openRow("Aarav Sharma", /review/i);
+    const status = section("Mark Status");
+
+    prompt.mockReturnValueOnce(null);
+    fireEvent.click(within(status).getByRole("button", { name: /^reject$/i }));
+    expect(api.rejectApplication).not.toHaveBeenCalled();
+
+    prompt.mockReturnValueOnce("Marks below cut-off");
+    fireEvent.click(within(status).getByRole("button", { name: /^reject$/i }));
+    await waitFor(() => expect(api.rejectApplication).toHaveBeenCalledWith("app-1", "Marks below cut-off"));
+
+  });
+
+  it("sends the form back for correction with what to fix", async () => {
+    vi.spyOn(window, "prompt").mockReturnValueOnce("Upload a clear 12th marksheet");
+    renderPage(<ManageApplications />);
+    await openRow("Aarav Sharma", /review/i);
+    fireEvent.click(within(section("Mark Status")).getByRole("button", { name: /send back for correction/i }));
+    await waitFor(() => expect(api.returnApplication).toHaveBeenCalledWith("app-1", "Upload a clear 12th marksheet"));
+    expect(await screen.findByText(/sent back to the applicant for correction/i)).toBeInTheDocument();
+    expect(await within(dialog()).findByText("Returned for Correction", { selector: "span" })).toBeInTheDocument();
+  });
+
+  it("offers only the status steps allowed from the current status", async () => {
+    renderPage(<ManageApplications />);
+    await openRow("Aarav Sharma", /review/i);
+    const status = section("Mark Status");
+    expect(within(status).getByRole("button", { name: /put on hold/i })).toBeInTheDocument();
+    expect(within(status).queryByRole("button", { name: /hard copy/i })).not.toBeInTheDocument();
+    expect(within(status).queryByRole("button", { name: /cancel admission/i })).not.toBeInTheDocument();
+  });
+
+  it("a summary card filters the list (Documents to Verify)", async () => {
+    renderPage(<ManageApplications />);
+    await screen.findByText("Aarav Sharma");
+    fireEvent.click(screen.getByRole("button", { name: /documents to verify/i }));
+    await waitFor(() =>
+      expect(api.fetchApplications).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: "submitted,waitlisted", documentStatus: "pending", page: 1 }),
+      ),
+    );
+  });
+
+  it("opens with the documents filter from an old Verify Documents link", async () => {
+    renderPage(<ManageApplications />, "/admission-admin/applications?documents=Pending");
+    await screen.findByText("Aarav Sharma");
+    expect(api.fetchApplications).toHaveBeenCalledWith(expect.objectContaining({ documentStatus: "pending" }));
+    expect(screen.getByRole("combobox", { name: /filter by documents/i })).toHaveValue("Pending");
+  });
+
+  it("has Details, Documents and Mark Status tabs and no Previous / Next buttons", async () => {
+    renderPage(<ManageApplications />);
+    await openRow("Rahul Patil", /review/i);
+    const tabs = within(dialog()).getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs).toEqual(["Details", "Documents", "Mark Status"]);
+    expect(within(dialog()).getByRole("tab", { name: /^details/i })).toHaveAttribute("aria-selected", "true");
+    expect(within(dialog()).queryByRole("button", { name: /^(previous|next)$/i })).not.toBeInTheDocument();
+
+    // From Mark Status, the hint takes the admin to the Documents tab.
+    fireEvent.click(within(dialog()).getByRole("tab", { name: /mark status/i }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: /go to documents/i }));
+    expect(within(dialog()).getByRole("tab", { name: /^documents/i })).toHaveAttribute("aria-selected", "true");
+    expect(await within(dialog()).findByTestId("document-photo")).toBeInTheDocument();
   });
 });
 

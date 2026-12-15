@@ -126,7 +126,7 @@ export async function fetchHodStudents() {
   return rows.map((s) => ({
     _id: s._id,
     name: s.user?.fullName || s.enrollmentNumber,
-    rollNo: s.enrollmentNumber,
+    rollNo: s.rollNumber || s.enrollmentNumber,
     semester: roman(s.currentSemester),
     email: s.user?.email || "—",
     programName: s.program?.name || "—",
@@ -139,7 +139,7 @@ export async function fetchHodPerformance() {
   return rows.map((r) => ({
     _id: r._id,
     name: r.fullName || r.enrollmentNumber,
-    rollNo: r.enrollmentNumber,
+    rollNo: r.rollNumber || r.enrollmentNumber,
     semester: roman(r.semester),
     percentage: r.percentage != null ? round1(r.percentage) : "",
     programName: r.sgpa != null ? `SGPA ${r.sgpa}` : "—",
@@ -160,7 +160,7 @@ export async function fetchHodStudentAttendance() {
       const row = groups.get(key) || {
         _id: key,
         name: student?.user?.fullName || student?.enrollmentNumber || "Student",
-        rollNo: student?.enrollmentNumber || "—",
+        rollNo: student?.rollNumber || student?.enrollmentNumber || "—",
         subject: register.subject?.name || register.subject?.code || "Subject",
         month,
         held: 0,

@@ -45,8 +45,6 @@ vi.mock("../../services/websiteApi", async (importOriginal) => {
   };
 });
 
-import AdmissionStatus from "./admission/AdmissionStatus";
-import VerifyDocuments from "./admission/VerifyDocuments";
 import ExamTimetables from "./examination/ExamTimetables";
 import HallTickets from "./examination/HallTickets";
 import SubjectsAndExamForms from "./examination/SubjectsAndExamForms";
@@ -86,26 +84,6 @@ describe("secondary admin pages", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Media Library")).toBeInTheDocument();
     expect(await screen.findByText("No Images Available")).toBeInTheDocument();
-  });
-
-  it("renders admission document verification", async () => {
-    renderPage(<VerifyDocuments />);
-    expect(
-      screen.getByRole("heading", { name: "Verify Student Documents" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Document Verification Overview"),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
-  });
-
-  it("renders admission status board", async () => {
-    renderPage(<AdmissionStatus />);
-    expect(
-      screen.getByRole("heading", { name: "Admission Status Tracking" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Admission Overview")).toBeInTheDocument();
-    expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
   });
 
   it("renders examination subjects and exam forms", async () => {

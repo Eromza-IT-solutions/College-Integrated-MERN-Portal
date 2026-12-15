@@ -15,6 +15,9 @@ const studentSchema = new Schema(
     programId: { type: Schema.Types.ObjectId, ref: 'Program', required: true, index: true },
     admissionYearId: { type: Schema.Types.ObjectId, ref: 'AcademicYear', required: true },
     enrollmentNumber: { type: String, required: true, trim: true, unique: true },
+    // Roll number in the class (program + year of study) for the admission year, in the order admissions were
+    // confirmed: "<program code>-<FY|SY|TY>-<001>", e.g. BDPCCA-FY-001. Given by the system (see nextRollNumber).
+    rollNumber: { type: String, trim: true, default: undefined },
     yearOfStudy: { type: Number, default: 1, min: 1, max: 10 }, // year of the program the student joined (1 = F.Y.)
     currentSemester: { type: Number, required: true, default: 1, min: 1, max: 12 },
     // The class division (like A or B) used by the timetable and attendance. Everyone starts in division A.
@@ -30,10 +33,30 @@ const studentSchema = new Schema(
   { timestamps: true }
 );
 
+// A roll number is used once per admission year (it already names the class).
+studentSchema.index(
+  { admissionYearId: 1, rollNumber: 1 },
+  { unique: true, partialFilterExpression: { rollNumber: { $type: 'string' } }, name: 'roll_number_per_year' }
+);
+
+const YEAR_CODES = { 1: 'FY', 2: 'SY', 3: 'TY' };
+const yearCodeOf = (yearOfStudy) => YEAR_CODES[yearOfStudy] || `Y${yearOfStudy}`;
+
+/**
+ * The next roll number of a class: one running count per academic year, program and year of study, taken in one
+ * atomic step (Counter), so two admissions confirmed at the same moment never get the same number.
+ *   await Student.nextRollNumber({ yearLabel: '2026-27', program, yearOfStudy: 1 }) -> "BDPCCA-FY-001"
+ */
+studentSchema.statics.nextRollNumber = async function nextRollNumber({ yearLabel, program, yearOfStudy }, { session } = {}) {
+  const Counter = this.db.model('Counter');
+  const seq = await Counter.next(`roll:${yearLabel}:${program._id}:${yearOfStudy}`, { session });
+  return `${program.code}-${yearCodeOf(yearOfStudy)}-${String(seq).padStart(3, '0')}`;
+};
+
 /**
  * Turn an admitted application into a student:
  *  - the applicant's account becomes a student account and gets the mobile number and Aadhaar for sign-in,
- *  - a student record with an enrollment number is created,
+ *  - a student record with an enrollment number, a roll number in its class and its first semester is created,
  *  - semester-1 subjects that match the admission choices are enrolled; names that match no Subject are returned in `unmatched`.
  * Pass { session } to run inside a transaction.
  */
@@ -57,8 +80,12 @@ studentSchema.statics.createFromApplication = async function createFromApplicati
   const year = await AcademicYear.findById(application.academicYearId).session(s);
   if (!year) throw new AppError('Academic year not found', 404);
 
+  const program = await db.model('Program').findById(application.programId).select('code').session(s);
+  if (!program) throw new AppError('Program not found', 404);
+
   const seq = await Counter.next(`enrollment:${year.label}`, { session });
   const enrollmentNumber = Counter.format({ prefix: 'ENR', yearLabel: year.label, seq });
+  const rollNumber = await this.nextRollNumber({ yearLabel: year.label, program, yearOfStudy: application.yearOfStudy || 1 }, { session });
 
   user.role = ROLES.STUDENT;
   if (application.student && application.student.mobile) user.mobile = application.student.mobile;
@@ -79,6 +106,7 @@ studentSchema.statics.createFromApplication = async function createFromApplicati
       programId: application.programId,
       admissionYearId: application.academicYearId,
       enrollmentNumber,
+      rollNumber,
       currentSemester: firstSemesterOf(application.yearOfStudy || 1),
       yearOfStudy: application.yearOfStudy || 1,
       groups: { mainGroup: sub.mainGroup, majorGroup: sub.majorGroup, minorGroup: sub.minorGroup },

@@ -369,6 +369,8 @@ describe('shared storage (GridFS) for website files', () => {
     expect(served.status).toBe(200);
     expect(served.headers['content-type']).toBe('image/png');
     expect(Buffer.compare(served.body, PNG)).toBe(0);
+    // A website hosted on another address than the API may still show the picture.
+    expect(served.headers['cross-origin-resource-policy']).toBe('cross-origin');
 
     const item = await web.post('/api/v1/website/content').send({ type: 'gallery', title: 'Faculty', category: 'Campus', images: [{ url: up.body.data.url }] });
     expect((await web.delete(`/api/v1/website/content/${item.body.data.id}`)).status).toBe(200);

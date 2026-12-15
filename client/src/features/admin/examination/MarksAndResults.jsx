@@ -269,7 +269,7 @@ async function loadMarks() {
   return rows.map((record) => ({
     ...record,
     name: record.studentId?.fullName || record.studentId?.enrollmentNumber || "Student",
-    rollNo: record.studentId?.enrollmentNumber || "—",
+    rollNo: record.studentId?.rollNumber || record.studentId?.enrollmentNumber || "—",
     programName: record.programId?.name || "—",
     semester: romanOf(record.semester),
     term: record.component || "—",
@@ -289,7 +289,7 @@ async function loadResults() {
     return {
       ...record,
       name: record.fullName || "Student",
-      rollNo: record.enrollmentNumber || "—",
+      rollNo: record.rollNumber || record.enrollmentNumber || "—",
       programName: exam?.programName || exam?.name || "—",
       semester: romanOf(record.semester),
       term: exam?.name || "—",

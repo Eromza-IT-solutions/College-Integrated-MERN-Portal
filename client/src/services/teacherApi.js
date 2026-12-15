@@ -153,7 +153,7 @@ export async function loadTeacherWorkspace(user) {
         const rows = await fetchAllPages("/students", { programId: c.programId, semester: c.semester, division: c.division, status: "active" });
         studentsByClass[c.id] = rows.map((s) => ({
           id: idOf(s._id),
-          roll: s.enrollmentNumber,
+          roll: s.rollNumber || s.enrollmentNumber,
           name: s.user?.fullName || s.enrollmentNumber,
           mobile: s.user?.mobileLast4 ? `••••••${s.user.mobileLast4}` : "",
           email: s.user?.email || "",

@@ -6,6 +6,7 @@ import Enrollment from '../src/models/Enrollment.js';
 import Application from '../src/models/Application.js';
 import Counter from '../src/models/Counter.js';
 import AcademicYear from '../src/models/AcademicYear.js';
+import Program from '../src/models/Program.js';
 import { parseLoginId, hashAadhaar } from '../src/utils/loginId.js';
 
 const id = () => new mongoose.Types.ObjectId();
@@ -126,6 +127,7 @@ describe('Student.createFromApplication', () => {
     Application.findById = () => q(app);
     User.findById = () => q(user);
     AcademicYear.findById = () => q({ label: '2026-27' });
+    Program.findById = () => q({ _id: programId, code: 'BCOM' });
     Counter.next = async () => { counter += 1; return counter; };
     Student.findOne = () => q(null);
     Student.create = async ([doc]) => { created = { _id: id(), ...doc }; return [created]; };
@@ -140,6 +142,7 @@ describe('Student.createFromApplication', () => {
     expect(user.aadhaarHash).toBe(hashAadhaar('123456789012'));
     expect(user.aadhaarLast4).toBe('9012');
     expect(created.enrollmentNumber).toBe('ENR-2026-27-000001');
+    expect(created.rollNumber).toBe('BCOM-FY-002'); // the mocked counter is shared, so the class number is the 2nd draw
     expect(created.groups).toMatchObject({ mainGroup: 'Commerce', majorGroup: 'Accounts', minorGroup: 'Maths' });
     expect(out.enrolled).toBe(2);
     expect(enrolled.map((r) => String(r.subjectId)).sort()).toEqual([String(subjects[0]._id), String(subjects[1]._id)].sort());
@@ -153,6 +156,7 @@ describe('Student.createFromApplication', () => {
     app.yearOfStudy = 2;
     await Student.createFromApplication(app._id);
     expect(created).toMatchObject({ currentSemester: 3, yearOfStudy: 2 });
+    expect(created.rollNumber).toMatch(/^BCOM-SY-\d{3}$/);
     expect(lastFind.semester).toBe(3);
     expect(enrolled.every((r) => r.semester === 3)).toBe(true);
   });

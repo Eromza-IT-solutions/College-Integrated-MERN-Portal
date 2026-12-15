@@ -1,9 +1,12 @@
 import http from "./http";
+import { withFileUrls } from "./apiBase";
 
 // Website content for the Website Admin panel and the public site.
 // Backend: /api/v1/website (see server/src/modules/website/website.routes.js).
 
 const dataOf = (response) => response.data.data;
+// Public and members-only reads are only shown, never saved back, so their file links can point at the API server.
+const publicDataOf = (response) => withFileUrls(response.data.data);
 
 /** All items of one type the editor may see (newest first). */
 export async function fetchContent(type, params = {}) {
@@ -70,13 +73,13 @@ export async function fetchPublicContent(type, params = {}) {
   const response = await http.get("/website/public", {
     params: { type, limit: 50, ...params },
   });
-  return dataOf(response);
+  return publicDataOf(response);
 }
 
 /** One published item with its full text (for example a notice or a page, found by its slug). */
 export async function fetchPublicItem(type, slug) {
   const response = await http.get(`/website/public/${type}/${encodeURIComponent(slug)}`);
-  return dataOf(response);
+  return publicDataOf(response);
 }
 
 /** Notices for signed-in people (students, teachers ...), including the members-only ones. */
@@ -84,13 +87,13 @@ export async function fetchMemberNotices(params = {}) {
   const response = await http.get("/website/members/notices", {
     params: { limit: 50, ...params },
   });
-  return dataOf(response);
+  return publicDataOf(response);
 }
 
 /** One of those notices with its full text. */
 export async function fetchMemberNotice(slug) {
   const response = await http.get(`/website/members/notices/${encodeURIComponent(slug)}`);
-  return dataOf(response);
+  return publicDataOf(response);
 }
 
 // ---- helpers shared by the admin pages ----

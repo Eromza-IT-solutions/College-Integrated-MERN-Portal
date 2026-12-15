@@ -559,7 +559,7 @@ export default function DailyAttendance() {
         setStudents(
           roster.students.map((s) => ({
             id: String(s.studentId),
-            rollNo: s.enrollmentNumber,
+            rollNo: s.rollNumber || s.enrollmentNumber,
             name: s.fullName || s.enrollmentNumber,
             email: s.email || '',
           })),

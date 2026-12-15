@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Plus, Eye, Pencil, Trash2,
   ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
@@ -13,8 +13,18 @@ import {
   fetchExams,
   updateExam,
 } from "../../../services/adminApi";
+import { useSearchParams } from "react-router-dom";
 import { useApiData } from "../../../hooks/useApiData";
 import "../../../assets/styles/aisc-premium.css";
+
+// The session last chosen on this page, remembered in this browser (storage may be blocked: then it is not kept).
+const SELECTED_EXAM_KEY = "examAdmin.timetables.selectedExamId";
+const readStoredExamId = () => {
+  try { return window.localStorage.getItem(SELECTED_EXAM_KEY) || ""; } catch { return ""; }
+};
+const storeExamId = (id) => {
+  try { window.localStorage.setItem(SELECTED_EXAM_KEY, id); } catch { /* storage blocked: the page still works */ }
+};
 
 /* -------------------------------------------------------
    HELPERS
@@ -68,6 +78,9 @@ const formatDate = (value) => {
     year: "numeric",
   });
 };
+
+// An exam's start / end date as YYYY-MM-DD (the server keeps them as midnight UTC), or "" when not set.
+const dayOf = (value) => (value ? String(value).slice(0, 10) : "");
 
 const getToday = () => {
   const date = new Date();
@@ -271,6 +284,8 @@ function TimetableForm({
   initial,
   subjects,
   existingRows,
+  examStartsOn = "",
+  examEndsOn = "",
   onSave,
   onClose,
 }) {
@@ -307,6 +322,11 @@ function TimetableForm({
       !form.room.trim()
     ) {
       setError("Please complete all required fields.");
+      return;
+    }
+
+    if (examStartsOn && examEndsOn && (form.date < examStartsOn || form.date > examEndsOn)) {
+      setError(`The paper date must be between ${formatDate(examStartsOn)} and ${formatDate(examEndsOn)} (the exam dates).`);
       return;
     }
 
@@ -385,9 +405,17 @@ function TimetableForm({
           <input
             type="date"
             className={inputClass}
+            min={examStartsOn || undefined}
+            max={examEndsOn || undefined}
             value={form.date}
             onChange={(event) => set("date", event.target.value)}
           />
+
+          {examStartsOn && examEndsOn && (
+            <p className="mt-1 text-xs text-slate-500">
+              Exam dates: {formatDate(examStartsOn)} – {formatDate(examEndsOn)}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -461,6 +489,147 @@ function TimetableForm({
 }
 
 /* -------------------------------------------------------
+   EXAM DATES FORM (start and end date of the exam)
+------------------------------------------------------- */
+
+function ExamPeriodForm({ exam, schedule, saving, onSave, onClose }) {
+  const [startsOn, setStartsOn] = useState(dayOf(exam?.examStartsAt));
+  const [endsOn, setEndsOn] = useState(dayOf(exam?.examEndsAt));
+  const [error, setError] = useState("");
+  const hasDates = Boolean(dayOf(exam?.examStartsAt) || dayOf(exam?.examEndsAt));
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
+
+  const submit = async (event) => {
+    event.preventDefault();
+
+    if (!startsOn || !endsOn) {
+      setError("Please give both the start date and the end date.");
+      return;
+    }
+
+    if (endsOn < startsOn) {
+      setError("The end date cannot be before the start date.");
+      return;
+    }
+
+    const outside = schedule.filter(
+      (row) => row.date && (row.date < startsOn || row.date > endsOn)
+    );
+
+    if (outside.length) {
+      setError(
+        `${outside.length} paper(s) already in the timetable fall outside these dates (${outside
+          .map((row) => formatDate(row.date))
+          .join(", ")}). Change those papers first, or choose dates that include them.`
+      );
+      return;
+    }
+
+    setError("");
+    const failure = await onSave({ examStartsAt: startsOn, examEndsAt: endsOn });
+    if (failure) setError(failure);
+  };
+
+  const clear = async () => {
+    setError("");
+    const failure = await onSave({ examStartsAt: null, examEndsAt: null });
+    if (failure) setError(failure);
+  };
+
+  return (
+    <Modal title="Exam Dates" onClose={onClose} wide>
+      <form onSubmit={submit} className="space-y-4 px-6 pb-6 pt-4">
+        <p className="text-sm text-slate-500">
+          Set when the examination of{" "}
+          <strong className="text-[#14234b]">{getExamName(exam)}</strong>{" "}
+          starts and ends. Every paper in the timetable must fall between these dates.
+        </p>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="exam-starts-on"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]"
+            >
+              Start Date *
+            </label>
+
+            <input
+              id="exam-starts-on"
+              type="date"
+              className={inputClass}
+              max={endsOn || undefined}
+              value={startsOn}
+              onChange={(event) => setStartsOn(event.target.value)}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="exam-ends-on"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]"
+            >
+              End Date *
+            </label>
+
+            <input
+              id="exam-ends-on"
+              type="date"
+              className={inputClass}
+              min={startsOn || undefined}
+              value={endsOn}
+              onChange={(event) => setEndsOn(event.target.value)}
+            />
+          </div>
+        </div>
+
+        {error && (
+          <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div>
+            {hasDates && (
+              <button
+                type="button"
+                onClick={clear}
+                disabled={saving}
+                className="rounded-xl px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+              >
+                Clear Dates
+              </button>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/20 transition hover:brightness-110 disabled:opacity-50"
+            >
+              <CheckCircle2 size={16} />
+              {saving ? "Saving..." : "Save Dates"}
+            </button>
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* -------------------------------------------------------
    MAIN COMPONENT
 ------------------------------------------------------- */
 
@@ -470,22 +639,15 @@ export default function ExamTimetables() {
     "examination-timetables"
   );
 
-  const referenceResource = useApiData(
-    () => fetchExamReference(),
-    "examination-timetable-reference"
-  );
-
   const exams = useMemo(
     () => getArray(examsResource.data),
     [examsResource.data]
   );
 
-  const subjects = useMemo(
-    () => getReferenceSubjects(referenceResource.data),
-    [referenceResource.data]
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedExamId, setSelectedExamId] = useState(
+    () => searchParams.get("exam") || readStoredExamId() || ""
   );
-
-  const [selectedExamId, setSelectedExamId] = useState("");
   const [schedule, setSchedule] = useState([]);
 
   const [query, setQuery] = useState("");
@@ -513,22 +675,53 @@ export default function ExamTimetables() {
     [exams, selectedExamId]
   );
 
-  /* Select first available exam */
+  /* Subjects of the selected session's class only (its program and semester): the server accepts no other
+     subject in the schedule. Loading every subject of every class (capped at 200) let the admin pick a subject the
+     server then refused, so the timetable was never saved and vanished on refresh. */
+
+  const examProgramId = activeExam
+    ? String(activeExam.programId?._id || activeExam.programId || "")
+    : "";
+  const examSemester = activeExam?.semester ?? "";
+
+  const referenceResource = useApiData(
+    () =>
+      examProgramId
+        ? fetchExamReference({ programId: examProgramId, semester: examSemester })
+        : null,
+    `examination-timetable-reference:${examProgramId}:${examSemester}`
+  );
+
+  const subjects = useMemo(
+    () => getReferenceSubjects(referenceResource.data),
+    [referenceResource.data]
+  );
+
+  /* Keep the chosen session after a refresh: before, a reload always went back to the first session in the list,
+     so a timetable saved for another session looked deleted. The choice is kept in the address (?exam=<id>) and,
+     for the next visit from the sidebar, in this browser. The first session is used only when neither matches. */
 
   useEffect(() => {
-    if (!exams.length) {
-      setSelectedExamId("");
-      return;
-    }
+    if (!exams.length) return; // still loading (or no sessions): keep the remembered choice
 
-    const exists = exams.some(
-      (exam) => String(getSessionId(exam)) === String(selectedExamId)
-    );
+    const has = (id) =>
+      Boolean(id) && exams.some((exam) => String(getSessionId(exam)) === String(id));
 
-    if (!exists) {
-      setSelectedExamId(String(getSessionId(exams[0])));
+    if (has(selectedExamId)) return;
+
+    const remembered = [searchParams.get("exam"), readStoredExamId()].find(has);
+    setSelectedExamId(String(remembered || getSessionId(exams[0])));
+  }, [exams, selectedExamId, searchParams]);
+
+  useEffect(() => {
+    if (!selectedExamId || !activeExam) return;
+    storeExamId(selectedExamId);
+    if (searchParams.get("exam") !== selectedExamId) {
+      const next = new URLSearchParams(searchParams);
+      next.set("exam", selectedExamId);
+      setSearchParams(next, { replace: true });
     }
-  }, [exams, selectedExamId]);
+  }, [selectedExamId, activeExam, searchParams, setSearchParams]);
 
   /* Load the saved schedule (an exam without one starts empty) */
 
@@ -578,81 +771,33 @@ export default function ExamTimetables() {
     );
   };
 
-  /* Add / Edit entry */
+  /* Every change (add, edit, delete, undo) is stored in the database at once. Before, "Add Entry" only changed the
+     page and the timetable was kept only after "Save Timetable" further down; a refresh in between lost it. If the
+     server refuses a change, the page goes back to what was there and shows the server's reason. */
 
-  const saveEntry = (data) => {
-    const target = modal?.entry;
+  const scheduleRef = useRef(schedule);
+  scheduleRef.current = schedule;
+  const activeExamIdRef = useRef("");
+  activeExamIdRef.current = activeExam ? String(getSessionId(activeExam)) : "";
 
-    if (target) {
-      setSchedule((current) =>
-        current.map((row) =>
-          row._rowId === target._rowId
-            ? { ...row, ...data, isDemo: false }
-            : row
-        )
-      );
+  const toPayload = (rows) =>
+    rows.map(({ subjectId, date, startTime, endTime, room }) => ({
+      subjectId,
+      date,
+      startTime,
+      endTime,
+      room,
+    }));
 
-      setIsDemo(false);
-      setSaved(false);
-      toast("Timetable entry updated.");
-    } else {
-      setSchedule((current) => [
-        ...current,
-        {
-          ...data,
-          _rowId: `new-${Date.now()}-${Math.random()}`,
-          isDemo: false,
-        },
-      ]);
+  const persistSchedule = async (next, previous, successMessage, undo) => {
+    const examId = activeExamIdRef.current;
 
-      setIsDemo(false);
-      setSaved(false);
-      toast("Timetable entry added.");
-    }
-
-    setModal(null);
-  };
-
-  /* Delete entry */
-
-  const confirmDelete = () => {
-    const target = modal?.entry;
-    if (!target) return;
-
-    const index = schedule.findIndex(
-      (row) => row._rowId === target._rowId
-    );
-
-    setSchedule((current) =>
-      current.filter((row) => row._rowId !== target._rowId)
-    );
-
-    setIsDemo(false);
-    setSaved(false);
-
-    toast("Timetable entry deleted.", () => {
-      setSchedule((current) => {
-        const next = [...current];
-        next.splice(Math.min(index, next.length), 0, target);
-        return next;
-      });
-
-      setIsDemo(false);
-      setSaved(false);
-    });
-
-    setModal(null);
-  };
-
-  /* Save schedule to database */
-
-  const saveSchedule = async () => {
-    if (!activeExam) {
+    if (!examId) {
       toast("Please select an examination session first.");
-      return;
+      return false;
     }
 
-    const invalid = schedule.some(
+    const invalid = next.some(
       (row) =>
         !row.subjectId ||
         !row.date ||
@@ -663,12 +808,12 @@ export default function ExamTimetables() {
 
     if (invalid) {
       toast("Please complete all timetable entries before saving.");
-      return;
+      return false;
     }
 
-    const duplicateSubjects = schedule.filter(
+    const duplicateSubjects = next.filter(
       (row, index) =>
-        schedule.findIndex(
+        next.findIndex(
           (other) =>
             String(other.subjectId) === String(row.subjectId)
         ) !== index
@@ -676,40 +821,137 @@ export default function ExamTimetables() {
 
     if (duplicateSubjects.length) {
       toast("Duplicate subjects found. Please check the timetable.");
-      return;
+      return false;
     }
 
+    const wasSaved = saved;
+    setSchedule(next);
     setSaving(true);
 
     try {
-      const payload = schedule.map(
-        ({ _rowId, isDemo: _isDemo, ...row }) => ({
-          subjectId: row.subjectId,
-          date: row.date,
-          startTime: row.startTime,
-          endTime: row.endTime,
-          room: row.room,
-        })
-      );
-
-      await updateExam(getSessionId(activeExam), {
-        schedule: payload,
-      });
+      await updateExam(examId, { schedule: toPayload(next) });
 
       setIsDemo(false);
       setSaved(true);
-      toast("Examination timetable saved successfully.");
+      // Reload the sessions in the background so the page holds what the database now has (switching sessions and
+      // back, or any later reload, shows the same).
+      examsResource.refresh();
+      toast(successMessage, undo);
+      return true;
     } catch (error) {
       console.error("Timetable save failed:", error);
+      if (activeExamIdRef.current === examId) {
+        setSchedule(previous);
+        setSaved(wasSaved);
+      }
 
       toast(
         error?.response?.data?.message ||
         error?.message ||
         "Unable to save timetable. Please try again."
       );
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  /* Exam dates (start and end of the exam). Returns null when saved, or the reason it was refused. */
+
+  const saveExamPeriod = async (period) => {
+    const examId = activeExamIdRef.current;
+    if (!examId || saving) return null;
+
+    setSaving(true);
+
+    try {
+      await updateExam(examId, period);
+      examsResource.refresh();
+      setModal(null);
+      toast(period.examStartsAt ? "Exam dates saved." : "Exam dates cleared.");
+      return null;
+    } catch (error) {
+      console.error("Exam dates save failed:", error);
+      return (
+        error?.response?.data?.error?.message ||
+        error?.response?.data?.message ||
+        error?.message ||
+        "Unable to save the exam dates. Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* Add / Edit entry */
+
+  const saveEntry = async (data) => {
+    if (saving) return;
+    const target = modal?.entry;
+    const previous = scheduleRef.current;
+
+    const next = target
+      ? previous.map((row) =>
+          row._rowId === target._rowId
+            ? { ...row, ...data, isDemo: false }
+            : row
+        )
+      : [
+          ...previous,
+          {
+            ...data,
+            _rowId: `new-${Date.now()}-${Math.random()}`,
+            isDemo: false,
+          },
+        ];
+
+    const ok = await persistSchedule(
+      next,
+      previous,
+      target ? "Timetable entry updated." : "Timetable entry added."
+    );
+
+    // On failure the form stays open, so another subject or time can be chosen.
+    if (ok) setModal(null);
+  };
+
+  /* Delete entry */
+
+  const confirmDelete = async () => {
+    const target = modal?.entry;
+    if (!target || saving) return;
+
+    const previous = scheduleRef.current;
+    const index = previous.findIndex(
+      (row) => row._rowId === target._rowId
+    );
+    const examId = activeExamIdRef.current;
+
+    setModal(null);
+
+    await persistSchedule(
+      previous.filter((row) => row._rowId !== target._rowId),
+      previous,
+      "Timetable entry deleted.",
+      () => {
+        if (activeExamIdRef.current !== examId) {
+          toast("Select that examination session again to undo.");
+          return;
+        }
+        const current = scheduleRef.current;
+        if (current.some((row) => String(row.subjectId) === String(target.subjectId))) return;
+        const restored = [...current];
+        restored.splice(Math.min(index, restored.length), 0, target);
+        persistSchedule(restored, current, "Timetable entry restored.");
+      }
+    );
+  };
+
+  /* Save schedule to database (every change is already saved; this saves the page as it is once more) */
+
+  const saveSchedule = async () => {
+    const current = scheduleRef.current;
+    await persistSchedule(current, current, "Examination timetable saved successfully.");
   };
 
   /* Statistics */
@@ -1095,9 +1337,25 @@ export default function ExamTimetables() {
                     ? ` · ${activeExam.term || activeExam.academicTerm}`
                     : ""}
                 </p>
+
+                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#14234b]">
+                  <CalendarDays size={13} className="text-[#8f0014]" />
+                  {dayOf(activeExam.examStartsAt) && dayOf(activeExam.examEndsAt)
+                    ? `Exam dates: ${formatDate(activeExam.examStartsAt)} – ${formatDate(activeExam.examEndsAt)}`
+                    : "Exam dates not set"}
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModal({ type: "period" })}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#14234b] transition hover:bg-slate-50"
+                >
+                  <CalendarDays size={14} />
+                  Exam Dates
+                </button>
+
                 {isDemo && (
                   <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
                     Demo Preview
@@ -1532,7 +1790,21 @@ export default function ExamTimetables() {
           initial={modal.type === "edit" ? modal.entry : null}
           subjects={subjects}
           existingRows={schedule}
+          examStartsOn={dayOf(activeExam?.examStartsAt)}
+          examEndsOn={dayOf(activeExam?.examEndsAt)}
           onSave={saveEntry}
+          onClose={() => setModal(null)}
+        />
+      )}
+
+      {/* Exam dates */}
+
+      {modal?.type === "period" && activeExam && (
+        <ExamPeriodForm
+          exam={activeExam}
+          schedule={schedule}
+          saving={saving}
+          onSave={saveExamPeriod}
           onClose={() => setModal(null)}
         />
       )}

@@ -52,6 +52,7 @@ router.get('/me/profile', own, studentOnly, asyncHandler(async (req, res) => {
     guardian: {
       fatherName: p.fatherFullName || null,
       motherName: p.motherFirstName || null,
+      contact: p.fatherMobile || p.motherMobile || null,
     },
     address: {
       line1: [address.line1, address.line2].filter(Boolean).join(', ') || null,

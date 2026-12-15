@@ -43,6 +43,7 @@ function studentView(student, { includeContact = false } = {}) {
     _id: student._id,
     userId: user ? user._id : student.userId,
     enrollmentNumber: student.enrollmentNumber,
+    rollNumber: student.rollNumber || null,
     yearOfStudy: student.yearOfStudy,
     currentSemester: student.currentSemester,
     division: student.division,

@@ -11,10 +11,11 @@ import { isProgramInSection, programLevelFilter } from '../../utils/sectionScope
 // The program's department is in the caller's scope, and (U.G. / P.G. HOD) its level is in their section.
 const programInScope = async (req, program) => isInScope(req, { departmentId: program.departmentId }) && isProgramInSection(req, program);
 import { auditSafe } from '../../services/auditService.js';
-import { EXAM_STATUS } from '../../utils/constants.js';
+import { EXAM_FORM_STATUS, EXAM_STATUS } from '../../utils/constants.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from '../academics/academics.helpers.js';
 import { checkEligibility } from './eligibility.js';
 import { notify } from '../../services/notificationService.js';
+import { announceExam, examNoticeKind } from '../../services/examNotices.js';
 import Student from '../../models/Student.js';
 
 async function programOrThrow(programId) {
@@ -64,6 +65,33 @@ async function referenceData(req, query) {
     .sort({ startDate: -1 })
     .lean();
   return { academicYears, programs, subjects };
+}
+
+/**
+ * The exam period (first and last day of papers): both days or neither, the end not before the start, and every paper
+ * of the timetable inside it. Checked before saving so the Examination Admin sees a clear reason.
+ */
+function assertExamPeriod(exam) {
+  const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
+  const shown = (value) => new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const starts = day(exam.examStartsAt);
+  const ends = day(exam.examEndsAt);
+  if (!starts && !ends) return;
+  if (!starts || !ends) throw new AppError('Give both the exam start date and the end date', 400, undefined, 'EXAM_PERIOD_INVALID');
+  if (ends < starts) throw new AppError('The exam end date cannot be before the start date', 400, undefined, 'EXAM_PERIOD_INVALID');
+  const outside = (exam.schedule || []).filter((item) => {
+    const paper = day(item.date);
+    return paper && (paper < starts || paper > ends);
+  });
+  if (outside.length) {
+    throw new AppError(
+      `Every paper must be between ${shown(exam.examStartsAt)} and ${shown(exam.examEndsAt)}. `
+        + `${outside.length} paper(s) fall outside: ${outside.map((item) => shown(item.date)).join(', ')}.`,
+      400,
+      undefined,
+      'EXAM_PERIOD_INVALID',
+    );
+  }
 }
 
 async function assertScheduleSubjects(programId, semester, schedule) {
@@ -121,13 +149,20 @@ async function getExam(req, id) {
 async function updateExam(req, id, body) {
   const exam = await getExam(req, id);
   if (body.schedule) await assertScheduleSubjects(body.programId || exam.programId, body.semester || exam.semester, body.schedule);
+  const before = {
+    status: exam.status, programId: exam.programId, semester: exam.semester, formOpensAt: exam.formOpensAt, formClosesAt: exam.formClosesAt,
+  };
   Object.assign(exam, body);
+  assertExamPeriod(exam);
   await exam.save();
+  const notice = examNoticeKind(before, exam);
+  // Bell notice now; emails go out in the background (services/examNotices.js).
+  const studentsNotified = notice ? (await announceExam(exam, notice)).notified : 0;
   await auditSafe(req, {
     action: 'examUpdated',
     entityType: 'exam',
     entityId: exam._id,
-    details: { changed: Object.keys(body) },
+    details: { changed: Object.keys(body), ...(notice ? { studentNotice: notice, studentsNotified } : {}) },
   });
   return exam;
 }
@@ -167,6 +202,12 @@ async function examEligibility(req) {
     examId: { $in: exams.map((exam) => exam._id) },
   }).select('examId status').lean();
   const byExam = new Map(forms.map((form) => [String(form.examId), form]));
+  // Every exam here is for the student's own class and current semester, so they share one subject list: the
+  // subjects the student ticks on the form, shown before the form is started.
+  const offered = exams.length
+    ? (await ExamForm.subjectsFor({ studentId: student._id, programId: student.programId, semester: student.currentSemester }))
+      .map((subject) => ({ _id: subject._id, code: subject.code, name: subject.name, category: subject.category, credits: subject.credits }))
+    : [];
 
   return {
     student: {
@@ -183,6 +224,7 @@ async function examEligibility(req) {
       formClosesAt: exam.formClosesAt,
       schedule: exam.schedule || [], // paper dates/rooms, shown on the student's examination pages
       ...checkEligibility(student, exam, now),
+      offered,
       form: byExam.get(String(exam._id)) || null,
     })),
   };
@@ -264,12 +306,19 @@ async function selectSubjects(req, id, subjectIds) {
 
 async function continueForm(req, id) {
   const form = await loadForm(req, id);
+  const previousStatus = form.status;
+  const rejectedFor = form.decisionNote;
   const updated = await form.continueToPayment();
   await auditSafe(req, {
-    action: 'examFormContinued',
+    // A corrected rejected form is recorded as a resubmission, with the reason it was rejected.
+    action: previousStatus === EXAM_FORM_STATUS.REJECTED ? 'examFormResubmitted' : 'examFormContinued',
     entityType: 'examForm',
     entityId: updated._id,
-    details: { status: updated.status, feeAmountPaise: updated.feeAmountPaise },
+    details: {
+      status: updated.status,
+      feeAmountPaise: updated.feeAmountPaise,
+      ...(previousStatus === EXAM_FORM_STATUS.REJECTED ? { previousStatus, rejectedFor: rejectedFor || null } : {}),
+    },
   });
   return updated;
 }
