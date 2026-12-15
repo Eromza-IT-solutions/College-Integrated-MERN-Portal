@@ -1,335 +1,455 @@
+// EnquiryContacts.jsx — College Website Administration module
+//
+// Styled to match the Notices & Announcements page: gradient hero banner,
+// white stat cards, search + filter bar and a white list card with tinted
+// action buttons.
+// Frontend-only: sample data + local state. No API calls.
+//
+// Render this inside the existing Website Admin layout (sidebar + topbar come from it).
+
 import { useMemo, useState } from "react";
-import { Plus, Pencil, X, Loader2, PhoneCall, Power } from "lucide-react";
-import { useApiData } from "../../../hooks/useApiData";
 import {
-  listManagedEnquiryContacts,
-  createEnquiryContact,
-  updateEnquiryContact,
-  fetchEnquiryOptions,
-  apiErrorMessage,
-  apiFieldErrors,
-} from "../../../services/enquiryApi";
+  Plus,
+  Search,
+  Filter,
+  ChevronDown,
+  PhoneCall,
+  CheckCircle2,
+  PauseCircle,
+  GraduationCap,
+  Pencil,
+  Power,
+  Trash2,
+  X,
+} from "lucide-react";
 
-/*
- * Website Admin > Enquiry Contacts: the "Course Name / In-charge / Contact" table on the public Contact page.
- * The public page reads exactly these rows (active ones only). Rows are deactivated, never deleted.
- * The in-charge listed here is who visitors phone; form enquiries go to the department HOD instead.
- */
+/* ------------------------------------------------------------------ */
+/* Constants & sample data                                             */
+/* ------------------------------------------------------------------ */
 
-const SECTION_LABELS = { UG: "Undergraduate", PG: "Post Graduate" };
-const EMPTY = { courseName: "", section: "UG", programId: "", inCharges: "", contacts: "", displayOrder: "0", isActive: true };
-const lines = (text) => text.split(/\r?\n|,/).map((v) => v.trim()).filter(Boolean);
+const SERIF = { fontFamily: "'Playfair Display', 'Libre Baskerville', Georgia, serif" };
 
-export default function EnquiryContacts() {
-  const list = useApiData(listManagedEnquiryContacts);
-  const options = useApiData(fetchEnquiryOptions);
-  const [editing, setEditing] = useState(null); // null = closed, {} = new, row = edit
-  const [filter, setFilter] = useState("All");
-  const [toast, setToast] = useState({ type: "", text: "" });
-  const [busyId, setBusyId] = useState(null);
+const LEVELS = ["Undergraduate", "Post Graduate"];
 
-  const rows = useMemo(() => {
-    const all = list.data ?? [];
-    return filter === "All" ? all : all.filter((r) => r.section === filter);
-  }, [list.data, filter]);
+// Post Graduate rows are from the live page. The Undergraduate rows are placeholders — replace them.
+const INITIAL_CONTACTS = [
+  { id: 1, course: "M.Com", level: "Post Graduate", order: 1, incharges: ["Dr Sadia Merchant", "Dr Aqueel Ahmed"], phones: ["9850814515", "8483977084"], active: true },
+  { id: 2, course: "M.Sc Maths", level: "Post Graduate", order: 2, incharges: ["Yashwant Madke"], phones: ["8830726741"], active: true },
+  { id: 3, course: "M.Sc Chemistry", level: "Post Graduate", order: 3, incharges: ["Siraj Shaikh"], phones: ["9922570014"], active: true },
+  { id: 4, course: "M.Sc Microbiology", level: "Post Graduate", order: 4, incharges: ["Ms Shilpa Tambe"], phones: ["8446128170"], active: true },
+  { id: 5, course: "M.Sc Comp Sc", level: "Post Graduate", order: 5, incharges: ["Saba Shaikh", "Soleha Sayyed"], phones: ["8329882257", "7768027958"], active: true },
+  { id: 6, course: "M.A English", level: "Post Graduate", order: 6, incharges: ["Dr Mukul Joshi"], phones: ["9822966161"], active: true },
+  { id: 7, course: "M.A Economics", level: "Post Graduate", order: 7, incharges: ["Dr. Aftab Alam"], phones: ["9011261591"], active: true },
+  { id: 8, course: "B.Com", level: "Undergraduate", order: 1, incharges: ["Sample In-charge"], phones: ["9000000001"], active: true },
+  { id: 9, course: "BCA", level: "Undergraduate", order: 2, incharges: ["Sample In-charge"], phones: ["9000000002"], active: false },
+];
 
-  const notify = (type, text) => {
-    setToast({ type, text });
-    window.setTimeout(() => setToast({ type: "", text: "" }), 4000);
+const EMPTY_FORM = { course: "", level: "Post Graduate", order: "", incharges: "", phones: "", active: true };
+
+const splitLines = (s) =>
+  s
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/* ------------------------------------------------------------------ */
+/* Small pieces                                                        */
+/* ------------------------------------------------------------------ */
+
+const StatCard = ({ label, value, icon: Icon, tint }) => (
+  <div className="flex items-center justify-between rounded-2xl bg-white p-5 shadow-[0_2px_14px_rgba(20,35,75,0.07)]">
+    <div>
+      <p className="text-sm font-medium text-slate-600">{label}</p>
+      <p className="mt-3 text-3xl font-bold text-[#14234b]" style={SERIF}>
+        {value}
+      </p>
+    </div>
+    <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${tint}`}>
+      <Icon size={22} />
+    </span>
+  </div>
+);
+
+const ActionButton = ({ icon: Icon, label, onClick, tone, iconOnly }) => {
+  const tones = {
+    amber: "bg-orange-50 text-orange-600 hover:bg-orange-100",
+    green: "bg-emerald-50 text-emerald-600 hover:bg-emerald-100",
+    red: "bg-red-50 text-red-600 hover:bg-red-100",
   };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/40 ${tones[tone]}`}
+    >
+      <Icon size={14} />
+      {!iconOnly && label}
+    </button>
+  );
+};
 
-  const toggleActive = async (row) => {
-    setBusyId(row.id);
-    try {
-      await updateEnquiryContact(row.id, { isActive: !row.isActive });
-      notify("success", row.isActive ? `"${row.courseName}" is now hidden from the public page.` : `"${row.courseName}" is now shown on the public page.`);
-      list.refresh();
-    } catch (err) {
-      notify("error", apiErrorMessage(err));
-    } finally {
-      setBusyId(null);
+const StatusPill = ({ active }) => (
+  <span
+    className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+      active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+    }`}
+  >
+    {active ? "Active" : "Inactive"}
+  </span>
+);
+
+const Modal = ({ title, onClose, children, footer }) => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14234b]/50 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={(e) => e.stopPropagation()}
+      className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
+    >
+      <div className="flex items-center justify-between px-6 pt-5">
+        <h3 className="text-xl font-bold text-[#14234b]" style={SERIF}>
+          {title}
+        </h3>
+        <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <X size={18} />
+        </button>
+      </div>
+      <div className="px-6 py-5">{children}</div>
+      {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">{footer}</div>}
+    </div>
+  </div>
+);
+
+const GhostButton = ({ children, onClick }) => (
+  <button type="button" onClick={onClick} className="h-10 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-[#14234b] hover:bg-slate-50">
+    {children}
+  </button>
+);
+
+const PrimaryButton = ({ children, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="h-10 rounded-xl bg-[#8e1a28] px-5 text-sm font-semibold text-white shadow-md shadow-[#8e1a28]/25 transition hover:bg-[#7a1522] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/50"
+  >
+    {children}
+  </button>
+);
+
+const inputCls =
+  "w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8e1a28]/30";
+
+const Field = ({ label, hint, error, children }) => (
+  <label className="block">
+    <span className="mb-1.5 block text-xs font-semibold text-[#14234b]">{label}</span>
+    {children}
+    {hint && !error && <span className="mt-1 block text-[11px] text-slate-400">{hint}</span>}
+    {error && <span className="mt-1 block text-[11px] font-medium text-red-600">{error}</span>}
+  </label>
+);
+
+/* ------------------------------------------------------------------ */
+/* Add / edit form                                                     */
+/* ------------------------------------------------------------------ */
+
+const ContactForm = ({ initial, onSave, onClose }) => {
+  const [form, setForm] = useState(initial);
+  const [errors, setErrors] = useState({});
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const submit = () => {
+    const incharges = splitLines(form.incharges);
+    const phones = splitLines(form.phones);
+    const e = {};
+    if (!form.course.trim()) e.course = "Enter the course name.";
+    if (!(Number(form.order) > 0)) e.order = "Enter an order above 0.";
+    if (incharges.length === 0) e.incharges = "Add at least one in-charge.";
+    if (phones.length === 0) e.phones = "Add at least one phone number.";
+    else if (phones.some((p) => !/^\d{10}$/.test(p))) e.phones = "Each phone number must be 10 digits.";
+    setErrors(e);
+    if (Object.keys(e).length === 0) {
+      onSave({ ...form, course: form.course.trim(), order: Number(form.order), incharges, phones });
     }
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-semibold text-eromza-text">Enquiry Contacts</h1>
-          <p className="mt-1 text-sm text-eromza-muted">
-            The course in-charges and phone numbers shown on the public Contact page. Only active rows are shown there.
-          </p>
+    <Modal
+      title={initial.id ? "Edit Contact" : "Add Contact"}
+      onClose={onClose}
+      footer={
+        <>
+          <GhostButton onClick={onClose}>Cancel</GhostButton>
+          <PrimaryButton onClick={submit}>{initial.id ? "Save changes" : "Add contact"}</PrimaryButton>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field label="Course name" error={errors.course}>
+            <input className={`${inputCls} h-11`} value={form.course} onChange={(e) => set("course", e.target.value)} placeholder="M.Sc Maths" />
+          </Field>
         </div>
-        <button
-          type="button"
-          onClick={() => setEditing({})}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-eromza-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-        >
-          <Plus size={16} /> Add contact
-        </button>
+        <Field label="Level">
+          <select className={`${inputCls} h-11`} value={form.level} onChange={(e) => set("level", e.target.value)}>
+            {LEVELS.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Display order" error={errors.order}>
+          <input type="number" min="1" className={`${inputCls} h-11`} value={form.order} onChange={(e) => set("order", e.target.value)} />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="In-charge" hint="One name per line." error={errors.incharges}>
+            <textarea rows={3} className={`${inputCls} py-2.5`} value={form.incharges} onChange={(e) => set("incharges", e.target.value)} placeholder="Dr Sadia Merchant" />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label="Contact numbers" hint="One 10-digit number per line." error={errors.phones}>
+            <textarea rows={3} className={`${inputCls} py-2.5`} value={form.phones} onChange={(e) => set("phones", e.target.value)} placeholder="9850814515" />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-medium text-[#14234b] sm:col-span-2">
+          <input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} className="h-4 w-4 accent-[#8e1a28]" />
+          Show on the public Contact page
+        </label>
+      </div>
+    </Modal>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+
+export default function EnquiryContacts() {
+  const [contacts, setContacts] = useState(INITIAL_CONTACTS);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const [level, setLevel] = useState("all");
+  const [form, setForm] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [toast, setToast] = useState("");
+
+  const notify = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2500);
+  };
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return contacts
+      .filter(
+        (c) =>
+          (status === "all" || (status === "active") === c.active) &&
+          (level === "all" || c.level === level) &&
+          (!q || [c.course, ...c.incharges, ...c.phones].some((v) => v.toLowerCase().includes(q)))
+      )
+      .sort((a, b) => a.level.localeCompare(b.level) * -1 || a.order - b.order); // Post Graduate first, then by order
+  }, [contacts, query, status, level]);
+
+  const saveContact = (data) => {
+    if (data.id) {
+      setContacts((l) => l.map((c) => (c.id === data.id ? data : c)));
+      notify("Contact updated.");
+    } else {
+      setContacts((l) => [...l, { ...data, id: Math.max(0, ...l.map((c) => c.id)) + 1 }]);
+      notify("Contact added.");
+    }
+    setForm(null);
+  };
+
+  const toggleActive = (c) => {
+    setContacts((l) => l.map((x) => (x.id === c.id ? { ...x, active: !x.active } : x)));
+    notify(c.active ? "Contact deactivated." : "Contact activated.");
+  };
+
+  const confirmDelete = () => {
+    setContacts((l) => l.filter((c) => c.id !== deleting.id));
+    notify("Contact deleted.");
+    setDeleting(null);
+  };
+
+  const openEdit = (c) => setForm({ ...c, order: String(c.order), incharges: c.incharges.join("\n"), phones: c.phones.join("\n") });
+
+  const stats = [
+    { label: "Total Contacts", value: contacts.length, icon: PhoneCall, tint: "bg-purple-50 text-purple-600" },
+    { label: "Active", value: contacts.filter((c) => c.active).length, icon: CheckCircle2, tint: "bg-emerald-50 text-emerald-600" },
+    { label: "Inactive", value: contacts.filter((c) => !c.active).length, icon: PauseCircle, tint: "bg-orange-50 text-orange-500" },
+    { label: "Post Graduate", value: contacts.filter((c) => c.level === "Post Graduate").length, icon: GraduationCap, tint: "bg-blue-50 text-blue-600" },
+  ];
+
+  return (
+    <div className="min-h-full space-y-6 bg-[#fbf6f4] px-4 py-6 sm:px-8">
+      {/* Hero banner */}
+      <section className="rounded-2xl bg-gradient-to-r from-[#1e3a64] via-[#3d2a52] to-[#7d0016] px-6 py-7 shadow-lg sm:px-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium uppercase text-white/80">Website Management / Public Website</p>
+            <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl" style={SERIF}>
+              Enquiry Contacts
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85">
+              The course in-charges and phone numbers shown on the public Contact page. Only active rows are shown there.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setForm({ ...EMPTY_FORM, order: String(Math.max(0, ...contacts.map((c) => c.order)) + 1) })}
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-[#14234b] shadow-md transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:self-center"
+          >
+            <Plus size={18} /> Add Contact
+          </button>
+        </div>
+      </section>
+
+      {/* Stat cards */}
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((s) => (
+          <StatCard key={s.label} {...s} />
+        ))}
+      </section>
+
+      {/* Search + filters */}
+      <section className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-[0_2px_14px_rgba(20,35,75,0.07)] lg:flex-row">
+        <div className="relative flex-1">
+          <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by course, in-charge or phone number…"
+            className={`${inputCls} h-12 pl-11 pr-4`}
+          />
+        </div>
+        <div className="relative lg:w-52">
+          <Filter size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputCls} h-12 appearance-none pl-11 pr-9`}>
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />
+        </div>
+        <div className="relative lg:w-52">
+          <select value={level} onChange={(e) => setLevel(e.target.value)} className={`${inputCls} h-12 appearance-none px-4 pr-9`}>
+            <option value="all">All Levels</option>
+            {LEVELS.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+          <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />
+        </div>
+      </section>
+
+      {/* List header */}
+      <div className="flex items-end justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-[#14234b]" style={SERIF}>
+            All Contacts
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">Manage the contacts shown on the public Contact page</p>
+        </div>
+        <p className="text-sm text-slate-500">
+          {rows.length} {rows.length === 1 ? "result" : "results"}
+        </p>
       </div>
 
-      {toast.text && (
-        <p role={toast.type === "error" ? "alert" : "status"} className={`rounded-lg px-4 py-2.5 text-sm ${toast.type === "error" ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
-          {toast.text}
-        </p>
-      )}
-
-      <div className="rounded-card border border-eromza-border bg-white shadow-card">
-        <div className="flex flex-wrap items-center gap-2 border-b border-eromza-border px-4 py-3">
-          {["All", "UG", "PG"].map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              aria-pressed={filter === key}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${filter === key ? "bg-eromza-accent text-white" : "bg-eromza-bg text-eromza-muted hover:text-eromza-text"}`}
-            >
-              {key === "All" ? "All" : SECTION_LABELS[key]}
-            </button>
-          ))}
-        </div>
-
-        {list.loading ? (
-          <p role="status" className="flex items-center justify-center gap-2 py-14 text-sm text-eromza-muted"><Loader2 size={16} className="animate-spin" /> Loading contacts…</p>
-        ) : list.error ? (
-          <p role="alert" className="py-14 text-center text-sm text-rose-700">Could not load the contact list: {list.error.message}</p>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-14 text-sm text-eromza-muted">
-            <PhoneCall size={28} className="text-eromza-border" />
-            No contacts yet. Add the verified course in-charges and their numbers.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-eromza-bg text-xs uppercase tracking-wide text-eromza-muted">
+      {/* Contacts table */}
+      <section className="overflow-hidden rounded-2xl bg-white shadow-[0_2px_14px_rgba(20,35,75,0.07)]">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-left">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-6 py-4">Course Name</th>
+                <th className="px-6 py-4">In-charge</th>
+                <th className="px-6 py-4">Contact</th>
+                <th className="px-6 py-4">Status</th>
+                <th className="px-6 py-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.length === 0 ? (
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Course Name</th>
-                  <th className="px-4 py-3 font-semibold">In-charge</th>
-                  <th className="px-4 py-3 font-semibold">Contact</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                  <td colSpan={5} className="px-6 py-14 text-center text-sm text-slate-500">
+                    No contacts match your search. Clear the filters or add a new contact.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-eromza-border">
-                {rows.map((row) => (
-                  <tr key={row.id} className={row.isActive ? "" : "bg-slate-50/70 text-eromza-muted"}>
-                    <td className="px-4 py-3 align-top">
-                      <div className="font-medium text-eromza-text">{row.courseName}</div>
-                      <div className="text-xs text-eromza-subtle">
-                        {SECTION_LABELS[row.section]} · order {row.displayOrder}
-                        {row.program ? ` · linked to ${row.program.name}` : ""}
-                      </div>
+              ) : (
+                rows.map((c) => (
+                  <tr key={c.id} className={`align-top transition hover:bg-[#fbf6f4] ${c.active ? "" : "opacity-70"}`}>
+                    <td className="px-6 py-4">
+                      <p className="font-semibold text-[#14234b]">{c.course}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {c.level} · order {c.order}
+                      </p>
                     </td>
-                    <td className="px-4 py-3 align-top">{row.inCharges.map((n, i) => <div key={`${n}-${i}`}>{n}</div>)}</td>
-                    <td className="px-4 py-3 align-top">
-                      {row.contacts.map((c, i) => (
-                        <div key={`${c}-${i}`}><a href={`tel:+91${c}`} className="hover:text-eromza-accent hover:underline">{c}</a></div>
+                    <td className="px-6 py-4 text-sm text-slate-700">
+                      {c.incharges.map((n) => (
+                        <p key={n} className="leading-6">
+                          {n}
+                        </p>
                       ))}
                     </td>
-                    <td className="px-4 py-3 align-top">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${row.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-                        {row.isActive ? "Active" : "Inactive"}
-                      </span>
+                    <td className="px-6 py-4 text-sm text-slate-700">
+                      {c.phones.map((p) => (
+                        <p key={p} className="leading-6">
+                          {p}
+                        </p>
+                      ))}
                     </td>
-                    <td className="px-4 py-3 align-top">
+                    <td className="px-6 py-4">
+                      <StatusPill active={c.active} />
+                    </td>
+                    <td className="px-6 py-4">
                       <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditing(row)}
-                          aria-label={`Edit ${row.courseName}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-eromza-border px-2.5 py-1.5 text-xs font-semibold text-eromza-text hover:border-eromza-accent hover:text-eromza-accent"
-                        >
-                          <Pencil size={13} /> Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleActive(row)}
-                          disabled={busyId === row.id}
-                          aria-label={`${row.isActive ? "Deactivate" : "Activate"} ${row.courseName}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-eromza-border px-2.5 py-1.5 text-xs font-semibold text-eromza-text hover:border-eromza-accent hover:text-eromza-accent disabled:opacity-50"
-                        >
-                          <Power size={13} /> {row.isActive ? "Deactivate" : "Activate"}
-                        </button>
+                        <ActionButton icon={Pencil} label="Edit" tone="amber" onClick={() => openEdit(c)} />
+                        <ActionButton
+                          icon={Power}
+                          label={c.active ? "Deactivate" : "Activate"}
+                          tone={c.active ? "red" : "green"}
+                          onClick={() => toggleActive(c)}
+                        />
+                        <ActionButton icon={Trash2} label="Delete" tone="red" iconOnly onClick={() => setDeleting(c)} />
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-      {editing && (
-        <ContactModal
-          row={editing.id ? editing : null}
-          options={options}
-          onClose={() => setEditing(null)}
-          onSaved={(text) => { setEditing(null); notify("success", text); list.refresh(); }}
-        />
+      {/* Modals */}
+      {form && <ContactForm initial={form} onSave={saveContact} onClose={() => setForm(null)} />}
+
+      {deleting && (
+        <Modal
+          title="Delete contact?"
+          onClose={() => setDeleting(null)}
+          footer={
+            <>
+              <GhostButton onClick={() => setDeleting(null)}>Cancel</GhostButton>
+              <button type="button" onClick={confirmDelete} className="h-10 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700">
+                Delete contact
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-600">
+            <span className="font-semibold text-[#14234b]">{deleting.course}</span> will be removed from the Contact page. This can't be undone. To hide it without deleting, use Deactivate instead.
+          </p>
+        </Modal>
       )}
-    </div>
-  );
-}
 
-function ContactModal({ row, options, onClose, onSaved }) {
-  const [form, setForm] = useState(() =>
-    row
-      ? {
-          courseName: row.courseName,
-          section: row.section,
-          programId: row.program?.id || "",
-          inCharges: row.inCharges.join("\n"),
-          contacts: row.contacts.join("\n"),
-          displayOrder: String(row.displayOrder ?? 0),
-          isActive: row.isActive,
-        }
-      : EMPTY,
-  );
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
-
-  const departments = options.data?.departments ?? [];
-  const programs = options.data?.programs ?? [];
-  const linked = programs.find((p) => p.id === form.programId);
-
-  const set = (name) => (e) => {
-    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setForm((f) => {
-      const next = { ...f, [name]: value };
-      if (name === "programId") {
-        const program = programs.find((p) => p.id === value);
-        if (program) next.section = program.section;
-      }
-      return next;
-    });
-    setErrors((er) => ({ ...er, [name]: undefined }));
-  };
-
-  const save = async (e) => {
-    e.preventDefault();
-    const local = {};
-    if (form.courseName.trim().length < 2) local.courseName = "Enter the course name.";
-    if (!lines(form.inCharges).length) local.inCharges = "Add at least one in-charge.";
-    const numbers = lines(form.contacts).map((c) => c.replace(/[\s-]/g, "").replace(/^\+91/, ""));
-    if (!numbers.length) local.contacts = "Add at least one contact number.";
-    else if (numbers.some((c) => !/^[2-9]\d{9}$/.test(c))) local.contacts = "Each number must have 10 digits.";
-    setErrors(local);
-    if (Object.keys(local).length) return;
-
-    const body = {
-      courseName: form.courseName.trim(),
-      inCharges: lines(form.inCharges),
-      contacts: numbers,
-      displayOrder: Number(form.displayOrder) || 0,
-      isActive: form.isActive,
-      programId: form.programId || null,
-      ...(form.programId ? {} : { section: form.section }),
-    };
-    setSaving(true);
-    setFormError("");
-    try {
-      if (row) await updateEnquiryContact(row.id, body);
-      else await createEnquiryContact(body);
-      onSaved(row ? "Contact updated." : "Contact added.");
-    } catch (err) {
-      const fields = apiFieldErrors(err);
-      const mapped = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.split(".")[0], v]));
-      setErrors(mapped);
-      // Field problems are shown under their fields; the banner carries the general message.
-      setFormError(Object.keys(mapped).length ? err.message : apiErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const input = (name) =>
-    `w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-eromza-accent ${errors[name] ? "border-rose-400" : "border-eromza-border"}`;
-  const Err = ({ name }) => (errors[name] ? <p className="mt-1 text-xs text-rose-600">{errors[name]}</p> : null);
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4" onClick={onClose}>
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-label={row ? "Edit contact" : "Add contact"}
-        onSubmit={save}
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-card bg-white p-6 shadow-card"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-eromza-text">{row ? "Edit contact" : "Add contact"}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-eromza-muted hover:bg-eromza-bg"><X size={18} /></button>
+      {toast && (
+        <div role="status" className="fixed bottom-6 right-6 z-[60] rounded-xl bg-[#14234b] px-5 py-3 text-sm font-semibold text-white shadow-xl">
+          {toast}
         </div>
-
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-eromza-text">Course name (as shown on the website)</span>
-          <input value={form.courseName} onChange={set("courseName")} maxLength={160} className={input("courseName")} />
-          <Err name="courseName" />
-        </label>
-
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-eromza-text">Linked programme (optional)</span>
-          <select value={form.programId} onChange={set("programId")} className={input("programId")}>
-            <option value="">Not linked</option>
-            {departments.map((d) => {
-              const own = programs.filter((p) => p.departmentId === d.id);
-              return own.length ? (
-                <optgroup key={d.id} label={d.name}>
-                  {own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </optgroup>
-              ) : null;
-            })}
-          </select>
-          {options.error && <p className="mt-1 text-xs text-eromza-muted">Programmes could not be loaded; you can still save without a link.</p>}
-          <Err name="programId" />
-        </label>
-
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-eromza-text">Public tab</span>
-          <select value={form.section} onChange={set("section")} disabled={Boolean(linked)} className={input("section")}>
-            <option value="UG">Undergraduate</option>
-            <option value="PG">Post Graduate</option>
-          </select>
-          {linked && <p className="mt-1 text-xs text-eromza-muted">Set from the linked programme ({linked.level}).</p>}
-          <Err name="section" />
-        </label>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-eromza-text">In-charge (one per line)</span>
-            <textarea rows={3} value={form.inCharges} onChange={set("inCharges")} className={input("inCharges")} />
-            <Err name="inCharges" />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-eromza-text">Contact numbers (one per line)</span>
-            <textarea rows={3} value={form.contacts} onChange={set("contacts")} inputMode="tel" className={input("contacts")} />
-            <Err name="contacts" />
-          </label>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-eromza-text">Display order</span>
-            <input type="number" min={0} max={9999} value={form.displayOrder} onChange={set("displayOrder")} className={input("displayOrder")} />
-          </label>
-          <label className="flex items-center gap-2 self-end pb-2.5 text-sm font-medium text-eromza-text">
-            <input type="checkbox" checked={form.isActive} onChange={set("isActive")} className="h-4 w-4" />
-            Show on the public Contact page
-          </label>
-        </div>
-
-        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>}
-
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-eromza-border px-4 py-2.5 text-sm font-semibold text-eromza-muted hover:bg-eromza-bg">Cancel</button>
-          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-eromza-accent px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
-            {saving && <Loader2 size={15} className="animate-spin" />} {row ? "Save changes" : "Add contact"}
-          </button>
-        </div>
-      </form>
+      )}
     </div>
   );
 }

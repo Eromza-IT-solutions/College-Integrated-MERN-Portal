@@ -60,6 +60,12 @@ const EXAM_MENU = [
     icon: FileSearch,
     path: "/revaluation",
   },
+  {
+  id: "backlog-management",
+  label: "Backlog Management",
+  icon: BookOpen,
+  path: "/backlog-management",
+},
 ];
 
 const PAGE_TITLES = {
@@ -70,6 +76,7 @@ const PAGE_TITLES = {
   "hall-tickets": "Hall Tickets",
   marks: "Marks & Results",
   revaluation: "Revaluation",
+  "backlog-management": "Backlog Management",
 };
 
 export default function ExamAdminLayout() {
