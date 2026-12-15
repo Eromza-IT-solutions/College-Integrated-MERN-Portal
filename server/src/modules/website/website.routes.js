@@ -78,6 +78,8 @@ function buildRouter() {
     if (!file) throw new AppError('File not found', 404);
     res.set('Content-Type', file.mime);
     res.set('X-Content-Type-Options', 'nosniff');
+    // Public files: the website may be hosted on another address than the API, so its pages may embed them.
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
     res.set('Cache-Control', 'public, max-age=86400');
     res.set('Content-Disposition', file.inline ? 'inline' : `attachment; filename="${req.params.name}"`);
     if (!file.inline) res.set('Content-Security-Policy', "default-src 'none'; sandbox");

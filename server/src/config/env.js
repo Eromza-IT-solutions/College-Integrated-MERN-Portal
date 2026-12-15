@@ -329,5 +329,8 @@ export default {
     lowAttendanceIntervalMs: positiveNumber(process.env.LOW_ATTENDANCE_INTERVAL_MS, 24 * 60 * 60 * 1000),
     attendanceThresholdPercent: Math.min(100, positiveNumber(process.env.ATTENDANCE_THRESHOLD_PERCENT, 75)),
     attendanceMinLectures: positiveNumber(process.env.ATTENDANCE_MIN_LECTURES, 5), // do not judge a subject before this many lectures
+    // exam form reminders: "the form is open now" on the opening date, and "last date soon" this many hours before it closes
+    examReminderIntervalMs: positiveNumber(process.env.EXAM_REMINDER_INTERVAL_MS, 60 * 60 * 1000),
+    examClosingReminderHours: positiveNumber(process.env.EXAM_CLOSING_REMINDER_HOURS, 48),
   },
 };

@@ -1,6 +1,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useApiData } from "../../../hooks/useApiData";
+import { fileUrl } from "../../../services/apiBase";
 import {
   fetchContent,
   publishContent,
@@ -405,7 +406,7 @@ export default function SectionPdfLibrary() {
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
                             <a
-                              href={row.url}
+                              href={fileUrl(row.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Open document"
@@ -414,7 +415,7 @@ export default function SectionPdfLibrary() {
                               <ExternalLink size={16} />
                             </a>
                             <a
-                              href={row.url}
+                              href={fileUrl(row.url)}
                               download
                               title="Download"
                               className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-[#142B50]"

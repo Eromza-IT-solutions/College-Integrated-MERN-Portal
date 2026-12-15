@@ -87,7 +87,7 @@ export async function loadStudentDashboard() {
       name: overview.user?.fullName || "Student",
       course: overview.program?.name || "—",
       semester: `Semester ${overview.student?.currentSemester ?? "—"}`,
-      rollNo: overview.student?.enrollmentNumber || "—",
+      rollNo: overview.student?.rollNumber || overview.student?.enrollmentNumber || "—",
       cgpa: sgpas.length ? sgpas.reduce((a, b) => a + b, 0) / sgpas.length : 0,
     },
     attendance: (summary?.subjects || []).map((s) => ({
@@ -109,6 +109,10 @@ export async function loadStudentDashboard() {
 const DOC_LABELS = {
   photo: "Passport size photo", signature: "Signature", ssc: "10th marksheet", hsc: "12th marksheet",
   leaving: "School leaving certificate", aadhaar: "Aadhaar card", caste: "Caste certificate", income: "Income certificate",
+  // Document types the admission form actually stores (server DOCUMENT_TYPES).
+  marksheet10: "10th marksheet", marksheet12: "12th marksheet", originalLc: "Original leaving certificate",
+  addressProof: "Address proof", casteCertificate: "Caste certificate", incomeCertificate: "Income certificate",
+  gapCertificate: "Gap certificate", migrationCertificate: "Migration certificate", domicileCertificate: "Domicile certificate",
 };
 const DOC_STATUS = { verified: "Verified", pending: "Pending", rejected: "Rejected" };
 
@@ -126,7 +130,7 @@ export async function loadStudentProfile() {
       name: overview.user?.fullName || profile.personal?.fullName || "Student",
       course: overview.program?.name || "—",
       semester: `Semester ${s.currentSemester ?? "—"}`,
-      rollNo: s.enrollmentNumber || "—",
+      rollNo: s.rollNumber || s.enrollmentNumber || "—",
       status: s.status === "active" ? "Active" : s.status === "graduated" ? "Graduated" : "Inactive",
       personal: {
         "Full name": show(profile.personal?.fullName || overview.user?.fullName),
@@ -139,7 +143,7 @@ export async function loadStudentProfile() {
       academic: {
         Course: show(overview.program?.name),
         Semester: `Semester ${s.currentSemester ?? "—"}`,
-        "Roll number": show(s.enrollmentNumber),
+        "Roll number": show(s.rollNumber),
         "Enrollment number": show(s.enrollmentNumber),
         "Academic year": show(overview.admissionYear?.label),
         "Admission year": s.admittedAt ? String(new Date(s.admittedAt).getFullYear()) : "—",
@@ -148,7 +152,7 @@ export async function loadStudentProfile() {
       guardian: {
         "Father's name": show(profile.guardian?.fatherName),
         "Mother's name": show(profile.guardian?.motherName),
-        "Guardian contact": "—",
+        "Guardian contact": profile.guardian?.contact ? `+91 ${profile.guardian.contact}` : "—",
       },
       contact: {
         mobile: overview.user?.mobile || "",
@@ -174,14 +178,18 @@ export async function loadExamWorkspace() {
     safe(fetchMyProfile(), {}),
   ]);
   const exams = Array.isArray(eligibility) ? eligibility : eligibility?.exams || [];
-  // Current session: the open exam with a form in progress, else the first open exam, else the latest exam.
-  const exam = exams.find((e) => e.form) || exams[0] || null;
+  // Current session: the exam with a form already started, else an exam the student may fill now, else the latest exam.
+  const exam = exams.find((e) => e.form) || exams.find((e) => e.eligible) || exams[0] || null;
   const form = exam?.form?._id ? await safe(fetchExamForm(exam.form._id), null) : null;
 
   const schedule = new Map((exam?.schedule || []).map((s) => [String(s.subjectId), s]));
   const latestResult = (results || [])[0];
   const marksBySubject = new Map((latestResult?.lines || []).map((l) => [String(l.subjectId), l]));
-  const subjects = form?.offered?.length ? form.offered : form?.subjects || [];
+  // The subjects of the student's class and current semester. They come with the exam itself, so they show before the
+  // form is started (a form that is already filled keeps the subjects saved on it).
+  const subjects = form?.offered?.length ? form.offered : exam?.offered?.length ? exam.offered : form?.subjects || [];
+  // A rejected form being corrected starts from the subjects the student had chosen; a new form starts with all ticked.
+  const savedIds = form?.status === "rejected" && form.subjects?.length ? new Set(form.subjects.map((s) => String(s.subjectId))) : null;
   const examRows = subjects.map((sub) => {
     const id = String(sub._id || sub.subjectId);
     const slot = schedule.get(id) || {};
@@ -191,6 +199,7 @@ export async function loadExamWorkspace() {
       code: sub.code,
       name: sub.name,
       credits: sub.credits ?? 0,
+      picked: savedIds ? savedIds.has(id) : true,
       marks: mark?.total ?? "—",
       // No scheduled paper yet: leave the date empty (never invent one from the form deadline).
       date: slot.date ? day(slot.date) : "",
@@ -211,7 +220,7 @@ export async function loadExamWorkspace() {
       name: overview.user?.fullName || "Student",
       course: overview.program?.name || "—",
       semester: overview.student?.currentSemester,
-      roll: overview.student?.enrollmentNumber || "—",
+      roll: overview.student?.rollNumber || overview.student?.enrollmentNumber || "—",
     },
     session: exam ? exam.name : "No examination is open for your semester",
     exam,
@@ -225,6 +234,7 @@ export async function loadExamWorkspace() {
     initialStatus: {
       form: submitted ? { ref: `EXF-${String(form._id).slice(-6).toUpperCase()}`, codes: [...selectedCodes] } : null,
       fee: paidFee ? { receipt: form.paymentId ? `PAY-${String(form.paymentId).slice(-6).toUpperCase()}` : "Paid", paidOn: form.submittedAt ? new Date(form.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "", method: "Online" } : null,
+      rejected: form?.status === "rejected" ? { note: form.decisionNote || "" } : null,
       abc: profile?.abcId || null,
       photo: profile?.hasPhoto ? { url: "", name: "Photo on file", size: 0 } : null,
       reval: (revaluations || []).map((r) => ({ code: r.code, ref: `REV-${String(r._id).slice(-6).toUpperCase()}`, status: r.status })),
@@ -237,7 +247,7 @@ export async function submitExamFormSelection(workspace, codes) {
   if (!workspace.exam) throw new Error("There is no open examination for your semester.");
   let form = workspace.form;
   if (!form) form = await startExamForm(workspace.exam._id);
-  const offered = form.offered || workspace.exams;
+  const offered = form.offered?.length ? form.offered : workspace.exams;
   const ids = offered.filter((s) => codes.includes(s.code)).map((s) => String(s._id || s.id));
   if (!ids.length) throw new Error("Select at least one subject.");
   await saveExamFormSubjects(form._id, ids);
@@ -272,7 +282,7 @@ export async function loadPaymentsWorkspace() {
       name: overview.user?.fullName || "Student",
       course: overview.program?.name || "—",
       semester: overview.student?.currentSemester,
-      roll: overview.student?.enrollmentNumber || "—",
+      roll: overview.student?.rollNumber || overview.student?.enrollmentNumber || "—",
     },
     dues: (forms || [])
       .filter((f) => f.status === "pendingPayment" && f.feeAmountPaise > 0)

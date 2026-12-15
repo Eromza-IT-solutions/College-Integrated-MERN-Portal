@@ -13,8 +13,8 @@ import {
 import { formatPaise } from "../../utils/format";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
-// Subjects can be changed only while the form is a draft or waiting for payment.
-const EDITABLE = ["draft", "pendingPayment"];
+// Subjects can be changed while the form is a draft, waiting for payment, or rejected (correct it and send it again).
+const EDITABLE = ["draft", "pendingPayment", "rejected"];
 
 // Show the server's field-by-field errors when there are any.
 const describe = (err) => {

@@ -4,8 +4,6 @@ import { useAuth } from "../../hooks/useAuth";
 import {
   LayoutDashboard,
   FileText,
-  FileCheck,
-  ClipboardCheck,
   Wallet,
   LogOut,
   X,
@@ -24,8 +22,6 @@ export default function ASidebar({
   const menuItems = [
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard, end: true },
     { label: "Manage Applications", to: "/admission-admin/applications", icon: FileText },
-    { label: "Verify Documents", to: "/admission-admin/documents", icon: FileCheck },
-    { label: "Admission Status", to: "/admission-admin/status", icon: ClipboardCheck },
     { label: "Fees & Payments", to: "/admission-admin/fees", icon: Wallet },
     { label: "Refunds", to: "/admission-admin/refunds", icon: RotateCcw },
   ];

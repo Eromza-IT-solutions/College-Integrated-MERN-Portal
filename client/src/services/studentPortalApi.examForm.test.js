@@ -1,0 +1,111 @@
+// The student's Examination Form: the subjects of their class and current semester show before the form is
+// started, and submitting starts the form with the ticked subjects. Only the student API is replaced.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  fetchStudentOverview: vi.fn(),
+  fetchAttendanceSummary: vi.fn(),
+  fetchTimetable: vi.fn(),
+  fetchResults: vi.fn(),
+  fetchExamForm: vi.fn(),
+  fetchExamEligibility: vi.fn(),
+  fetchHallTickets: vi.fn(),
+  fetchExamForms: vi.fn(),
+  startExamForm: vi.fn(),
+  saveExamFormSubjects: vi.fn(),
+  continueExamForm: vi.fn(),
+  isApplicantMode: vi.fn(() => false),
+}));
+vi.mock("./studentApi", () => api);
+vi.mock("./http", () => ({ default: { get: vi.fn(() => Promise.resolve({ data: { success: true, data: null } })), post: vi.fn(), put: vi.fn() } }));
+
+import { loadExamWorkspace, submitExamFormSelection } from "./studentPortalApi";
+
+const SUBJECTS = [
+  { _id: "s1", code: "BCA101", name: "Financial Accounting", category: "major", credits: 4 },
+  { _id: "s2", code: "BCA102", name: "Business Economics", category: "major", credits: 2 },
+];
+const openExam = (over = {}) => ({
+  _id: "exam-open", name: "End Semester Exam", semester: 1, status: "open",
+  formOpensAt: "2026-12-01T00:00:00.000Z", formClosesAt: "2026-12-27T00:00:00.000Z",
+  schedule: [], eligible: true, reasons: [], offered: SUBJECTS, form: null, ...over,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.fetchStudentOverview.mockResolvedValue({
+    user: { fullName: "Asha Patel" }, program: { name: "B.Com" }, student: { currentSemester: 1, rollNumber: "BDPCCA-FY-001" },
+  });
+  api.fetchHallTickets.mockResolvedValue([]);
+  api.fetchResults.mockResolvedValue([]);
+});
+
+describe("Examination Form subjects", () => {
+  it("shows the class's semester subjects before the student has started a form", async () => {
+    api.fetchExamEligibility.mockResolvedValue({ student: { currentSemester: 1 }, exams: [openExam()] });
+
+    const ws = await loadExamWorkspace();
+
+    expect(api.fetchExamForm).not.toHaveBeenCalled();
+    expect(ws.exams.map((e) => [e.code, e.name, e.credits])).toEqual([
+      ["BCA101", "Financial Accounting", 4],
+      ["BCA102", "Business Economics", 2],
+    ]);
+    expect(ws.initialStatus.form).toBeNull();
+    expect(ws.initialStatus.rejected).toBeNull();
+  });
+
+  it("picks the exam the student may fill now, not a closed one listed first", async () => {
+    const closed = openExam({ _id: "exam-closed", name: "Old Exam", eligible: false, reasons: [{ code: "FORM_CLOSED" }], offered: SUBJECTS });
+    api.fetchExamEligibility.mockResolvedValue({ exams: [closed, openExam()] });
+
+    const ws = await loadExamWorkspace();
+
+    expect(ws.exam._id).toBe("exam-open");
+    expect(ws.session).toBe("End Semester Exam");
+  });
+
+  it("a form already started keeps the subjects saved on the server", async () => {
+    api.fetchExamEligibility.mockResolvedValue({ exams: [openExam({ form: { _id: "form-1", status: "draft" } })] });
+    api.fetchExamForm.mockResolvedValue({ _id: "form-1", status: "draft", offered: [SUBJECTS[0]], subjects: [] });
+
+    const ws = await loadExamWorkspace();
+
+    expect(ws.exams.map((e) => e.code)).toEqual(["BCA101"]);
+  });
+
+  it("a rejected form opens for correction with the student's earlier choice ticked, and is sent again", async () => {
+    api.fetchExamEligibility.mockResolvedValue({ exams: [openExam({ form: { _id: "form-r", status: "rejected" } })] });
+    api.fetchExamForm.mockResolvedValue({
+      _id: "form-r", status: "rejected", decisionNote: "Tick Business Economics too", offered: SUBJECTS,
+      subjects: [{ subjectId: "s1", code: "BCA101", name: "Financial Accounting" }], paymentId: "pay-1",
+    });
+    api.saveExamFormSubjects.mockResolvedValue({});
+    api.continueExamForm.mockResolvedValue({ _id: "form-r", status: "submitted" });
+
+    const ws = await loadExamWorkspace();
+
+    expect(ws.initialStatus.form).toBeNull(); // shown as a form to fill again, not as submitted
+    expect(ws.initialStatus.rejected).toEqual({ note: "Tick Business Economics too" }); // the student sees why
+    expect(ws.exams.map((e) => [e.code, e.picked])).toEqual([["BCA101", true], ["BCA102", false]]);
+
+    await submitExamFormSelection(ws, ["BCA101", "BCA102"]);
+    expect(api.startExamForm).not.toHaveBeenCalled();
+    expect(api.saveExamFormSubjects).toHaveBeenCalledWith("form-r", ["s1", "s2"]);
+    expect(api.continueExamForm).toHaveBeenCalledWith("form-r");
+  });
+
+  it("submitting starts the form, saves the ticked subjects and moves to payment", async () => {
+    api.fetchExamEligibility.mockResolvedValue({ exams: [openExam()] });
+    api.startExamForm.mockResolvedValue({ _id: "form-new", status: "draft", offered: SUBJECTS });
+    api.saveExamFormSubjects.mockResolvedValue({});
+    api.continueExamForm.mockResolvedValue({ _id: "form-new", status: "pendingPayment" });
+
+    const ws = await loadExamWorkspace();
+    await submitExamFormSelection(ws, ["BCA102"]);
+
+    expect(api.startExamForm).toHaveBeenCalledWith("exam-open");
+    expect(api.saveExamFormSubjects).toHaveBeenCalledWith("form-new", ["s2"]);
+    expect(api.continueExamForm).toHaveBeenCalledWith("form-new");
+  });
+});

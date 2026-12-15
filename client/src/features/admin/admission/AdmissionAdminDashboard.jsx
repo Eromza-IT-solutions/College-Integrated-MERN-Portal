@@ -29,14 +29,14 @@ const quickActions = [
     description: "Review submitted student documents",
     icon: Eye,
     color: "bg-blue-100 text-blue-700",
-    link: "/admission-admin/documents",
+    link: "/admission-admin/applications?documents=Pending",
   },
   {
     title: "Admission Status",
     description: "Track admission decisions",
     icon: GraduationCap,
     color: "bg-green-100 text-green-700",
-    link: "/admission-admin/status",
+    link: "/admission-admin/applications",
   },
   {
     title: "Fees & Payments",

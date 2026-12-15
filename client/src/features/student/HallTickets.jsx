@@ -761,7 +761,7 @@ async function apiLoadHallTickets() {
   const first = (tickets ?? [])[0];
   const student = {
     name: first?.fullName || me?.fullName || me?.user?.fullName || "Student",
-    rollNo: me?.enrollmentNumber || first?.enrollmentNumber || "",
+    rollNo: me?.rollNumber || me?.enrollmentNumber || first?.enrollmentNumber || "",
     enrollNo: me?.enrollmentNumber || first?.enrollmentNumber || "",
     course: first?.programName || me?.program?.name || "",
     semester: `Semester ${me?.currentSemester ?? first?.semester ?? ""}`.trim(),

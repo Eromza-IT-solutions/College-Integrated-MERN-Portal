@@ -115,7 +115,7 @@ async function listMarks(req, q) {
   const filter = both(client, await markScope(req));
   const [rows, total] = await Promise.all([
     Marks.find(filter).sort({ component: 1, createdAt: -1 }).skip(skipOf(q)).limit(q.limit)
-      .populate('subjectId', 'code name').populate('studentId', 'enrollmentNumber').lean(),
+      .populate('subjectId', 'code name').populate('studentId', 'enrollmentNumber rollNumber').lean(),
     Marks.countDocuments(filter),
   ]);
   return { rows, total, page: q.page, limit: q.limit };
@@ -124,7 +124,7 @@ async function listMarks(req, q) {
 async function getMark(req, id) {
   const row = await Marks.findOne(both({ _id: id }, await markScope(req)))
     .populate('subjectId', 'code name')
-    .populate('studentId', 'enrollmentNumber')
+    .populate('studentId', 'enrollmentNumber rollNumber')
     .lean();
   if (!row) throw new AppError('Marks not found', 404, undefined, 'NOT_FOUND');
   return row;

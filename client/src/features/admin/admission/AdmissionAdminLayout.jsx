@@ -11,8 +11,6 @@ function AdmissionAdminLayout() {
   const navItems = [
     { label: "Dashboard", to: "/admission-admin/dashboard" },
     { label: "Manage Applications", to: "/admission-admin/applications" },
-    { label: "Verify Documents", to: "/admission-admin/documents" },
-    { label: "Admission Status", to: "/admission-admin/status" },
     { label: "Fees & Payments", to: "/admission-admin/fees" },
     { label: "Refunds", to: "/admission-admin/refunds" },
   ];

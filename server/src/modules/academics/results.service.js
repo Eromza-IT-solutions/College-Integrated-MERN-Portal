@@ -1,6 +1,7 @@
 import AppError from '../../utils/AppError.js';
 import Result from '../../models/Result.js';
 import Exam from '../../models/Exam.js';
+import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { auditSafe } from '../../services/auditService.js';
 import { notifyResultsPublished } from '../../services/notificationService.js';
@@ -43,7 +44,10 @@ async function listResults(req, q) {
     Result.find(filter).sort({ createdAt: -1 }).skip(skipOf(q)).limit(q.limit).lean(),
     Result.countDocuments(filter),
   ]);
-  return { rows, total, page: q.page, limit: q.limit };
+  // Each sheet keeps the enrollment number it was made with; the class roll number comes from the student record.
+  const students = await Student.find({ _id: { $in: rows.map((r) => r.studentId) } }).select('rollNumber').lean();
+  const rollOf = new Map(students.map((s) => [String(s._id), s.rollNumber || null]));
+  return { rows: rows.map((r) => ({ ...r, rollNumber: rollOf.get(String(r.studentId)) || null })), total, page: q.page, limit: q.limit };
 }
 
 async function getResult(req, id) {

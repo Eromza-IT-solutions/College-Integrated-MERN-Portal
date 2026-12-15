@@ -23,8 +23,19 @@ const examSchema = new mongoose.Schema(
     semester: { type: Number, required: true, min: 1, max: 12, validate: { validator: Number.isInteger, message: 'Semester must be a whole number' } },
     formOpensAt: { type: Date, required: true },
     formClosesAt: { type: Date, required: true },
+    // The examination period (first and last day of papers), set by the Examination Admin on the Exam Timetable page.
+    // Optional; once set, every paper of the timetable must fall inside it.
+    examStartsAt: { type: Date, default: null },
+    examEndsAt: { type: Date, default: null },
     status: { type: String, enum: EXAM_STATUS_VALUES, default: EXAM_STATUS.DRAFT, index: true },
     schedule: { type: [scheduleItemSchema], default: [] },
+    // What the students of this class were already told (bell + email), so each notice goes out once.
+    // Set only by the server (services/examNotices.js), never from a request body.
+    studentNotices: {
+      announcedAt: { type: Date, default: null }, // first "Exam form open" notice (the reminder job skips exams without it)
+      openingSentFor: { type: Date, default: null }, // the formOpensAt students were told "the form is open now" for
+      closingSentFor: { type: Date, default: null }, // the formClosesAt students were reminded "last date soon" for
+    },
   },
   { timestamps: true }
 );
@@ -36,8 +47,19 @@ examSchema.pre('validate', function checkDates() {
     this.invalidate('formClosesAt', 'The form must close after it opens');
   }
 
+  // The exam period is compared by calendar day: dates are stored as the day's midnight UTC (from "YYYY-MM-DD").
+  const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
+  const starts = day(this.examStartsAt);
+  const ends = day(this.examEndsAt);
+  if (starts && ends && ends < starts) this.invalidate('examEndsAt', 'The exam end date cannot be before the start date');
+  if ((starts || ends) && !(starts && ends)) this.invalidate('examEndsAt', 'Give both the exam start date and the end date');
+
   const seen = new Set();
   for (const item of this.schedule || []) {
+    const paperDay = day(item.date);
+    if (paperDay && starts && ends && (paperDay < starts || paperDay > ends)) {
+      this.invalidate('schedule', `Every paper must be between the exam start date (${starts}) and end date (${ends}); a paper is on ${paperDay}`);
+    }
     if (item.startTime && item.endTime && item.endTime <= item.startTime) {
       this.invalidate('schedule', 'Each paper must end after it starts');
     }

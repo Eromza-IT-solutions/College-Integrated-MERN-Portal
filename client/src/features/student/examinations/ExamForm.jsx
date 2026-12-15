@@ -4,7 +4,7 @@ import { Card, Pill, Notice, PageShell, useExam, fmt } from "./ExamShared";
 
 function FormSection() {
   const { exams, status, deadlines, go, actions } = useExam();
-  const [picked, setPicked] = useState(() => new Set(exams.map((e) => e.code)));
+  const [picked, setPicked] = useState(() => new Set(exams.filter((e) => e.picked !== false).map((e) => e.code)));
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState("");
 
@@ -15,7 +15,7 @@ function FormSection() {
           <b>Form submitted</b> — reference <b>{status.form.ref}</b> for {status.form.codes.length} subject(s).
         </Notice>
         <div className="next-step">
-          <p>Next step: pay the examination form fee.</p>
+          <p>{status.fee ? "Fee paid. Your form is with the examination office for approval." : "Next step: pay the examination form fee."}</p>
           {!status.fee && <button type="button" className="btn" onClick={() => go("fee")}>Pay fee <ArrowRight size={15} /></button>}
         </div>
       </Card>
@@ -41,6 +41,12 @@ function FormSection() {
   return (
     <Card title="Examination form" action={<Pill tone="gold">Last date {fmt(deadlines.form)}</Pill>}>
       <form onSubmit={submit} noValidate>
+        {status.rejected && (
+          <Notice tone="warn">
+            <b>Your form was sent back by the examination office.</b>
+            {status.rejected.note ? ` Reason: ${status.rejected.note}` : ""} Correct it below and submit again.
+          </Notice>
+        )}
         <p className="lead">Review the subjects you will appear for this session. Uncheck any subject you are not appearing for.</p>
         <div className="subjects">
           {exams.map((e) => (

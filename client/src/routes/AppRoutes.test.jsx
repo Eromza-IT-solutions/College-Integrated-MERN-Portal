@@ -82,14 +82,15 @@ describe("admin role routes", () => {
     await expectPageHeading("Gallery & Documents");
   });
 
-  it("renders admission document verification route", async () => {
+  // Verify Documents and Admission Status were merged into Manage Applications: old links open it.
+  it("opens Manage Applications from the old document verification link", async () => {
     renderRoute("admissionAdmin", "/admission-admin/documents");
-    await expectPageHeading("Verify Student Documents");
+    await expectPageHeading("Manage Applications");
   });
 
-  it("renders admission status route", async () => {
+  it("opens Manage Applications from the old admission status link", async () => {
     renderRoute("admissionAdmin", "/admission-admin/status");
-    await expectPageHeading("Admission Status Tracking");
+    await expectPageHeading("Manage Applications");
   });
 
   it("renders examination subjects route", async () => {

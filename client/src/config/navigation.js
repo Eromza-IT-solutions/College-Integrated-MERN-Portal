@@ -1,6 +1,5 @@
 import {
   Award,
-  BadgeCheck,
   BarChart3,
   Bell,
   BookOpen,
@@ -11,7 +10,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   CreditCard,
-  FileCheck,
   FileDown,
   FileSearch,
   FileText,
@@ -58,8 +56,6 @@ export const navigationByRole = Object.freeze({
   admissionAdmin: [
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard },
     { label: "Applications", to: "/admission-admin/applications", icon: ClipboardList },
-    { label: "Verify Documents", to: "/admission-admin/documents", icon: FileCheck },
-    { label: "Admission Status", to: "/admission-admin/status", icon: BadgeCheck },
     { label: "Fees & Payments", to: "/admission-admin/fees", icon: Wallet },
     { label: "Refunds", to: "/admission-admin/refunds", icon: RotateCcw },
   ],

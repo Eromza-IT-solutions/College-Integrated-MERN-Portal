@@ -1,6 +1,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useApiData } from "../../../hooks/useApiData";
+import { fileUrl } from "../../../services/apiBase";
 import {
   createContent,
   fetchContent,
@@ -403,7 +404,7 @@ function GalleryAndDocuments() {
                   >
                     <div className="relative h-56 overflow-hidden bg-gray-100">
                       <img
-                        src={item.url}
+                        src={fileUrl(item.url)}
                         alt={item.name}
                         onError={handleImageError}
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
@@ -511,7 +512,7 @@ function GalleryAndDocuments() {
                       <td className="px-5 py-4">
                         <div className="flex justify-center gap-2">
                           <a
-                            href={item.url}
+                            href={fileUrl(item.url)}
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-lg bg-blue-50 p-2 text-blue-700 hover:bg-blue-100"
@@ -521,7 +522,7 @@ function GalleryAndDocuments() {
                           </a>
 
                           <a
-                            href={item.url}
+                            href={fileUrl(item.url)}
                             download={item.name}
                             className="rounded-lg bg-green-50 p-2 text-green-700 hover:bg-green-100"
                             title="Download"
@@ -661,7 +662,7 @@ function GalleryAndDocuments() {
             </button>
 
             <img
-              src={previewItem.url}
+              src={fileUrl(previewItem.url)}
               alt={previewItem.name}
               onError={handleImageError}
               className="max-h-[75vh] w-full bg-gray-100 object-contain"

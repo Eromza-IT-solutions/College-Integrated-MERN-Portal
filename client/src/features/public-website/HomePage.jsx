@@ -10,6 +10,8 @@ import {
   Award,
   ArrowRight,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   MapPin,
   Phone,
   Mail,
@@ -152,6 +154,9 @@ export default function CollegeHome() {
   const topperStreams = ["Arts", "Commerce", "Science"].filter((stream) =>
     toppers.some((topper) => topper.stream === stream)
   );
+  // Admissions list: the first few programmes at a glance; "View All" opens the full list of the open tab.
+  const PROGRAMMES_AT_A_GLANCE = 4;
+  const [showAllProgrammes, setShowAllProgrammes] = useState(false);
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const programme = searchParams.get("programme");
@@ -159,7 +164,12 @@ export default function CollegeHome() {
   const [cycle, setCycle] = useState(0);
   const [hoverPause, setHoverPause] = useState(false);
   const [userPause, setUserPause] = useState(false);
-  const [tab, setTab] = useState(programme === "pg" ? "pg" : "ug");
+  const [tab, setTabState] = useState(programme === "pg" ? "pg" : "ug");
+  // Switching between UG and PG starts again from the short list.
+  const setTab = (next) => {
+    setTabState(next);
+    setShowAllProgrammes(false);
+  };
   const [tickerDuration, setTickerDuration] = useState(40);
   const tickerTrackRef = useRef(null);
   const paused = hoverPause || userPause;
@@ -167,7 +177,10 @@ export default function CollegeHome() {
   // Nav “Admissions” links open /?programme=ug|pg#admissions: preselect the
   // programme tab and scroll the admissions section under the persistent header.
   useEffect(() => {
-    if (programme === "ug" || programme === "pg") setTab(programme);
+    if (programme === "ug" || programme === "pg") {
+      setTabState(programme);
+      setShowAllProgrammes(false);
+    }
   }, [programme]);
 
   useEffect(() => {
@@ -501,7 +514,7 @@ export default function CollegeHome() {
               </p>
             ) : (
               <ul className="grid gap-4 p-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {programmes[tab].map((p) => (
+                {(showAllProgrammes ? programmes[tab] : programmes[tab].slice(0, PROGRAMMES_AT_A_GLANCE)).map((p) => (
                   <li key={p}>
                     <Link
                       to="/student-register"
@@ -516,6 +529,23 @@ export default function CollegeHome() {
                   </li>
                 ))}
               </ul>
+            )}
+
+            {programmes[tab].length > PROGRAMMES_AT_A_GLANCE && (
+              <div className="flex justify-center px-7 pb-7">
+                <button
+                  type="button"
+                  onClick={() => setShowAllProgrammes((open) => !open)}
+                  aria-expanded={showAllProgrammes}
+                  className="inline-flex items-center gap-2 rounded-md border-2 border-[#8f0014] px-6 py-2.5 text-sm font-semibold text-[#8f0014] transition hover:bg-[#8f0014] hover:text-white"
+                >
+                  {showAllProgrammes ? (
+                    <>Show Less <ChevronUp size={16} /></>
+                  ) : (
+                    <>View All {programmes[tab].length} Programmes <ChevronDown size={16} /></>
+                  )}
+                </button>
+              </div>
             )}
 
             <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 bg-gradient-to-r from-[#fff7dc] to-white px-7 py-5 sm:flex-row">
