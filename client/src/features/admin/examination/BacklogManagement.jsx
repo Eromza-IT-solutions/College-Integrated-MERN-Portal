@@ -82,12 +82,6 @@ const formatDate = (iso) =>
     ? new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
     : "—";
 
-const todayLabel = () => {
-  const d = new Date();
-  const weekday = d.toLocaleDateString("en-GB", { weekday: "long" });
-  const rest = d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  return `${weekday}, ${rest}`;
-};
 
 const downloadCSV = (filename, headers, rows) => {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
