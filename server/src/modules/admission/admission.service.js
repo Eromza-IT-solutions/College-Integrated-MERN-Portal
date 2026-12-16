@@ -195,7 +195,9 @@ async function listOfferedSubjects({ programId, yearOfStudy }) {
   if (!program.hasYear(yearOfStudy)) {
     throw new AppError(`Year ${yearOfStudy} is not offered for this program`, 400);
   }
-  return Application.offeredSubjects(programId, yearOfStudy);
+  // Server is the source of truth: only active subjects of this program + selected year's first semester.
+  const offered = await Application.offeredSubjects(programId, yearOfStudy);
+  return offered || {};
 }
 
 async function createApplication(req, body) {
@@ -696,6 +698,10 @@ async function approveSubjects(req, id) {
   const hasPicks = SUBJECT_CATEGORIES.some((group) => (chosen[group] || []).length);
   if (offersSubjects && !hasPicks) {
     throw new AppError('The applicant has not chosen any subjects yet. Return the form so the subjects can be chosen.', 409);
+  }
+  const subjectProblems = await application.subjectProblems();
+  if (subjectProblems.length) {
+    throw new AppError('Selected subjects are not valid for this class. Return the form for correction.', 409, subjectProblems, 'VALIDATION_ERROR');
   }
   const updated = await application.approveSubjects({ byUserId: getActor(req).id });
   await auditSafe(req, {

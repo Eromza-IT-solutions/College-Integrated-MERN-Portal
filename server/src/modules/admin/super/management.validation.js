@@ -19,6 +19,8 @@ import {
 const objectId = (label) => z.string({ required_error: `${label} is required`, invalid_type_error: `${label} must be text` })
   .regex(/^[a-f\d]{24}$/i, `${label} is not a valid id`);
 const date = z.coerce.date({ invalid_type_error: 'Enter a valid date' });
+const dateTime = (label) => z.string({ required_error: `${label} is required` })
+  .refine((value) => !Number.isNaN(new Date(value).getTime()), `${label} is not a valid date`);
 const pageFields = {
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -214,6 +216,7 @@ const feeStructureBody = z.object({
   classLabel: z.string().trim().max(80).optional(),
   feeGroup: z.string().trim().max(80).optional(),
   label: z.string().trim().max(80).optional(),
+  effectiveFrom: dateTime('effectiveFrom').optional(),
   isActive: z.boolean().optional(),
 }).strict().refine((b) => (b.heads && b.heads.length) || b.amountPaise != null, {
   path: ['amountPaise'], message: 'Send fee heads or an amount',
@@ -230,6 +233,7 @@ const feeStructureUpdateBody = z.object({
   classLabel: z.string().trim().max(80).optional(),
   feeGroup: z.string().trim().max(80).optional(),
   label: z.string().trim().max(80).optional(),
+  effectiveFrom: dateTime('effectiveFrom').optional(),
   isActive: z.boolean().optional(),
 }).strict().refine(atLeastOne, 'Send at least one field to change');
 

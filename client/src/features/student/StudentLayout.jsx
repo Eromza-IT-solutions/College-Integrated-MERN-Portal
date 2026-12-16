@@ -149,6 +149,7 @@ export default function StudentLayout() {
   key={ex ? "exam-ready" : "exam-loading"}
   student={ex?.student}
   session={ex?.session}
+  exam={ex?.exam}
   exams={ex?.exams}
   deadlines={ex?.deadlines}
   initialStatus={ex?.initialStatus}

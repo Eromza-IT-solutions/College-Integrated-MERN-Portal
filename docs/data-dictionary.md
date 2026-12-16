@@ -230,10 +230,15 @@ Partial unique index `uniq_enrollment_active` on `(studentId, subjectId, semeste
 | `yearOfStudy` | Number | Default `1`. |
 | `divisionType` | String | Default `P.N.G.`. |
 | `feesCategory` | String | Required category from the fee sheet. |
-| `heads` | Array | Fee-head breakdown. |
-| `amountPaise` | Number | Total amount in paise. |
+| `heads` | Array | Fee-head breakdown (`key`, `label`, `amountPaise`). |
+| `amountPaise` | Number | Total amount in paise (must equal sum of `heads` when heads exist). |
 | `classLabel`, `feeGroup`, `label` | String | Display/grouping labels. |
-| `isActive` | Boolean | Default `true`. |
+| `version` | Number | Version number; increments when a referenced fee structure is changed. |
+| `effectiveFrom` | Date | When this version becomes effective. |
+| `supersedesId` | ObjectId -> FeeStructure | Previous version, when this row supersedes one. |
+| `isActive` | Boolean | Default `true`; only one active row per purpose/year/program/yearOfStudy/division/category key. |
+
+Versioning rule: structures referenced by payments/applications/exam forms are never mutated in place for amount/rule changes; the old row is deactivated and a new active version is created. Existing snapshots keep the original `feeStructureId`/amount.
 
 ### `Application`
 

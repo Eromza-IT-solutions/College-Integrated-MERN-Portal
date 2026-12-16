@@ -1,9 +1,9 @@
-import mongoose from 'mongoose';
+﻿import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
 import { decryptField, encryptField, isEncrypted } from '../utils/fieldCrypto.js';
 import { yearOfSemester } from '../utils/academic.js';
 import {
-  EXAM_FORM_STATUS, EXAM_FORM_STATUS_VALUES, STUDENT_STATUS, ENROLLMENT_STATUS, PAYMENT_STATUS, PAYMENT_PURPOSE, SUBJECT_CATEGORIES, DEFAULT_DIVISION,
+  EXAM_FORM_STATUS, EXAM_FORM_STATUS_VALUES, STUDENT_STATUS, PAYMENT_STATUS, PAYMENT_PURPOSE, SUBJECT_CATEGORIES, DEFAULT_DIVISION, RESULT_LINE_STATUS,
 } from '../utils/constants.js';
 
 const { Schema } = mongoose;
@@ -91,7 +91,9 @@ examFormSchema.statics.start = async function start({ examId, studentId }, { ses
   const student = await db.model('Student').findById(studentId).session(s);
   if (!student) throw new AppError('Student not found', 404);
   if (student.status !== STUDENT_STATUS.ACTIVE) throw new AppError('Only an active student can fill the exam form', 409);
-  if (String(student.programId) !== String(exam.programId) || student.currentSemester !== exam.semester) {
+  if (!student.programId) throw new AppError('Your student record has no program assigned. Contact the college office.', 409);
+  if (student.currentSemester == null) throw new AppError('Your current semester is not set. Contact the college office.', 409);
+  if (String(student.programId) !== String(exam.programId) || Number(student.currentSemester) !== Number(exam.semester)) {
     throw new AppError('This exam is not for your class and semester', 409);
   }
   const existing = await this.findOne({ examId, studentId }).session(s);
@@ -148,8 +150,11 @@ examFormSchema.methods.selectSubjects = async function selectSubjects(subjectIds
   const offered = await this.offeredSubjects({ session });
   const byId = new Map(offered.map((x) => [String(x._id), x]));
   const notAllowed = wanted.filter((w) => !byId.has(w));
-  if (notAllowed.length) throw new AppError('Some subjects are not part of your enrolled subjects', 400, notAllowed.map((w) => ({ field: 'subjects', message: `${w} is not offered` })));
-  this.subjects = wanted.map((w) => ({ subjectId: byId.get(w)._id, code: byId.get(w).code, name: byId.get(w).name, category: byId.get(w).category }));
+  if (notAllowed.length) throw new AppError('Some selected subjects are not offered for your current semester/program or eligible backlog.', 400, notAllowed.map((w) => ({ field: 'subjects', message: `${w} is not offered` })));
+  this.subjects = wanted.map((w) => {
+    const s = byId.get(w);
+    return { subjectId: s._id, code: s.code, name: s.name, category: s.category };
+  });
   return this.save({ session });
 };
 
@@ -226,3 +231,4 @@ examFormSchema.statics.decide = async function decide(id, { approve, decidedByUs
 };
 
 export default mongoose.model('ExamForm', examFormSchema);
+

@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+﻿import mongoose from 'mongoose';
 import AppError from '../../../utils/AppError.js';
 import User from '../../../models/User.js';
 import Teacher from '../../../models/Teacher.js';
@@ -527,7 +527,22 @@ export async function deactivateTopper(id) {
 }
 
 // ---- fee structures ----
-export const listFeeStructures = (query) => list(FeeStructure, query.isActive === undefined ? {} : { isActive: query.isActive }, query, ['classLabel', 'feeGroup', 'label'], { createdAt: -1 });
+export const listFeeStructures = (query) => list(
+  FeeStructure,
+  query.isActive === undefined ? {} : { isActive: query.isActive },
+  query,
+  ['classLabel', 'feeGroup', 'label'],
+  { isActive: -1, updatedAt: -1, createdAt: -1 }
+);
+
+async function feeStructureReferenced(id) {
+  const [payment, application, examForm] = await Promise.all([
+    mongoose.model('Payment').exists({ feeStructureId: id }),
+    mongoose.model('Application').exists({ feeStructureId: id }),
+    mongoose.model('ExamForm').exists({ feeStructureId: id }),
+  ]);
+  return Boolean(payment || application || examForm);
+}
 
 export async function createFeeStructure(body) {
   await mustExist(AcademicYear, body.academicYearId, 'Academic year');
@@ -544,7 +559,48 @@ export async function updateFeeStructure(id, body) {
   if (!fee) throw notFound('Fee structure');
   if (body.academicYearId !== undefined) await mustExist(AcademicYear, body.academicYearId, 'Academic year');
   if (body.programId !== undefined) await mustExist(Program, body.programId, 'Program');
-  for (const key of ['purpose', 'academicYearId', 'programId', 'yearOfStudy', 'divisionType', 'feesCategory', 'heads', 'amountPaise', 'classLabel', 'feeGroup', 'label', 'isActive']) {
+
+  const keys = ['purpose', 'academicYearId', 'programId', 'yearOfStudy', 'divisionType', 'feesCategory', 'heads', 'amountPaise', 'classLabel', 'feeGroup', 'label', 'isActive', 'effectiveFrom'];
+  const next = {};
+  for (const key of keys) next[key] = body[key] !== undefined ? body[key] : fee[key];
+  next.yearOfStudy = next.yearOfStudy ?? 1;
+  next.divisionType = next.divisionType ?? 'png';
+  next.label = next.label ?? '';
+  next.isActive = next.isActive ?? true;
+
+  const referenced = await feeStructureReferenced(fee._id);
+  const amountOrRuleChanged = ['purpose','academicYearId','programId','yearOfStudy','divisionType','feesCategory','heads','amountPaise'].some((k) => body[k] !== undefined);
+
+  // Never mutate a referenced structure in place; create a new version so existing snapshots remain valid.
+  if (referenced && amountOrRuleChanged) {
+    fee.isActive = false;
+    await fee.save();
+    try {
+      return await FeeStructure.create({
+        purpose: next.purpose,
+        academicYearId: next.academicYearId,
+        programId: next.programId,
+        yearOfStudy: next.yearOfStudy,
+        divisionType: next.divisionType,
+        feesCategory: next.feesCategory,
+        heads: next.heads || [],
+        amountPaise: next.amountPaise,
+        classLabel: next.classLabel,
+        feeGroup: next.feeGroup,
+        label: next.label,
+        version: (fee.version || 1) + 1,
+        effectiveFrom: body.effectiveFrom || new Date(),
+        supersedesId: fee._id,
+        isActive: next.isActive,
+      });
+    } catch (err) {
+      fee.isActive = true;
+      await fee.save().catch(() => {});
+      throw duplicate(err, {});
+    }
+  }
+
+  for (const key of keys) {
     if (body[key] !== undefined) fee[key] = body[key];
   }
   try {
@@ -562,3 +618,4 @@ export async function deactivateFeeStructure(id) {
   await fee.save();
   return fee;
 }
+

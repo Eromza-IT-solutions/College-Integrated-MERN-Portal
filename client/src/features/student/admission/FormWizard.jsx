@@ -233,6 +233,7 @@ function Field({ fld, v, set, error, subjectsState }) {
       <input
         id={id} type={fld.type} value={val} disabled={disabled} aria-invalid={!!error}
         inputMode={fld.inputMode} maxLength={fld.maxLength} autoComplete="off"
+        onClick={(e) => { if (fld.type === "date" && !disabled) e.currentTarget.showPicker?.(); }}
         onChange={(e) => set(fld.id, fld.inputMode === "numeric" ? e.target.value.replace(/\D/g, "") : e.target.value)}
       />
       {error ? <small className="e">{error}</small> : fld.hintIf?.(v) || fld.hint ? <small className="h">{fld.hintIf?.(v) || fld.hint}</small> : null}

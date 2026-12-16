@@ -28,19 +28,16 @@ const EMPTY = { name: "", email: "", mobile: "", dob: "", password: "", captcha:
 const genCode = () => Array.from({ length: 5 }, () => Math.floor(Math.random() * 10)).join("");
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
-function maskDob(v) {
-  const d = v.replace(/\D/g, "").slice(0, 8);
-  if (d.length > 4) return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
-  if (d.length > 2) return `${d.slice(0, 2)}/${d.slice(2)}`;
-  return d;
-}
+const DOB_MIN = "1960-01-01";
+const todayIso = () => new Date().toISOString().slice(0, 10);
 
 function validDob(v) {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
-  if (!m) return false;
-  const [, dd, mm, yyyy] = m.map(Number);
-  const dt = new Date(yyyy, mm - 1, dd);
-  return dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd && yyyy >= 1960 && dt <= new Date();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v || "")) return false;
+  const dt = new Date(`${v}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return false;
+  const [y, m, d] = v.split("-").map(Number);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return false;
+  return v >= DOB_MIN && v <= todayIso();
 }
 
 function validate(v, code) {
@@ -48,9 +45,9 @@ function validate(v, code) {
   if (v.name.trim().length < 3 || !/^[A-Za-z .'-]+$/.test(v.name.trim())) e.name = "Enter your full name exactly as on your marks sheet.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = "Enter a valid email address.";
   if (!/^[6-9]\d{9}$/.test(v.mobile)) e.mobile = "Enter a valid 10-digit mobile number.";
-  if (!validDob(v.dob)) e.dob = "Enter a valid birth date as DD/MM/YYYY.";
- if (v.password.length < 12 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password) || FORBIDDEN.test(v.password))
-  e.password = "Use at least 12 characters with letters and numbers, and no special symbols.";
+  if (!validDob(v.dob)) e.dob = "Select a valid birth date.";
+  if (v.password.length < 12 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password) || FORBIDDEN.test(v.password))
+    e.password = "Use at least 12 characters with letters and numbers, and no special symbols.";
   if (v.captcha.trim() !== code) e.captcha = "Captcha does not match the image.";
   return e;
 }
@@ -167,7 +164,7 @@ export default function StudentRegistration({
   const errors = useMemo(() => validate(v, code), [v, code]);
   const showErr = (k) => (touched[k] || tried) && errors[k];
   const isOk = (k) => touched[k] && !errors[k];
-  const set = (k) => (e) => setV((p) => ({ ...p, [k]: k === "dob" ? maskDob(e.target.value) : k === "mobile" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value }));
+  const set = (k) => (e) => setV((p) => ({ ...p, [k]: k === "mobile" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value }));
   const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }));
   const refresh = useCallback(() => { setCode(genCode()); setV((p) => ({ ...p, captcha: "" })); }, []);
 
@@ -270,8 +267,18 @@ const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 
                 <Field label="Mobile Number" icon={Phone} error={showErr("mobile")} ok={isOk("mobile")}>
                   <input inputMode="numeric" value={v.mobile} onChange={set("mobile")} onBlur={blur("mobile")} placeholder="Mobile Number..." autoComplete="tel-national" />
                 </Field>
-                <Field label="Birth Date (DD/MM/YYYY)" icon={CalendarDays} error={showErr("dob")} ok={isOk("dob")}>
-                  <input inputMode="numeric" value={v.dob} onChange={set("dob")} onBlur={blur("dob")} placeholder="Birth Date (DD/MM/YYYY)..." maxLength={10} autoComplete="bday" />
+                <Field label="Birth Date" icon={CalendarDays} error={showErr("dob")} ok={isOk("dob")}>
+                  <input
+                    type="date"
+                    value={v.dob}
+                    onChange={set("dob")}
+                    onBlur={blur("dob")}
+                    onClick={(e) => e.currentTarget.showPicker?.()}
+                    min={DOB_MIN}
+                    max={todayIso()}
+                    autoComplete="bday"
+                    aria-label="Birth Date"
+                  />
                 </Field>
 
                 <Field label="Password" icon={Lock} error={showErr("password")} ok={isOk("password")}

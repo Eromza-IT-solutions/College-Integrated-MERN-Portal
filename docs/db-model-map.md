@@ -37,7 +37,7 @@ Scope values are `own`, `department`, and `all`. `requirePermission()` stores th
 
 | Model | Purpose | Key relationships |
 | --- | --- | --- |
-| `FeeStructure` | Admission/exam fee heads and totals | `academicYearId -> AcademicYear`; `programId -> Program` |
+| `FeeStructure` | Versioned admission/exam fee heads and totals (active row selected by key; historical rows preserved for snapshots) | `academicYearId -> AcademicYear`; `programId -> Program`; `supersedesId -> FeeStructure` |
 | `Application` | Full admission application and workflow state | `applicantUserId`, reviewer/user stamps, `academicYearId`, `programId`, `feeStructureId`, `paymentId -> Payment`; NEP subject refs to `Subject` |
 | `AdmissionDocument` | Uploaded document with verification state | `applicationId -> Application`; `reviewedByUserId -> User` |
 

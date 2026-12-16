@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { Card, Pill, Notice, PageShell, useExam, fmt } from "./ExamShared";
 
@@ -7,12 +7,29 @@ function FormSection() {
   const [picked, setPicked] = useState(() => new Set(exams.filter((e) => e.picked !== false).map((e) => e.code)));
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const pickedSet = useMemo(() => {
+    // Keep selection in sync when offered subjects load/change (first render may be empty).
+    const valid = new Set(offered.map((e) => e.code));
+    const next = new Set([...picked].filter((c) => valid.has(c)));
+    if (next.size === 0 && offered.length > 0 && picked.size === 0) return new Set(offered.map((e) => e.code));
+    return next;
+  }, [offered, picked]);
+
+  if (!exam) {
+    return (
+      <Card title="Examination form">
+        <Notice tone="warn">No examination is currently available for your class and semester.</Notice>
+      </Card>
+    );
+  }
 
   if (status.form) {
     return (
       <Card title="Examination form">
         <Notice tone="ok">
-          <b>Form submitted</b> — reference <b>{status.form.ref}</b> for {status.form.codes.length} subject(s).
+          <b>Form submitted</b> ? reference <b>{status.form.ref}</b> for {status.form.codes.length} subject(s).
         </Notice>
         <div className="next-step">
           <p>{status.fee ? "Fee paid. Your form is with the examination office for approval." : "Next step: pay the examination form fee."}</p>
@@ -23,19 +40,28 @@ function FormSection() {
   }
 
   const toggle = (c) => {
-    const n = new Set(picked);
-    n.has(c) ? n.delete(c) : n.add(c);
+    const n = new Set(pickedSet);
+    if (n.has(c)) n.delete(c); else n.add(c);
     setPicked(n);
     setErr("");
   };
-  const credits = exams.filter((e) => picked.has(e.code)).reduce((a, b) => a + b.credits, 0);
+  const credits = offered.filter((e) => pickedSet.has(e.code)).reduce((a, b) => a + Number(b.credits || 0), 0);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!picked.size) return setErr("Select at least one subject.");
+    if (busy) return;
+    if (!offered.length) return setErr("No subjects are available for this exam form. Contact the examination office.");
+    if (!pickedSet.size) return setErr("Select at least one subject.");
     if (!agree) return setErr("Please accept the declaration.");
-    // Saved through the exam form API (start -> subjects -> continue); the page reloads with the server status.
-    Promise.resolve(actions.submitForm?.([...picked])).catch((error) => setErr(error?.message || "Could not submit the form."));
+    setBusy(true);
+    setErr("");
+    try {
+      await actions.submitForm?.([...pickedSet]);
+    } catch (error) {
+      setErr(error?.response?.data?.error?.message || error?.message || "Could not submit the form.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -59,11 +85,11 @@ function FormSection() {
         </div>
         <div className="summary-line"><span>{picked.size} subject(s) selected</span><b>{credits} credits</b></div>
         <label className="agree">
-          <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setErr(""); }} />
+          <input type="checkbox" checked={agree} onChange={(ev) => { setAgree(ev.target.checked); setErr(""); }} />
           I declare that the details given are correct and I will abide by the examination rules of the college.
         </label>
         {err && <p className="err">{err}</p>}
-        <button type="submit" className="btn">Submit examination form <ArrowRight size={15} /></button>
+        <button type="submit" className="btn" disabled={busy || offered.length === 0}>{busy ? "Submitting..." : "Submit examination form"} {!busy && <ArrowRight size={15} />}</button>
       </form>
     </Card>
   );
