@@ -155,6 +155,9 @@ const HallTickets = lazy(
 const Revaluation = lazy(
   () => import("../features/admin/examination/Revaluation"),
 );
+const BacklogManagement = lazy(
+  () => import("../features/admin/examination/BacklogManagement"),
+);
 const HODDashboard = lazy(() => import("../features/hod/HODDashboard"));
 const DepartmentInfo = lazy(
   () => import("../features/hod/DepartmentInfo"),
@@ -286,6 +289,7 @@ const ROLE_PAGES = {
     "hall-tickets": HallTickets,
     refunds: ExamRefunds,
     revaluation: Revaluation,
+    "backlog-management": BacklogManagement,
   },
   hod: {
     department: DepartmentInfo,
