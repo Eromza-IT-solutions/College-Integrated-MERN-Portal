@@ -27,6 +27,7 @@ import {
   requestAdmissionRefund,
 } from "../../../services/admissionAdminApi";
 import { academicYearLabel, formatDay, rupeesOf, studentName } from "./admissionData";
+import FeeStructuresManager from "./FeeStructuresManager";
 
 const METHOD_LABELS = { upi: "UPI", card: "Card", netbanking: "Net Banking", wallet: "Wallet", emi: "EMI", other: "Other" };
 

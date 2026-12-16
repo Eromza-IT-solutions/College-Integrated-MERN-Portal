@@ -393,12 +393,14 @@ paths:
     get:
       tags: [Admin Management]
       summary: List fee structures
+      description: Returns versioned fee structures (including inactive historical versions). Only one active row is allowed per purpose/year/program/yearOfStudy/division/category key.
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
     post:
       tags: [Admin Management]
       summary: Create fee structure
+      description: Creates a new fee structure version (server validates amount/head totals). Money is integer paise.
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '201': { $ref: '#/components/responses/Created' }
@@ -408,6 +410,7 @@ paths:
     patch:
       tags: [Admin Management]
       summary: Update fee structure
+      description: If a structure is already referenced by payments/applications/exam forms, amount/rule changes create a new active version and deactivate the old row (snapshots preserved).
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
@@ -415,6 +418,7 @@ paths:
     delete:
       tags: [Admin Management]
       summary: Deactivate fee structure
+      description: Soft-deactivates a fee structure. Existing application/exam/payment snapshots remain unchanged.
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }

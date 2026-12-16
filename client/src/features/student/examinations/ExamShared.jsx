@@ -97,6 +97,7 @@ export function ExamProvider({
   children,
   student = DEFAULT_STUDENT,
   session = DEFAULT_SESSION,
+  exam = null,
   exams = DEFAULT_EXAMS,
   deadlines = DEFAULT_DEADLINES,
   initialStatus,
@@ -126,7 +127,7 @@ export function ExamProvider({
   const progress = Math.round((steps.slice(0, 4).filter((s) => s.done).length / 4) * 100);
 
   return (
-    <ExamContext.Provider value={{ student, session, exams, deadlines, status, setStatus, steps, progress, now, go, feeItems, resultExams, hallTicket, actions }}>
+    <ExamContext.Provider value={{ student, session, exam, exams, deadlines, status, setStatus, steps, progress, now, go, feeItems, resultExams, hallTicket, actions }}>
       {children}
     </ExamContext.Provider>
   );

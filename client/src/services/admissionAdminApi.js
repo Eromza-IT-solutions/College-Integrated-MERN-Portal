@@ -129,3 +129,22 @@ export function downloadAdmissionReceipt(payment) {
 export async function requestAdmissionRefund({ paymentId, amountPaise, reason }) {
   return dataOf(await http.post("/refunds", { paymentId, amountPaise, reason }));
 }
+
+
+// ---- Fee structures (Admission Admin) ----
+export async function fetchFeeStructures(params = {}) {
+  const response = await http.get("/admin/fee-structures", { params: { limit: 100, ...params } });
+  return { items: response.data.data, meta: response.data.meta || {} };
+}
+
+export async function createFeeStructure(payload) {
+  return dataOf(await http.post("/admin/fee-structures", payload));
+}
+
+export async function updateFeeStructure(id, payload) {
+  return dataOf(await http.patch(`/admin/fee-structures/${id}`, payload));
+}
+
+export async function deactivateFeeStructure(id) {
+  return dataOf(await http.delete(`/admin/fee-structures/${id}`));
+}

@@ -2,7 +2,7 @@ import { GraduationCap, FileText, CreditCard, Ticket, CalendarDays, CheckCircle2
 import { Card, Pill, PageShell, useExam, inr, fmt, dateOf, daysLeft, SECTIONS } from "./ExamShared";
 
 function DashboardSection() {
-  const { exams, status, steps, progress, deadlines, go, now, feeItems: FEE_ITEMS } = useExam();
+  const { exams, status, steps, progress, deadlines, go, now, feeItems: FEE_ITEMS, hallTicket } = useExam();
   const upcoming = exams.filter((e) => daysLeft(e.date, now) >= 0).sort((a, b) => dateOf(a.date) - dateOf(b.date));
   const next = upcoming[0];
   const nextDays = next ? daysLeft(next.date, now) : null;
@@ -22,7 +22,7 @@ function DashboardSection() {
         {stat("Next exam", next ? (nextDays === 0 ? "Today" : `${nextDays} day${nextDays === 1 ? "" : "s"}`) : "—", next ? next.name : "No upcoming exams", GraduationCap)}
         {stat("Examination form", status.form ? "Submitted" : "Pending", status.form ? `Ref ${status.form.ref}` : `Last date ${fmt(deadlines.form, { day: "numeric", month: "short" })}`, FileText, status.form ? "good" : "warn")}
         {stat("Form fee", status.fee ? "Paid" : inr(FEE_ITEMS.reduce((a, b) => a + b.amount, 0)), status.fee ? `Receipt ${status.fee.receipt}` : `Pay before ${fmt(deadlines.fee, { day: "numeric", month: "short" })}`, CreditCard, status.fee ? "good" : "warn")}
-        {stat("Hall ticket", allDone ? "Ready" : "Locked", allDone ? "Download available" : "Complete the 4 steps first", Ticket, allDone ? "good" : "")}
+        {stat("Hall ticket", hallTicket ? "Issued" : allDone ? "Pending issue" : "Locked", hallTicket ? "View / download in Hall Tickets" : allDone ? "Exam office will issue it after approval" : "Complete the 4 steps first", Ticket, hallTicket ? "good" : "")}
       </div>
 
       <div className="grid-2">
@@ -40,8 +40,8 @@ function DashboardSection() {
                   {s.go && !s.done && !s.locked && (
                     <button type="button" className="link" onClick={() => go(s.go)}>Start <ArrowRight size={14} /></button>
                   )}
-                  {s.id === "ticket" && allDone && (
-                    <button type="button" className="link" onClick={() => window.print()}><Download size={14} /> Download</button>
+                  {s.id === "ticket" && hallTicket && (
+                    <button type="button" className="link" onClick={() => { window.location.href = "/student/hall-tickets"; }}><Download size={14} /> View / Download</button>
                   )}
                 </li>
               ))}

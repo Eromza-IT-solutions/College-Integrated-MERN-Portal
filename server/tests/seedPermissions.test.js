@@ -1,4 +1,4 @@
-﻿import { jest } from '@jest/globals';
+import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { readFileSync } from 'fs';
 import { createTestMongo } from './helpers/memoryMongo.js';
@@ -40,7 +40,9 @@ async function duplicateGroups() {
 // programmes and subjects create/update/delete, plus programme/subject view and publicPages view for both admins.
 // +8 on 2026-12-10 for the public enquiry routing (HOD enquiries view/update, department scope) and the
 // Contact page contact list (enquiryContacts view/create/update for Website Admin and Super Admin).
-const MATRIX_RULES = 271;
+// +6 on 2026-12-16: student own-scope applications/admissionDocuments view+create+update for admission form flows.
+// +4 on 2026-12-16: admissionAdmin feeStructures view/create/update/delete for self-serve fee management.
+const MATRIX_RULES = 281;
 
 describe('seedPermissions (insert-only)', () => {
   test(`the signed-off matrix still has ${MATRIX_RULES} unique rules`, () => {
@@ -181,3 +183,4 @@ describe('seedPermissions (insert-only)', () => {
     await expect(seedPermissions()).rejects.toThrow('connection lost');
   });
 });
+

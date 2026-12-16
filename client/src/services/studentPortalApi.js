@@ -176,7 +176,12 @@ export async function loadExamWorkspace() {
   const exams = Array.isArray(eligibility) ? eligibility : eligibility?.exams || [];
   // Current session: the open exam with a form in progress, else the first open exam, else the latest exam.
   const exam = exams.find((e) => e.form) || exams[0] || null;
-  const form = exam?.form?._id ? await safe(fetchExamForm(exam.form._id), null) : null;
+  let form = exam?.form?._id ? await safe(fetchExamForm(exam.form._id), null) : null;
+  // If there is an open/eligible exam but no form record loaded yet, start (or reuse) the draft so
+  // the UI can show server-provided offered subjects (current semester + eligible backlog).
+  if (!form && exam?._id && exam?.eligible) {
+    form = await safe(startExamForm(exam._id), null);
+  }
 
   const schedule = new Map((exam?.schedule || []).map((s) => [String(s.subjectId), s]));
   const latestResult = (results || [])[0];
