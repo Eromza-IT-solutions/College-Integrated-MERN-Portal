@@ -134,12 +134,6 @@ const Toppers = lazy(() => import("../features/admin/website/Toppers"));
 const Applications = lazy(
   () => import("../features/admin/admission/ManageApplications"),
 );
-const VerifyDocuments = lazy(
-  () => import("../features/admin/admission/VerifyDocuments"),
-);
-const AdmissionStatus = lazy(
-  () => import("../features/admin/admission/AdmissionStatus"),
-);
 const FeesAndPayments = lazy(
   () => import("../features/admin/admission/FeesPayments"),
 );
@@ -160,6 +154,9 @@ const HallTickets = lazy(
 );
 const Revaluation = lazy(
   () => import("../features/admin/examination/Revaluation"),
+);
+const BacklogManagement = lazy(
+  () => import("../features/admin/examination/BacklogManagement"),
 );
 const HODDashboard = lazy(() => import("../features/hod/HODDashboard"));
 const DepartmentInfo = lazy(
@@ -281,8 +278,6 @@ const ROLE_PAGES = {
   },
   admissionAdmin: {
     applications: Applications,
-    documents: VerifyDocuments,
-    status: AdmissionStatus,
     fees: FeesAndPayments,
     refunds: AdmissionRefunds,
   },
@@ -294,6 +289,7 @@ const ROLE_PAGES = {
     "hall-tickets": HallTickets,
     refunds: ExamRefunds,
     revaluation: Revaluation,
+    "backlog-management": BacklogManagement,
   },
   hod: {
     department: DepartmentInfo,
@@ -502,7 +498,17 @@ export default function AppRoutes() {
                     />
                   );
                 })}
-                              {role === "teacher" && (
+                              {/* Verify Documents and Admission Status are now part of Manage Applications: old links open it. */}
+              {role === "admissionAdmin" && (
+                <>
+                  <Route
+                    path="documents"
+                    element={<Navigate to="/admission-admin/applications?documents=Pending" replace />}
+                  />
+                  <Route path="status" element={<Navigate to="/admission-admin/applications" replace />} />
+                </>
+              )}
+              {role === "teacher" && (
                 <Route
                   path="attendance/daily"
                   element={<TeacherDailyAttendance />}

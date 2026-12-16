@@ -23,6 +23,8 @@ const encryptedMobile = {
 // A student's exam form. The details are filled in automatically from the admission record; the student only ticks
 // the subjects they are appearing for, and then pays the fee.
 //   draft -> (tick subjects, press Continue) -> pendingPayment -> (payment succeeds) -> submitted -> approved or rejected
+//   rejected -> (correct the subjects, press Continue while the form window is open) -> submitted again (fee already
+//   paid, so not charged twice) or pendingPayment (fee not paid yet)
 const examFormSchema = new Schema(
   {
     examId: { type: Schema.Types.ObjectId, ref: 'Exam', required: true, index: true },
@@ -58,7 +60,16 @@ examFormSchema.index({ examId: 1, studentId: 1 }, { unique: true });
 // A form number belongs to one form only. Forms created before numbering was added have none.
 examFormSchema.index({ examId: 1, formNumber: 1 }, { unique: true, name: 'uniq_exam_form_number', partialFilterExpression: { formNumber: { $type: 'string' } } });
 
-const EDITABLE = [EXAM_FORM_STATUS.DRAFT, EXAM_FORM_STATUS.PENDING_PAYMENT];
+const EDITABLE = [EXAM_FORM_STATUS.DRAFT, EXAM_FORM_STATUS.PENDING_PAYMENT, EXAM_FORM_STATUS.REJECTED];
+
+/** A form can be changed while it is a draft, waiting for payment, or rejected (to correct it while the exam is open). */
+async function assertEditable(form, session) {
+  if (!EDITABLE.includes(form.status)) throw new AppError(`A ${form.status} exam form cannot be changed`, 409);
+  if (form.status !== EXAM_FORM_STATUS.REJECTED) return null;
+  const exam = await form.constructor.db.model('Exam').findById(form.examId).session(session || null);
+  if (!exam || !exam.isOpen()) throw new AppError('The exam form is closed, so a rejected form can no longer be corrected', 409);
+  return exam;
+}
 
 /** Next number for this exam, for example "EXF-000007". Counter.next is atomic, so two students never share one. */
 examFormSchema.statics.nextFormNumber = async function nextFormNumber(exam, { session } = {}) {
@@ -105,76 +116,35 @@ examFormSchema.statics.start = async function start({ examId, studentId }, { ses
 };
 
 /**
- * Subjects the student may tick for this exam:
- * - active subjects of the student's own program for the exam/current semester, and
- * - backlog subjects (failed, published result lines) from earlier semesters of the same program.
- * A subject is returned once, with isBacklog for the UI.
+ * The subjects a student may tick on the exam form of their class (program) and semester: the subjects they are
+ * enrolled in for that semester. A student with no enrolment for that semester (for example their semester was set
+ * by hand instead of through Promote) is offered the class's active subjects of that semester, the same subjects
+ * Promote would have enrolled them in. Shown before the form is started, so the student can see what they tick.
  */
+examFormSchema.statics.subjectsFor = async function subjectsFor({ studentId, programId, semester }, { session } = {}) {
+  const db = this.db;
+  const s = session || null;
+  const byCode = (list) => [...list].sort((x, y) => String(x.code).localeCompare(String(y.code), 'en', { numeric: true }));
+  const rows = await db.model('Enrollment').find({ studentId, semester, status: ENROLLMENT_STATUS.ENROLLED }).session(s);
+  const Subject = db.model('Subject');
+  const enrolled = rows.length
+    ? await Subject.find({ _id: { $in: rows.map((r) => r.subjectId) }, programId, semester }).session(s)
+    : [];
+  if (enrolled.length) return byCode(enrolled);
+  return byCode(await Subject.find({ programId, semester, isActive: true }).session(s));
+};
+
+/** The subjects the student may tick on this form (see subjectsFor). */
 examFormSchema.methods.offeredSubjects = async function offeredSubjects({ session } = {}) {
   const s = session || null;
-  const db = this.constructor.db;
-  const exam = await db.model('Exam').findById(this.examId).session(s);
-  if (!exam) throw new AppError('Exam not found', 404);
-  const student = await db.model('Student').findById(this.studentId).session(s);
-  if (!student) throw new AppError('Student not found', 404);
-  if (!student.programId) throw new AppError('Your student record has no program assigned. Contact the college office.', 409);
-  if (student.currentSemester == null) throw new AppError('Your current semester is not set. Contact the college office.', 409);
-  if (String(student.programId) !== String(exam.programId) || Number(student.currentSemester) !== Number(exam.semester)) {
-    throw new AppError('This exam is not for your class and semester', 409);
-  }
-
-  const runQuery = async (query) => {
-    // Support both real Mongoose queries and lightweight test doubles ({ session: async () => value }).
-    if (query && typeof query.session === 'function' && typeof query.sort !== 'function') return query.session(s);
-    let q = query;
-    if (s && q && typeof q.session === 'function') q = q.session(s);
-    if (q && typeof q.sort === 'function') q = q.sort({ code: 1 });
-    if (q && typeof q.lean === 'function') q = q.lean();
-    return q;
-  };
-
-  const regular = await runQuery(db.model('Subject').find({
-    programId: student.programId,
-    semester: exam.semester,
-    isActive: true,
-  }));
-
-  // Backlog = failed subject in any published result for this student (same program's subject).
-  let results = [];
-  try {
-    const rq = db.model('Result').find({ studentId: student._id, isPublished: true }).select('lines');
-    if (rq && typeof rq.session === 'function' && typeof rq.lean !== 'function') results = await rq.session(s);
-    else {
-      let q = rq;
-      if (s && q && typeof q.session === 'function') q = q.session(s);
-      if (q && typeof q.lean === 'function') q = q.lean();
-      results = await q;
-    }
-  } catch {
-    results = [];
-  }
-  const backlogIds = [...new Set((results || []).flatMap((r) => (r.lines || [])
-    .filter((l) => l && l.status === RESULT_LINE_STATUS.FAIL && l.subjectId)
-    .map((l) => String(l.subjectId))))];
-  const backlog = backlogIds.length
-    ? await runQuery(db.model('Subject').find({ _id: { $in: backlogIds }, programId: student.programId, isActive: true }))
-    : [];
-
-  const byId = new Map();
-  for (const sub of regular) byId.set(String(sub._id), { ...sub, isBacklog: false });
-  for (const sub of backlog) {
-    const key = String(sub._id);
-    if (!byId.has(key)) byId.set(key, { ...sub, isBacklog: true });
-  }
-  return [...byId.values()];
+  const exam = await this.constructor.db.model('Exam').findById(this.examId).session(s);
+  if (!exam) return [];
+  return this.constructor.subjectsFor({ studentId: this.studentId, programId: exam.programId, semester: exam.semester }, { session });
 };
 
 /** Tick the subjects the student is appearing for (replaces any earlier choice). */
 examFormSchema.methods.selectSubjects = async function selectSubjects(subjectIds, { session } = {}) {
-  if (!EDITABLE.includes(this.status)) throw new AppError(`A ${this.status} exam form cannot be changed`, 409);
-  const exam = await this.constructor.db.model('Exam').findById(this.examId).session(session || null);
-  if (!exam) throw new AppError('Exam not found', 404);
-  if (!exam.isOpen()) throw new AppError('The exam form window is closed. Contact the examination office.', 409);
+  await assertEditable(this, session);
   const wanted = [...new Set((subjectIds || []).map(String))];
   if (!wanted.length) throw new AppError('Tick at least one subject', 400);
   const offered = await this.offeredSubjects({ session });
@@ -193,12 +163,24 @@ examFormSchema.methods.selectSubjects = async function selectSubjects(subjectIds
  * submitted straight away. The Backend then creates a Payment (purpose "exam", examFormId = this form, amount = feeAmountPaise).
  */
 examFormSchema.methods.continueToPayment = async function continueToPayment({ session } = {}) {
-  if (!EDITABLE.includes(this.status)) throw new AppError(`A ${this.status} exam form cannot be changed`, 409);
+  await assertEditable(this, session);
   const db = this.constructor.db;
   const s = session || null;
   const exam = await db.model('Exam').findById(this.examId).session(s);
   if (!exam.isOpen()) throw new AppError('The exam form is not open', 409);
   if (!this.subjects.length) throw new AppError('Tick at least one subject first', 400);
+  if (this.status === EXAM_FORM_STATUS.REJECTED) {
+    // Corrected after a rejection: the earlier decision no longer applies; the exam office decides again.
+    this.decidedByUserId = null;
+    this.decidedAt = undefined;
+    this.decisionNote = undefined;
+    if (this.paymentId) {
+      // The fee was already paid for this form: send it back to the exam office without charging again.
+      this.status = EXAM_FORM_STATUS.SUBMITTED;
+      this.submittedAt = new Date();
+      return this.save({ session });
+    }
+  }
   const fee = await db.model('FeeStructure').findOne({
     purpose: PAYMENT_PURPOSE.EXAM, academicYearId: exam.academicYearId, programId: exam.programId,
     yearOfStudy: yearOfSemester(exam.semester), divisionType: this.details.divisionType || DEFAULT_DIVISION,

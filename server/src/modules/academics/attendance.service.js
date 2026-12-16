@@ -41,10 +41,13 @@ async function getRoster(req, { slotId, lectureDate }) {
 
   const roster = students
     .map((s) => ({
-      studentId: s._id, enrollmentNumber: s.enrollmentNumber, fullName: nameOf.get(String(s.userId)) || null,
+      studentId: s._id, enrollmentNumber: s.enrollmentNumber, rollNumber: s.rollNumber || null, fullName: nameOf.get(String(s.userId)) || null,
       email: emailOf.get(String(s.userId)) || null, status: statusOf.get(String(s._id)) || null,
     }))
-    .sort((a, b) => String(a.enrollmentNumber).localeCompare(String(b.enrollmentNumber)));
+    // In roll number order, like the class register; students without one (older records) come after, by enrollment.
+    .sort((a, b) => (a.rollNumber && b.rollNumber
+      ? a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true })
+      : (a.rollNumber ? -1 : b.rollNumber ? 1 : String(a.enrollmentNumber).localeCompare(String(b.enrollmentNumber)))));
   const notifications = existing ? await notificationsFor(slot._id, lectureDate) : [];
   return {
     slotId: slot._id, lectureDate: lectureDate || null, alreadyMarked: !!existing,

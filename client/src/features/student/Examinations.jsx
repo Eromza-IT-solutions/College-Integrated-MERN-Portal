@@ -204,7 +204,7 @@ export default function Examinations() {
       }
       const label = !row.formStatus
         ? "Start form"
-        : row.formStatus === "draft" || row.formStatus === "pendingPayment"
+        : ["draft", "pendingPayment", "rejected"].includes(row.formStatus)
           ? "Continue form"
           : "View form";
       return (

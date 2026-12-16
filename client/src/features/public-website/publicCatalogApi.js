@@ -1,4 +1,5 @@
 import http from "../../services/http";
+import { withFileUrls } from "../../services/apiBase";
 
 // Read-only access to the published academic catalogue. The public pages use these
 // instead of hard-coded department and programme lists.
@@ -7,14 +8,14 @@ export async function fetchPublicCatalog(stream) {
   const response = await http.get("/public-catalog/departments", {
     params: stream ? { stream } : {},
   });
-  return response.data.data.departments ?? [];
+  return withFileUrls(response.data.data.departments ?? []);
 }
 
 export async function fetchPublicToppers(stream) {
   const response = await http.get("/public-catalog/toppers", {
     params: stream ? { stream } : {},
   });
-  return response.data.data.toppers ?? [];
+  return withFileUrls(response.data.data.toppers ?? []);
 }
 
 // The home page can show every stream, or only one stream's toppers. Legacy

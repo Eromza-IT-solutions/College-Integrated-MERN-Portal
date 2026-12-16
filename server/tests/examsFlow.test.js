@@ -130,6 +130,29 @@ describe('exam routes', () => {
     expect(badTime.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  test('before starting the form the student already sees the subjects of their class and semester', async () => {
+    expect(await ExamForm.countDocuments({ examId, studentId: w.stu2._id })).toBe(0);
+    const res = await request(student()).get('/exams/eligibility');
+    expect(res.status).toBe(200);
+    const exam = res.body.data.exams.find((row) => row._id === examId);
+    expect(exam).toMatchObject({ eligible: true, form: null });
+    expect(exam.offered.map((subject) => subject.code)).toEqual(['CS101', 'CS102']);
+    expect(exam.offered[0]).toEqual(expect.objectContaining({ _id: expect.any(String), name: 'Programming', credits: expect.any(Number) }));
+  });
+
+  test('a student with no enrolment for the semester is offered the class subjects of that semester', async () => {
+    const Enrollment = mongoose.model('Enrollment');
+    const saved = await Enrollment.find({ studentId: w.stu2._id }).lean();
+    await Enrollment.deleteMany({ studentId: w.stu2._id });
+    try {
+      const offered = await ExamForm.subjectsFor({ studentId: w.stu2._id, programId: w.progA._id, semester: 1 });
+      expect(offered.map((subject) => subject.code)).toEqual(['CS101', 'CS102']);
+      expect(await ExamForm.subjectsFor({ studentId: w.stu2._id, programId: w.progA._id, semester: 2 })).toEqual([]);
+    } finally {
+      await Enrollment.insertMany(saved);
+    }
+  });
+
   test('a student sees the open exam and starts a form with the offered subjects', async () => {
     const available = await request(student()).get('/exams/available');
     expect(available.status).toBe(200);
@@ -169,8 +192,123 @@ describe('exam routes', () => {
     expect(approved.body.data.status).toBe('approved');
   });
 
+  test('an approved form cannot be changed', async () => {
+    const res = await request(student()).put(`/exam-forms/${formId}/subjects`).send({ subjectIds: [String(w.subject2._id)] });
+    expect(res.status).toBe(409);
+  });
+
+  test('a rejected form whose fee was paid is corrected and sent back without paying again', async () => {
+    const paymentId = new mongoose.Types.ObjectId();
+    await ExamForm.updateOne({ _id: formId }, {
+      $set: { status: 'rejected', paymentId, decisionNote: 'Tick Mathematics too', decidedAt: new Date(), decidedByUserId: w.examAdmin._id },
+    });
+
+    const ticked = await request(student()).put(`/exam-forms/${formId}/subjects`)
+      .send({ subjectIds: [String(w.subject1._id), String(w.subject2._id)] });
+    expect(ticked.status).toBe(200);
+    expect(ticked.body.data.subjects.map((s) => s.code).sort()).toEqual(['CS101', 'CS102']);
+
+    const resent = await request(student()).post(`/exam-forms/${formId}/continue`);
+    expect(resent.status).toBe(200);
+    expect(resent.body.data).toMatchObject({ status: 'submitted', feeAmountPaise: 80000, paymentId: String(paymentId) });
+    expect(resent.body.data.decisionNote).toBeUndefined();
+    expect(resent.body.data.decidedByUserId).toBeNull();
+
+    const audit = await AuditLog.findOne({ action: 'examFormResubmitted' }).lean();
+    expect(audit.details).toMatchObject({ status: 'submitted', previousStatus: 'rejected', rejectedFor: 'Tick Mathematics too' });
+
+    // The exam office decides again.
+    const approved = await request(examAdmin()).post(`/exam-forms/${formId}/decision`).send({ approve: true });
+    expect(approved.status).toBe(200);
+    expect(approved.body.data.status).toBe('approved');
+  });
+
+  test('a rejected form with no fee paid goes back to payment', async () => {
+    await ExamForm.updateOne({ _id: formId }, { $set: { status: 'rejected', decisionNote: 'Wrong subjects' }, $unset: { paymentId: 1 } });
+    const resent = await request(student()).post(`/exam-forms/${formId}/continue`);
+    expect(resent.status).toBe(200);
+    expect(resent.body.data.status).toBe('pendingPayment');
+  });
+
+  test('once the form window has closed, a rejected form can no longer be corrected', async () => {
+    await ExamForm.updateOne({ _id: formId }, { $set: { status: 'rejected', decisionNote: 'Late' } });
+    const Exam = mongoose.model('Exam');
+    const exam = await Exam.findById(examId).lean();
+    await Exam.updateOne({ _id: examId }, { $set: { formClosesAt: new Date(Date.now() - 1000), formOpensAt: new Date(Date.now() - 7200000) } });
+    try {
+      const ticked = await request(student()).put(`/exam-forms/${formId}/subjects`).send({ subjectIds: [String(w.subject1._id)] });
+      expect(ticked.status).toBe(409);
+      expect(ticked.body.error.message).toMatch(/closed/);
+      expect((await request(student()).post(`/exam-forms/${formId}/continue`)).status).toBe(409);
+      expect((await ExamForm.findById(formId)).status).toBe('rejected');
+    } finally {
+      await Exam.updateOne({ _id: examId }, { $set: { formClosesAt: exam.formClosesAt, formOpensAt: exam.formOpensAt } });
+    }
+  });
+
   test("another student cannot read someone else's form", async () => {
     const other = as({ id: w.stu1User._id, role: 'student' });
     expect((await request(other).get(`/exam-forms/${formId}`)).status).toBe(404);
+  });
+});
+
+describe('exam start and end dates (Exam Timetable "Exam Dates")', () => {
+  let periodExamId;
+  const paper = (date) => ({ subjectId: String(w.subject1._id), date, startTime: '10:00', endTime: '12:00', room: 'Hall 1' });
+  const patch = (body, who = examAdmin()) => request(who).patch(`/exams/${periodExamId}`).send(body);
+
+  beforeAll(async () => {
+    const res = await request(examAdmin()).post('/exams').send(examBody({ name: 'Exam Period Exam' }));
+    periodExamId = res.body.data._id;
+  });
+
+  test('the exam admin sets the start and end date; they are saved and audited', async () => {
+    expect((await patch({ examStartsAt: '2026-12-01', examEndsAt: '2026-12-10' }, student())).status).toBe(403);
+
+    const res = await patch({ examStartsAt: '2026-12-01', examEndsAt: '2026-12-10' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.examStartsAt).toBe('2026-12-01T00:00:00.000Z');
+    expect(res.body.data.examEndsAt).toBe('2026-12-10T00:00:00.000Z');
+    const audit = await AuditLog.findOne({ action: 'examUpdated', entityId: periodExamId }).sort({ createdAt: -1 }).lean();
+    expect(audit.details.changed).toEqual(['examStartsAt', 'examEndsAt']);
+  });
+
+  test('wrong dates are refused with a clear reason', async () => {
+    const backwards = await patch({ examStartsAt: '2026-12-10', examEndsAt: '2026-12-01' });
+    expect(backwards.status).toBe(400);
+    expect(backwards.body.error.message).toBe('The exam end date cannot be before the start date');
+
+    const onlyOne = await patch({ examStartsAt: null });
+    expect(onlyOne.status).toBe(400);
+    expect(onlyOne.body.error.message).toBe('Give both the exam start date and the end date');
+
+    expect((await patch({ examStartsAt: '2026-02-31', examEndsAt: '2026-03-05' })).status).toBe(400); // no 31 February
+    expect((await patch({ examStartsAt: '01/12/2026', examEndsAt: '2026-12-10' })).status).toBe(400);
+  });
+
+  test('papers must be inside the exam period, on either side and on the first and last day', async () => {
+    expect((await patch({ schedule: [paper('2026-12-01'), { ...paper('2026-12-10'), subjectId: String(w.subject2._id) }] })).status).toBe(200);
+
+    const outside = await patch({ schedule: [paper('2026-12-11')] });
+    expect(outside.status).toBe(400);
+    expect(outside.body.error.code).toBe('EXAM_PERIOD_INVALID');
+    expect(outside.body.error.message).toMatch(/Every paper must be between 1 Dec 2026 and 10 Dec 2026\. 1 paper\(s\) fall outside: 11 Dec 2026\./);
+    expect((await patch({ schedule: [paper('2026-11-30')] })).status).toBe(400);
+  });
+
+  test('a new period that would leave a saved paper outside is refused and nothing changes', async () => {
+    const res = await patch({ examStartsAt: '2026-12-02', examEndsAt: '2026-12-10' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toMatch(/fall outside: 1 Dec 2026/);
+    const exam = await mongoose.model('Exam').findById(periodExamId).lean();
+    expect(exam.examStartsAt.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+    expect(exam.schedule).toHaveLength(2);
+  });
+
+  test('the period can be cleared, and without one any paper date is allowed', async () => {
+    const cleared = await patch({ examStartsAt: null, examEndsAt: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data.examStartsAt).toBeNull();
+    expect((await patch({ schedule: [paper('2027-01-15')] })).status).toBe(200);
   });
 });

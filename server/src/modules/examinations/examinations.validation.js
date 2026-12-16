@@ -32,8 +32,21 @@ const examBody = z.object({
   schedule: z.array(scheduleItem).max(60).optional(),
 }).strict();
 
+// The exam period is a calendar day ("YYYY-MM-DD"); null clears it.
+const examDay = (label) => z.string({ invalid_type_error: `${label} must be a date` })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be a date (YYYY-MM-DD)`)
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; // no 31 February
+  }, `${label} is not a valid date`)
+  .transform((value) => new Date(`${value}T00:00:00.000Z`))
+  .nullable()
+  .optional();
+
 const examUpdateBody = examBody.partial().extend({
   status: z.enum(EXAM_STATUS_VALUES).optional(),
+  examStartsAt: examDay('Exam start date'),
+  examEndsAt: examDay('Exam end date'),
 }).strict().refine(atLeastOne, 'Send at least one field to change');
 
 const examQuery = z.object({

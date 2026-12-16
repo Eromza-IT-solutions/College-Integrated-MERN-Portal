@@ -1,5 +1,14 @@
 import { decryptField, isEncrypted } from '../../utils/fieldCrypto.js';
 
+// List reads use .lean(), which skips the model's decrypt getters; never send ciphertext to the browser.
+const plainText = (value) => {
+  try {
+    return decryptField(value);
+  } catch {
+    return null;
+  }
+};
+
 const ok = (req, res, data, status = 200, meta = {}) =>
   res.status(status).json({ success: true, data, meta: { ...meta, requestId: req.id } });
 
@@ -40,7 +49,7 @@ function summary(application, extras = {}) {
       surname: student.surname,
       firstName: student.firstName,
       email: student.email,
-      mobile: student.mobile,
+      mobile: plainText(student.mobile),
       gender: student.gender,
       casteCategory: student.casteCategory,
       city: address.location || address.taluka || address.district || null,
@@ -64,6 +73,8 @@ function summary(application, extras = {}) {
     cancelledAt: application.cancelledAt,
     reviewNote: application.reviewNote,
     documents: extras.documents || null,
+    // The student record made when the admission was confirmed: { enrollmentNumber, rollNumber } or null.
+    studentRecord: extras.studentRecord || null,
     createdAt: application.createdAt,
     updatedAt: application.updatedAt,
   };

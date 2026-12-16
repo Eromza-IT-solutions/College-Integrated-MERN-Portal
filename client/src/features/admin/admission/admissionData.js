@@ -199,3 +199,86 @@ export function academicYearLabel(stats, options) {
   const current = options?.academicYears?.find((y) => y.status === "current") || options?.academicYears?.[0];
   return current?.label ? current.label.replace("-", "–") : "—";
 }
+
+/** Statuses the office can still decide on (approve, hold, return, reject). */
+export const REVIEWABLE_STATUSES = ["submitted", "waitlisted"];
+
+/** The standard admission journey, in order (journeyLabel gives where an application is on it). */
+export const JOURNEY_STEPS = [
+  "Application Submitted",
+  "Under Review",
+  "Documents Verified",
+  "Fee Pending",
+  "Fee Paid",
+  "Admitted",
+];
+
+export function fileKind(mimeType = "") {
+  if (mimeType.includes("pdf")) return "PDF";
+  if (mimeType.includes("png")) return "PNG";
+  if (mimeType.includes("jpeg") || mimeType.includes("jpg")) return "JPG";
+  return "File";
+}
+
+const DOC_STATUS_LABEL = { pending: "Pending", verified: "Verified", rejected: "Rejected" };
+
+const reviewedText = (item) => {
+  if (!item.reviewedAt || item.state === "pending") return "";
+  const by = item.reviewedBy?.name ? ` by ${item.reviewedBy.name}` : "";
+  return `${item.state === "rejected" ? "Rejected" : "Verified"}${by} on ${new Date(item.reviewedAt).toLocaleDateString("en-IN")}`;
+};
+
+/**
+ * One line per document that applies to the application, from the server's checklist (the same rules the server
+ * checks): required documents, uploaded or missing, then optional documents the applicant chose to upload.
+ */
+export function toDocumentList(detail) {
+  if (!detail) return [];
+  if (Array.isArray(detail.checklist)) {
+    return detail.checklist
+      .filter((item) => item.required || item.uploaded)
+      .map((item) => ({
+        key: item.type,
+        name: `${item.label || DOCUMENT_LABELS[item.type] || item.type}${item.required ? "" : " (optional)"}`,
+        type: item.uploaded ? fileKind(item.mimeType) : "Not uploaded",
+        status: item.uploaded ? DOC_STATUS_LABEL[item.state] || "Pending" : "Missing",
+        docId: item.documentId || null,
+        note: [item.state === "rejected" && item.reviewNote ? `Reason: ${item.reviewNote}` : "", reviewedText(item)].filter(Boolean).join(" · ") || null,
+        fileName: item.fileName || null,
+      }));
+  }
+  const byType = new Map((detail.documents || []).map((doc) => [doc.type, doc]));
+  const types = [
+    ...(detail.required || []).map((item) => item.type),
+    ...(detail.documents || []).map((doc) => doc.type),
+  ].filter((type, index, all) => all.indexOf(type) === index);
+  return types.map((type) => {
+    const doc = byType.get(type);
+    return {
+      key: type,
+      name: DOCUMENT_LABELS[type] || type,
+      type: doc ? fileKind(doc.mimeType) : "Not uploaded",
+      status: doc ? DOC_STATUS_LABEL[doc.status] || "Pending" : "Missing",
+      docId: doc ? doc._id : null,
+      note: doc?.reviewNote || null,
+      fileName: doc?.fileName || null,
+    };
+  });
+}
+
+/** The status steps the server allows next from an application's status (it checks again on every request). */
+export function statusActionsFor(raw) {
+  const list = [];
+  if (REVIEWABLE_STATUSES.includes(raw.status)) {
+    list.push({ key: "approve", label: "Approve Application" });
+    list.push({ key: "return", label: "Send Back for Correction" });
+    if (raw.status === "submitted") list.push({ key: "waitlist", label: "Put On Hold" });
+    list.push({ key: "reject", label: "Reject" });
+    if (!raw.subjectsApprovedAt) list.push({ key: "subjects", label: "Approve Subjects Only (Under Review)" });
+  }
+  if (raw.status === "feePaid") list.push({ key: "hardCopy", label: "Hard Copy Received (Confirm Admission)" });
+  if (["approved", "feePaid"].includes(raw.status)) list.push({ key: "cancel", label: "Cancel Admission" });
+  // The system makes the student record when the admission is confirmed; the button is for older admissions without one.
+  if (raw.status === "admitted" && !raw.studentRecord) list.push({ key: "student", label: "Create Student Record" });
+  return list;
+}

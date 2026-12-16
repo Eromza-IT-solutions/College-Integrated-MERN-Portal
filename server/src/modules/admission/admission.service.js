@@ -29,12 +29,14 @@ import {
   PAYMENT_STATUS,
   REFUND_STATUS,
   SUBJECT_CATEGORIES,
+  AUDIT_OUTCOME,
 } from '../../utils/constants.js';
 import { documentChecklist, documentDetailsOf } from '../../utils/documentRules.js';
 import Subject from '../../models/Subject.js';
 import User from '../../models/User.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
 import { notifyApplicant } from '../../services/admissionNotifications.js';
+import { notify } from '../../services/notificationService.js';
 
 const FORM_ROOTS = [
   'admissionType',
@@ -300,13 +302,15 @@ async function documentFilter(documentStatus) {
 async function listExtras(rows) {
   if (!rows.length) return () => ({});
   const programIds = [...new Set(rows.map((row) => String(row.programId)))];
-  const [programs, counts] = await Promise.all([
+  const [programs, counts, students] = await Promise.all([
     Program.find({ _id: { $in: programIds } }).select('name code').lean(),
     AdmissionDocument.aggregate([
       { $match: { applicationId: { $in: rows.map((row) => row._id) } } },
       { $group: { _id: { a: '$applicationId', s: '$status' }, n: { $sum: 1 } } },
     ]),
+    Student.find({ applicationId: { $in: rows.map((row) => row._id) } }).select('applicationId enrollmentNumber rollNumber').lean(),
   ]);
+  const studentOf = new Map((students || []).map((s) => [String(s.applicationId), { enrollmentNumber: s.enrollmentNumber, rollNumber: s.rollNumber || null }]));
   const programOf = new Map((programs || []).map((p) => [String(p._id), { name: p.name, code: p.code }]));
   const docsOf = new Map();
   for (const c of counts || []) {
@@ -319,6 +323,7 @@ async function listExtras(rows) {
   return (row) => ({
     program: programOf.get(String(row.programId)) || null,
     documents: docsOf.get(String(row._id)) || { total: 0, pending: 0, verified: 0, rejected: 0 },
+    studentRecord: studentOf.get(String(row._id)) || null,
   });
 }
 
@@ -704,6 +709,10 @@ async function approveSubjects(req, id) {
     entityType: 'application',
     entityId: updated._id,
   });
+  await notify(updated.applicantUserId, {
+    title: 'Subject selection approved', message: 'Your subject selection was approved.',
+    category: 'admission', link: '/student/dashboard', entityType: 'application', entityId: updated._id,
+  });
   return detail(updated);
 }
 
@@ -1007,7 +1016,42 @@ async function receiveHardCopy(req, id) {
     entityType: 'application',
     entityId: updated._id,
   });
-  return detail(updated);
+  const data = detail(updated);
+  data.studentRecord = await createStudentOnConfirmation(req, updated);
+  if (data.studentRecord) {
+    const roll = data.studentRecord.rollNumber ? ` Your roll number is ${data.studentRecord.rollNumber}` : '';
+    await notifyApplicant(updated, {
+      title: 'Admission confirmed',
+      message: `Your admission is confirmed.${roll}${roll ? ' and your' : ' Your'} enrollment number is ${data.studentRecord.enrollmentNumber}.`,
+      category: 'admission',
+      link: '/student/dashboard',
+    });
+  }
+  return data;
+}
+
+/**
+ * The admission is confirmed (fee paid + hard copy received): the system makes the student record at once, with its
+ * enrollment number, roll number and first semester. The confirmation stands even if this fails (for example the
+ * applicant account is gone): the reason is logged and "Create Student Record" stays available on the page.
+ */
+async function createStudentOnConfirmation(req, application) {
+  const existing = await Student.findOne({ applicationId: application._id }).select('enrollmentNumber rollNumber').lean();
+  if (existing) return { enrollmentNumber: existing.enrollmentNumber, rollNumber: existing.rollNumber || null };
+  try {
+    const { student } = await createStudent(req, application._id);
+    return { enrollmentNumber: student.enrollmentNumber, rollNumber: student.rollNumber || null };
+  } catch (err) {
+    console.error('[admission] student record not created on confirmation:', err.message);
+    await auditSafe(req, {
+      action: 'studentCreateOnConfirmationFailed',
+      entityType: 'application',
+      entityId: application._id,
+      outcome: AUDIT_OUTCOME.FAILED,
+      details: { reason: err.message },
+    });
+    return null;
+  }
 }
 
 async function createStudent(req, id) {
@@ -1021,6 +1065,7 @@ async function createStudent(req, id) {
       details: {
         applicationId: String(application._id),
         enrollmentNumber: result.student.enrollmentNumber,
+        rollNumber: result.student.rollNumber,
         enrolled: result.enrolled,
         unmatched: result.unmatched,
       },

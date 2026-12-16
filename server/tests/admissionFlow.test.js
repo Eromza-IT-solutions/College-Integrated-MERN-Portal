@@ -80,6 +80,7 @@ let programs;
 let fee;
 let uploadDir;
 let sequence;
+let students;
 
 function hydrateApplication(row) {
   const doc = Application.hydrate(copy(row));
@@ -197,6 +198,7 @@ function wireFakes() {
   audits = [];
   applications = {};
   documents = {};
+  students = [];
   sequence = 0;
   years = {
     [String(YEAR)]: {
@@ -315,10 +317,14 @@ function wireFakes() {
   };
   Counter.format = () => `APP-2026-27-${String(sequence).padStart(6, '0')}`;
 
+  Student.find = (filter) => cursor(students.filter((row) => matches(row, filter)));
+  Student.findOne = (filter) => q(students.find((row) => matches(row, filter)) || null);
   Student.createFromApplication = async (applicationId) => {
     const row = applications[String(applicationId)];
+    const student = { _id: id(), applicationId, enrollmentNumber: 'ENR-2026-27-000001', rollNumber: 'BDPSCS-FY-001', userId: row.applicantUserId };
+    students.push(student);
     return {
-      student: { _id: id(), applicationId, enrollmentNumber: 'ENR-2026-27-000001', userId: row.applicantUserId },
+      student,
       enrolled: 0,
       unmatched: [],
     };
