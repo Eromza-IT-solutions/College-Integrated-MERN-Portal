@@ -461,13 +461,48 @@ paths:
       summary: Admission fee money per program (needs admissionPayments.view with "all" scope)
       description: >-
         Fee-sheet starting amount per program (FeeStructure), fees fixed on approved applications, money collected from
-        paid payments, fees still due, and refund totals. Every amount is worked out on the server.
+        paid payments, fees still due, and refund totals. Every amount is worked out on the server. Each program also lists
+        the names of its active subjects.
       parameters:
         - name: academicYearId
           in: query
           schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/fees/structures:
+    post:
+      tags: [Admissions]
+      summary: Add the admission fee of a class, with its new subjects (needs admissionFees.create)
+      description: >-
+        Adds the subjects first, then the fee, in one transaction. The class needs at least one subject in the chosen year,
+        new or existing (409 SUBJECT_REQUIRED). An existing fee for the same year, division and category is 409 FEE_EXISTS.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [academicYearId, programId, yearOfStudy, divisionType, feesCategory, amountPaise]
+              properties:
+                academicYearId: { type: string }
+                programId: { type: string }
+                yearOfStudy: { type: integer, minimum: 1 }
+                divisionType: { type: string }
+                feesCategory: { type: string }
+                amountPaise: { type: integer, minimum: 0 }
+                subjects:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, name, semester, category]
+                    properties:
+                      code: { type: string }
+                      name: { type: string }
+                      semester: { type: integer }
+                      category: { type: string }
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
   /admissions/applications/overdue:
     get:
@@ -744,6 +779,10 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/ProgramIdQuery' }
         - { $ref: '#/components/parameters/SemesterQuery' }
+        - name: includeEarlier
+          in: query
+          description: With semester, also return the subjects of earlier semesters (backlog papers)
+          schema: { type: boolean }
       responses:
         '200':
           description: Academic years, programs, and subjects visible to the caller
@@ -1823,13 +1862,13 @@ paths:
   /enquiries:
     get:
       tags: [Portal]
-      summary: List enquiries in the caller's scope (HOD - own department and section; Website Admin / Super Admin - all)
+      summary: List enquiries in the caller's scope (HOD - own department and section; Super Admin - all)
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
     post:
       tags: [Portal]
-      summary: Send an enquiry (public, rate limited). Body - name, email, phone, departmentId (or "other"), programId?, message. Notifies the department HOD, or the Super/Website Admins when none is eligible. Returns referenceNumber and createdAt only.
+      summary: Send an enquiry (public, rate limited). Body - name, email, phone, departmentId (or "other"), programId?, message. Notifies the department HOD, or the Super Admins when none is eligible. Returns referenceNumber and createdAt only.
       security: []
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
@@ -2041,6 +2080,8 @@ components:
         status: { type: string, enum: [draft, open, closed] }
         formOpensAt: { type: string, format: date-time }
         formClosesAt: { type: string, format: date-time }
+        examStartsAt: { type: string, format: date, nullable: true, description: First day of papers; give both exam days or neither. }
+        examEndsAt: { type: string, format: date, nullable: true, description: Last day of papers; every paper of the schedule must fall inside. }
         schedule:
           type: array
           items: { $ref: '#/components/schemas/ExamScheduleItem' }

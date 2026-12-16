@@ -1,5 +1,11 @@
 [
     {
+        "roleKey":  "admissionAdmin",
+        "resource":  "admissionFees",
+        "action":  "create",
+        "scope":  "all"
+    },
+    {
         "roleKey":  "websiteAdmin",
         "resource":  "publicPages",
         "action":  "create",
@@ -1472,18 +1478,6 @@
     {
         "roleKey":  "superAdmin",
         "resource":  "systemSettings",
-        "action":  "update",
-        "scope":  "all"
-    },
-    {
-        "roleKey":  "websiteAdmin",
-        "resource":  "enquiries",
-        "action":  "view",
-        "scope":  "all"
-    },
-    {
-        "roleKey":  "websiteAdmin",
-        "resource":  "enquiries",
         "action":  "update",
         "scope":  "all"
     },

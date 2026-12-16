@@ -16,6 +16,7 @@ import FeeStructure from '../src/models/FeeStructure.js';
 import Payment from '../src/models/Payment.js';
 import Notification from '../src/models/Notification.js';
 import Refund from '../src/models/Refund.js';
+import Subject from '../src/models/Subject.js';
 import apiRoutes from '../src/routes/index.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { setGatewayForTests } from '../src/services/payment/index.js';
@@ -338,11 +339,16 @@ describe('fees, payments, receipts and refunds', () => {
   });
 
   test('fee summary is worked out on the server from the fee sheet, applications and payments', async () => {
+    const shared = await Subject.create({ code: 'AA001', name: 'Functional English', programId: w.progA._id, semester: 1, category: 'aec' });
     const res = await as(admissionAdmin).get('/api/v1/admissions/fees/summary');
+    await shared.deleteOne();
     expect(res.status).toBe(200);
     const row = res.body.data.programs.find((p) => p.code === 'FYCS');
     expect(row).toMatchObject({ feeFromPaise: FEE_PAISE, collectedPaise: FEE_PAISE });
     expect(row.expectedPaise).toBeGreaterThanOrEqual(2 * FEE_PAISE);
+    // The card shows the full class name with its own subjects: the majors first, then the ones many classes share.
+    expect(row.name).toBe('F.Y.B.Sc. CS');
+    expect(row.subjects).toEqual(['Programming', 'Mathematics', 'Functional English']);
     expect(res.body.data.totals).toMatchObject({ collectedPaise: FEE_PAISE, paidCount: 1, createdCount: 1 });
   });
 

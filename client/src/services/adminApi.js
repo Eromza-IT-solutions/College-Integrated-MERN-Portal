@@ -16,10 +16,11 @@ async function downloadFile(url, filename) {
   URL.revokeObjectURL(objectUrl);
 }
 
-export async function fetchExamReference({ programId, semester } = {}) {
+export async function fetchExamReference({ programId, semester, includeEarlier } = {}) {
   const params = {};
   if (programId) params.programId = programId;
   if (semester) params.semester = semester;
+  if (includeEarlier) params.includeEarlier = true; // also earlier semesters: the papers of students with a backlog
   const response = await http.get("/exams/reference", { params });
   return dataOf(response);
 }

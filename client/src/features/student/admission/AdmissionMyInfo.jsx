@@ -4,7 +4,7 @@ import { Card, Notice, Pill, PageShell, TRACKER, fmt, useAdmission } from "./Adm
 
 const MESSAGES = [
   "Your form has been submitted.",
-  "Your form is being reviewed by the admission committee. You will get an SMS and email about the decision within 3 days.",
+  "Your form is being reviewed by the admission committee. You will get an email about the decision within 3 days.",
   "Congratulations — your form is approved. Pay the fee online before the last date.",
   "Your fee payment is pending. Please complete it before the last date.",
   "Fee received. Visit the college with your original documents for verification.",

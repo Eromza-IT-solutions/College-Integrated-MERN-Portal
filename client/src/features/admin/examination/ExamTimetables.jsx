@@ -154,6 +154,16 @@ const normalizeScheduleRow = (row, index) => ({
   room: row.room || "",
 });
 
+/** [{ label, subjects }]: the class's own subjects (no label), then the backlog papers of each earlier semester. */
+const groupBySemester = (subjects, examSemester) => {
+  const isEarlier = (subject) => Number(subject.semester) < Number(examSemester);
+  const earlier = [...new Set(subjects.filter(isEarlier).map((s) => Number(s.semester)))].sort((a, b) => b - a);
+  return [
+    { label: "", subjects: subjects.filter((s) => !isEarlier(s)) },
+    ...earlier.map((n) => ({ label: `Backlog papers: Semester ${n}`, subjects: subjects.filter((s) => Number(s.semester) === n) })),
+  ];
+};
+
 const getSubjectLabel = (subjectId, subjects) => {
   const subject = subjects.find(
     (item) => String(getSubjectId(item)) === String(subjectId)
@@ -283,6 +293,7 @@ function StatItem({ icon: Icon, label, value, hint, selected, onClick }) {
 function TimetableForm({
   initial,
   subjects,
+  examSemester = "",
   existingRows,
   examStartsOn = "",
   examEndsOn = "",
@@ -375,16 +386,20 @@ function TimetableForm({
             >
               <option value="">Select Subject</option>
 
-              {subjects.map((subject, index) => {
-                const id = getSubjectId(subject);
-                const name = getSubjectName(subject);
+              {groupBySemester(subjects, examSemester).map((group) => {
+                const options = group.subjects.map((subject, index) => {
+                  const id = getSubjectId(subject);
+                  const name = getSubjectName(subject);
 
-                return (
-                  <option key={id || index} value={id}>
-                    {name || `Subject ${index + 1}`}
-                    {subject.code ? ` (${subject.code})` : ""}
-                  </option>
-                );
+                  return (
+                    <option key={id || index} value={id}>
+                      {name || `Subject ${index + 1}`}
+                      {subject.code ? ` (${subject.code})` : ""}
+                    </option>
+                  );
+                });
+
+                return group.label ? <optgroup key={group.label} label={group.label}>{options}</optgroup> : options;
               })}
             </select>
           ) : (
@@ -675,8 +690,8 @@ export default function ExamTimetables() {
     [exams, selectedExamId]
   );
 
-  /* Subjects of the selected session's class only (its program and semester): the server accepts no other
-     subject in the schedule. Loading every subject of every class (capped at 200) let the admin pick a subject the
+  /* Subjects of the selected session's class only (its program and semester), and of its earlier semesters for
+     students writing backlog papers: the server accepts no other subject in the schedule. Loading every subject of every class (capped at 200) let the admin pick a subject the
      server then refused, so the timetable was never saved and vanished on refresh. */
 
   const examProgramId = activeExam
@@ -687,7 +702,7 @@ export default function ExamTimetables() {
   const referenceResource = useApiData(
     () =>
       examProgramId
-        ? fetchExamReference({ programId: examProgramId, semester: examSemester })
+        ? fetchExamReference({ programId: examProgramId, semester: examSemester, includeEarlier: true })
         : null,
     `examination-timetable-reference:${examProgramId}:${examSemester}`
   );
@@ -1789,6 +1804,7 @@ export default function ExamTimetables() {
         <TimetableForm
           initial={modal.type === "edit" ? modal.entry : null}
           subjects={subjects}
+          examSemester={examSemester}
           existingRows={schedule}
           examStartsOn={dayOf(activeExam?.examStartsAt)}
           examEndsOn={dayOf(activeExam?.examEndsAt)}

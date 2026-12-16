@@ -1,4 +1,4 @@
-// Teacher and HOD self-registration, email/mobile codes, and the approval hierarchy:
+// Teacher and HOD self-registration, the emailed code, and the approval hierarchy:
 //   Teacher registration -> approved/rejected by the HOD of the SELECTED department only.
 //   HOD registration     -> approved/rejected by a Super Admin only.
 // Teacher and HOD accounts are created ONLY here (the Super Admin and HOD cannot create them directly).
@@ -28,19 +28,17 @@ const RULES = STAFF_REGISTRATION_RULES;
 const roleLabel = (role) => (role === ROLES.HOD ? 'Head of Department' : ROLE_LABELS[role] || role);
 const emailUnavailable = () => new AppError('We could not send the email right now. Please try again later or contact the college office.', 503, undefined, 'EMAIL_UNAVAILABLE');
 
-// ---- one-time codes: 6 digits, stored only as keyed hashes ----
+// ---- one-time code: 6 digits, stored only as a keyed hash ----
 const newCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
 const hashCode = (userId, kind, code) => crypto.createHmac('sha256', env.sessionSecret).update(`staff-otp:${userId}:${kind}:${code}`).digest('hex');
 const sameHash = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 function freshOtp(userId) {
   const emailCode = newCode();
-  const mobileCode = newCode();
   return {
-    codes: { emailCode, mobileCode },
+    codes: { emailCode },
     otp: {
       emailHash: hashCode(userId, 'email', emailCode),
-      mobileHash: hashCode(userId, 'mobile', mobileCode),
       expiresAt: new Date(Date.now() + RULES.otpMinutes * 60000),
       attempts: 0,
       sentAt: new Date(),
@@ -93,7 +91,7 @@ export async function listRegistrationDepartments() {
 // ---- step 1: the form ----
 /**
  * body: { role: 'teacher' | 'hod', departmentId, section, fullName, designation, email, mobile, dateOfBirth (DD/MM/YYYY), password }
- * Creates a pending account and emails the two codes. Nothing is approved here.
+ * Creates a pending account and emails the code. Nothing is approved here.
  */
 export async function registerStaff(body) {
   const email = body.email.trim().toLowerCase();
@@ -177,13 +175,13 @@ export async function registerStaff(body) {
 const findOtpPending = (email) => User.findOne({ email: String(email).trim().toLowerCase(), 'registration.state': REGISTRATION_STATE.OTP_PENDING })
   .select('+registration.otp');
 
-/** Send new codes (the old ones stop working). */
+/** Send a new code (the old one stops working). */
 export async function resendStaffOtp(email) {
   const user = await findOtpPending(email);
   if (!user) throw new AppError('No registration is waiting for confirmation with this email. Please fill in the form again.', 404, undefined, 'REGISTRATION_NOT_FOUND');
   const sentAt = user.registration.otp?.sentAt;
   if (sentAt && Date.now() - sentAt.getTime() < RULES.resendSeconds * 1000) {
-    throw new AppError(`Please wait ${RULES.resendSeconds} seconds before asking for new codes.`, 429, undefined, 'TOO_SOON');
+    throw new AppError(`Please wait ${RULES.resendSeconds} seconds before asking for a new code.`, 429, undefined, 'TOO_SOON');
   }
   if (!(await canEmail(user.email)).ok) throw emailUnavailable();
   const { codes, otp } = freshOtp(user._id);
@@ -194,23 +192,19 @@ export async function resendStaffOtp(email) {
   return user;
 }
 
-// ---- step 2: the codes ----
-/** Check both codes. On success the request goes to the approver: the department's HOD (teacher) or the Super Admins (HOD). */
-export async function verifyStaffOtp({ email, emailOtp, mobileOtp }) {
+// ---- step 2: the code ----
+/** Check the code. On success the request goes to the approver: the department's HOD (teacher) or the Super Admins (HOD). */
+export async function verifyStaffOtp({ email, emailOtp }) {
   const user = await findOtpPending(email);
   const otp = user?.registration?.otp;
-  if (!user || !otp) throw new AppError('These codes are not valid. Please request new codes.', 400, undefined, 'INVALID_OTP');
-  if (otp.attempts >= RULES.otpMaxAttempts) throw new AppError('Too many wrong codes. Please request new codes.', 429, undefined, 'TOO_MANY_ATTEMPTS');
-  if (!otp.expiresAt || otp.expiresAt < new Date()) throw new AppError('These codes have expired. Please request new codes.', 400, undefined, 'OTP_EXPIRED');
+  if (!user || !otp) throw new AppError('This code is not valid. Please request a new code.', 400, undefined, 'INVALID_OTP');
+  if (otp.attempts >= RULES.otpMaxAttempts) throw new AppError('Too many wrong codes. Please request a new code.', 429, undefined, 'TOO_MANY_ATTEMPTS');
+  if (!otp.expiresAt || otp.expiresAt < new Date()) throw new AppError('This code has expired. Please request a new code.', 400, undefined, 'OTP_EXPIRED');
 
   const emailOk = sameHash(otp.emailHash, hashCode(user._id, 'email', String(emailOtp)));
-  const mobileOk = sameHash(otp.mobileHash, hashCode(user._id, 'mobile', String(mobileOtp)));
-  if (!emailOk || !mobileOk) {
+  if (!emailOk) {
     await User.updateOne({ _id: user._id }, { $inc: { 'registration.otp.attempts': 1 } });
-    const errors = [];
-    if (!mobileOk) errors.push({ field: 'mobileOtp', message: 'Wrong mobile OTP' });
-    if (!emailOk) errors.push({ field: 'emailOtp', message: 'Wrong email OTP' });
-    throw new AppError('The OTP you entered is not correct. Please check and try again.', 400, errors, 'INVALID_OTP');
+    throw new AppError('The OTP you entered is not correct. Please check and try again.', 400, [{ field: 'emailOtp', message: 'Wrong email OTP' }], 'INVALID_OTP');
   }
 
   const now = new Date();

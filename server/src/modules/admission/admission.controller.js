@@ -8,6 +8,7 @@ import {
   formBody,
   listQuery,
   statsQuery,
+  feeStructureBody,
   subjectsQuery,
   documentRulesQuery,
   subjectPicks,
@@ -53,6 +54,11 @@ const stats = asyncHandler(async (req, res) => {
 const feeSummary = asyncHandler(async (req, res) => {
   const query = parse(statsQuery, req.query);
   ok(req, res, await service.feeSummary(req, query));
+});
+
+const addFeeStructure = asyncHandler(async (req, res) => {
+  const body = parse(feeStructureBody, req.body);
+  ok(req, res, await service.addFeeStructure(req, body), 201);
 });
 
 const get = asyncHandler(async (req, res) => {
@@ -196,6 +202,7 @@ export {
   list,
   stats,
   feeSummary,
+  addFeeStructure,
   get,
   getPdf,
   update,

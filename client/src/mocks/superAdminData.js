@@ -360,12 +360,6 @@ export const superAdminSettings = {
       enabled: true,
     },
     {
-      id: "sms",
-      label: "SMS alerts",
-      description: "Notify applicants and students about time-sensitive actions.",
-      enabled: true,
-    },
-    {
       id: "digest",
       label: "Weekly admin digest",
       description: "Send a weekly summary of applications, results, and reports.",

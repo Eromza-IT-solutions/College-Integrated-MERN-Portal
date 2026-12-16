@@ -92,6 +92,19 @@ describe('exam routes', () => {
     expect(filtered.body.data.subjects.every((subject) => subject.programId === String(w.progA._id) && subject.semester === 1)).toBe(true);
   });
 
+  test('reference data lists the subjects of every class, not only the first 200', async () => {
+    const Subject = mongoose.model('Subject');
+    const extra = Array.from({ length: 205 }, (_, i) => ({ code: `AA${String(i).padStart(3, '0')}`, name: `Extra ${i}`, programId: w.progA._id, semester: 6, category: 'major' }));
+    await Subject.insertMany(extra);
+    try {
+      const res = await request(examAdmin()).get('/exams/reference');
+      expect(res.body.data.subjects).toHaveLength(207);
+      expect(res.body.data.subjects.map((subject) => subject.code)).toContain('CS101');
+    } finally {
+      await Subject.deleteMany({ code: /^AA/ });
+    }
+  });
+
   test('bad dates are refused and the exam can be opened', async () => {
     const bad = await request(examAdmin()).post('/exams').send(examBody({
       name: 'Bad Exam',

@@ -60,7 +60,7 @@ async function addPaper({ subjectId, date, room }) {
 describe("ExamTimetables", () => {
   it("offers only the subjects of the selected session's class (program and semester)", async () => {
     renderPage();
-    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-bcom", semester: 1 }));
+    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-bcom", semester: 1, includeEarlier: true }));
 
     fireEvent.click(await screen.findByRole("button", { name: /^Add Paper$/i }));
     const options = within(screen.getByRole("dialog")).getAllByRole("option").map((o) => o.textContent);
@@ -73,7 +73,7 @@ describe("ExamTimetables", () => {
     await waitFor(() => expect(fetchExamReference).toHaveBeenCalledTimes(1));
     const sessionSelect = screen.getAllByRole("combobox").find((s) => s.value === "exam-bcom");
     fireEvent.change(sessionSelect, { target: { value: "exam-bsc" } });
-    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-bsc", semester: 3 }));
+    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-bsc", semester: 3, includeEarlier: true }));
   });
 
   it("saves the timetable to the server and keeps it after the sessions are loaded again", async () => {
@@ -111,7 +111,7 @@ describe("ExamTimetables", () => {
   it("opens the session named in the address (?exam=...)", async () => {
     renderPage("/exam-admin/timetables?exam=exam-bsc");
     await waitFor(() => expect(shownSession()).toBe("exam-bsc"));
-    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-bsc", semester: 3 }));
+    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-bsc", semester: 3, includeEarlier: true }));
   });
 
   it("falls back to the first session when the remembered one no longer exists", async () => {
@@ -242,5 +242,25 @@ describe("ExamTimetables", () => {
       await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-bcom", { examStartsAt: null, examEndsAt: null }));
       expect(await screen.findByText("Exam dates not set")).toBeInTheDocument();
     });
+  });
+});
+
+describe("backlog papers in the timetable", () => {
+  it("offers papers of earlier semesters separately, named by semester", async () => {
+    fetchExamReference.mockImplementation(async () => ({
+      subjects: [
+        { _id: "sub-ds", name: "Data Structures", code: "CS301", semester: 3 },
+        { _id: "sub-old", name: "Programming", code: "CS101", semester: 1 },
+      ],
+    }));
+    renderPage("/exam-admin/timetables?exam=exam-bsc");
+    await waitFor(() => expect(fetchExamReference).toHaveBeenCalledWith(expect.objectContaining({ includeEarlier: true })));
+    const picker = screen.getAllByRole("combobox").find((s) => s.value.startsWith("exam-"));
+    fireEvent.change(picker, { target: { value: "exam-bsc" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^Add Paper$/i }));
+    const dialog = screen.getByRole("dialog");
+    const group = await within(dialog).findByRole("group", { name: "Backlog papers: Semester 1" });
+    expect(within(group).getByRole("option").textContent).toBe("Programming (CS101)");
+    expect(within(group).queryByText(/Data Structures/)).toBeNull();
   });
 });

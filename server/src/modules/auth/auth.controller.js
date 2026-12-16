@@ -100,7 +100,7 @@ export const login = asyncHandler(async (req, res) => {
       const registrationState = result.user.registration?.state; // Teacher / HOD self-registration
       const approver = result.user.role === 'hod' ? 'the Super Admin' : 'the Head of your department';
       const registrationMessage = {
-        otpPending: 'Your registration is not confirmed yet. Please enter the OTP codes sent to your email.',
+        otpPending: 'Your registration is not confirmed yet. Please enter the OTP code sent to your email.',
         awaitingApproval: `Your registration is waiting for approval by ${approver}. You can sign in once it is approved.`,
         rejected: 'Your registration was not approved. Please contact the college office.',
       }[registrationState];

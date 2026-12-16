@@ -8,7 +8,6 @@ import Counter from '../../models/Counter.js';
 import env from '../../config/env.js';
 import { notify } from '../../services/notificationService.js';
 import { sendEnquiryNotificationEmail } from '../../services/emailService.js';
-import { getScope } from '../../services/permissionService.js';
 import { activeHodsOf } from '../staffRegistration/staffRegistration.service.js';
 import { sectionOfLevel, normalizeSection } from '../../utils/sectionScope.js';
 import { getActor } from '../../middleware/requirePermission.js';
@@ -21,7 +20,7 @@ import { ROLES, USER_STATUS, STAFF_SECTION, ENQUIRY_STATUS, ENQUIRY_ROUTING } fr
  *   department + UG programme  -> the department's active UG HOD (or its All Sections HOD)
  *   department + PG programme  -> the department's active PG HOD (or its All Sections HOD)
  *   department, no programme   -> every active HOD of the department (UG and PG), each once
- *   "Other", or no eligible HOD -> every active Super Admin and Website Admin; status "needsAssignment"
+ *   "Other", or no eligible HOD -> every active Super Admin; status "needsAssignment"
  * The HOD lookup is activeHodsOf() from staff registration, so the same UG / PG / All Sections rules apply.
  */
 
@@ -29,7 +28,6 @@ const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const ROLE_HOME = {
   [ROLES.HOD]: '/hod/enquiries',
-  [ROLES.WEBSITE_ADMIN]: '/website-admin/enquiries',
   [ROLES.SUPER_ADMIN]: '/super-admin/enquiries',
 };
 
@@ -65,11 +63,9 @@ async function resolveChoice({ departmentId, programId }) {
   return { department, program };
 }
 
-/** Super Admins, plus Website Admins while their role still has the enquiries permission. */
-async function fallbackRecipients() {
-  const roles = [ROLES.SUPER_ADMIN];
-  if (await getScope(ROLES.WEBSITE_ADMIN, 'enquiries', 'view')) roles.push(ROLES.WEBSITE_ADMIN);
-  return User.find({ role: { $in: roles }, status: USER_STATUS.ACTIVE }).select('fullName email role').lean();
+/** "Other" enquiries and departments without an eligible HOD go to the Super Admins. */
+function fallbackRecipients() {
+  return User.find({ role: ROLES.SUPER_ADMIN, status: USER_STATUS.ACTIVE }).select('fullName email role').lean();
 }
 
 /** Who gets told about this enquiry, and how it is routed. */
@@ -176,15 +172,18 @@ const MATCH_NOTHING = Object.freeze({ _id: { $in: [] } });
 
 /**
  * Which enquiries the caller may reach.
- *   all        -> every enquiry (Super Admin, Website Admin)
+ *   all        -> every enquiry (Super Admin)
  *   department -> their department; a UG or PG HOD also only sees that section plus department-wide enquiries
+ * The Website Admin reaches none: databases seeded before 2026-12-16 may still hold its old "all" rule, which
+ * seed:permissions never deletes.
  * The department and section come from the signed-in account, never from the request.
  */
 export function enquiryScope(req) {
   const scope = req.permission?.scope;
+  const actor = getActor(req);
+  if (actor?.role === ROLES.WEBSITE_ADMIN) return MATCH_NOTHING;
   if (scope === 'all') return {};
   if (scope !== 'department') return MATCH_NOTHING;
-  const actor = getActor(req);
   if (!actor?.departmentId || !mongoose.isValidObjectId(actor.departmentId)) return MATCH_NOTHING;
   const filter = { departmentId: new mongoose.Types.ObjectId(actor.departmentId) };
   const section = normalizeSection(actor.section);

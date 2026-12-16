@@ -71,7 +71,7 @@ export default function StudentLayout() {
   const ex = examWs.data;
   const reloadMoney = () => { examWs.reload(); payWs.reload(); };
   const examActions = {
-    submitForm: (codes) => submitExamFormSelection(ex, codes).then(reloadMoney),
+    submitForm: (subjectIds) => submitExamFormSelection(ex, subjectIds).then(reloadMoney),
     payFee: () => payExamFormFee(ex).then(reloadMoney),
     saveAbc: (abc) => saveMyAbcId(abc),
     uploadPhoto: (file) => uploadMyPhoto(file),
@@ -224,7 +224,7 @@ export default function StudentLayout() {
 ) : activePage === "hall-tickets" ? (
   <StudentHallTickets />
 ) : activePage === "results" ? (
-  <StudentResults />
+  <StudentResults onNavigate={setActivePage} />
 ) : activePage === "notices" ? (
   <StudentNotices />
 ) : activePage === "examinations" ? (

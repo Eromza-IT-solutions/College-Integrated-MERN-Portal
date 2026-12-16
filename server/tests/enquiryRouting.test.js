@@ -183,26 +183,26 @@ describe('submitting an enquiry', () => {
     expect(await notificationsFor(w.csUgHod)).toHaveLength(0);
   });
 
-  test('no eligible HOD: saved as needsAssignment and the active Super and Website Admins are told', async () => {
+  test('no eligible HOD: saved as needsAssignment and only the active Super Admins are told', async () => {
     const res = await submit(form({ departmentId: String(w.arts._id), programId: String(w.ba._id) }));
     expect(res.status).toBe(201);
     const row = await Enquiry.findOne({ referenceNumber: res.body.data.referenceNumber }).lean();
     expect(row).toMatchObject({ routing: 'fallback', status: 'needsAssignment', departmentName: 'Arts' });
     const [sa] = await notificationsFor(w.superAdmin);
-    const [wa] = await notificationsFor(w.websiteAdmin);
     expect(sa.link).toBe(`/super-admin/enquiries?ref=${row.referenceNumber}`);
-    expect(wa.link).toBe(`/website-admin/enquiries?ref=${row.referenceNumber}`);
+    expect(await notificationsFor(w.websiteAdmin)).toHaveLength(0);
     expect(sa.message).toMatch(/^Needs assignment\./);
     expect(await notificationsFor(w.inactiveSuper)).toHaveLength(0);
     expect(await notificationsFor(w.teacher)).toHaveLength(0);
   });
 
-  test('"Other" is a general enquiry routed to the admins, never to a HOD', async () => {
+  test('"Other" is a general enquiry routed to the Super Admin, never to a HOD or the Website Admin', async () => {
     const res = await submit(form({ departmentId: 'other' }));
     expect(res.status).toBe(201);
     const row = await Enquiry.findOne({ referenceNumber: res.body.data.referenceNumber }).lean();
     expect(row).toMatchObject({ departmentId: null, subject: 'Other', routing: 'fallback', status: 'needsAssignment' });
     expect(await notificationsFor(w.superAdmin)).toHaveLength(1);
+    expect(await notificationsFor(w.websiteAdmin)).toHaveLength(0);
     for (const hod of [w.csUgHod, w.csPgHod, w.comHod]) expect(await notificationsFor(hod)).toHaveLength(0);
   });
 
@@ -318,10 +318,29 @@ describe('reading and handling enquiries', () => {
     expect(refsOf(await request(appFor(w.comHod)).get('/enquiries'))).toEqual([comRow.referenceNumber]);
   });
 
-  test('Super Admin and Website Admin see every enquiry; the reference filter finds one', async () => {
+  test('the Super Admin sees every enquiry; the reference filter finds one', async () => {
     expect(refsOf(await request(appFor(w.superAdmin)).get('/enquiries'))).toHaveLength(4);
-    const one = await request(appFor(w.websiteAdmin)).get('/enquiries').query({ reference: comRow.referenceNumber });
+    const one = await request(appFor(w.superAdmin)).get('/enquiries').query({ reference: comRow.referenceNumber });
     expect(refsOf(one)).toEqual([comRow.referenceNumber]);
+  });
+
+  test('the Website Admin cannot read or change enquiries, even with the old rule still in the database', async () => {
+    const app = appFor(w.websiteAdmin);
+    expect((await request(app).get('/enquiries')).status).toBe(403);
+
+    const oldRules = ['view', 'update'].map((action) => ({ roleKey: 'websiteAdmin', resource: 'enquiries', action, scope: 'all' }));
+    await Permission.insertMany(oldRules);
+    clearPermissionCache();
+    try {
+      expect(refsOf(await request(app).get('/enquiries'))).toEqual([]);
+      expect((await request(app).get(`/enquiries/${ugRow._id}`)).status).toBe(404);
+      expect((await request(app).patch(`/enquiries/${ugRow._id}`).send({ status: 'resolved' })).status).toBe(404);
+      await submit(form({ departmentId: 'other' }));
+      expect(await notificationsFor(w.websiteAdmin)).toHaveLength(0);
+    } finally {
+      await Permission.deleteMany({ roleKey: 'websiteAdmin', resource: 'enquiries' });
+      clearPermissionCache();
+    }
   });
 
   test('a HOD cannot open or change another department or section by changing the id', async () => {

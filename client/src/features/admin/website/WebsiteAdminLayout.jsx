@@ -19,7 +19,6 @@ function WebsiteAdminLayout() {
     { label: "Notices & Announcements", to: "/website-admin/notices" },
     { label: "University Toppers", to: "/website-admin/toppers" },
     { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts" },
-    { label: "Enquiries", to: "/website-admin/enquiries" },
   ];
 
   return (

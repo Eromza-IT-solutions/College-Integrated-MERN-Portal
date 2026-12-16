@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
 import { evaluate, cgpa } from '../utils/resultRules.js';
 import {
-  EXAM_FORM_STATUS, RESULT_OUTCOME_VALUES, RESULT_LINE_STATUS_VALUES, GRADE_LETTERS, GRADING, SUBJECT_CATEGORIES,
+  EXAM_FORM_STATUS, RESULT_OUTCOME_VALUES, RESULT_LINE_STATUS, RESULT_LINE_STATUS_VALUES, GRADE_LETTERS, GRADING, SUBJECT_CATEGORIES,
 } from '../utils/constants.js';
 
 const { Schema } = mongoose;
@@ -32,6 +32,7 @@ const resultSchema = new Schema(
           maxExternal: { type: Number, min: 0, required: true }, // SEE maximum
           credits: { type: Number, min: 0, default: 0 },
           countsForCgpa: { type: Boolean, default: true },
+          isBacklog: { type: Boolean, default: false }, // a paper of an earlier semester, written again in this exam
           internalMarks: marks,
           externalMarks: marks,
           absent: { type: Boolean, default: false },
@@ -80,7 +81,7 @@ resultSchema.pre('validate', function calculate() {
   });
   const r = evaluate(this.lines.map((l) => ({
     maxInternal: l.maxInternal, maxExternal: l.maxExternal, internalMarks: l.internalMarks, externalMarks: l.externalMarks, absent: l.absent,
-    credits: l.credits, countsForCgpa: l.countsForCgpa,
+    credits: l.credits, countsForCgpa: l.countsForCgpa, isBacklog: l.isBacklog,
   })));
   r.lines.forEach((x, i) => {
     const l = this.lines[i];
@@ -127,6 +128,7 @@ resultSchema.statics.openForApprovedForm = async function openForApprovedForm(ex
           maxExternal: pick(sub.maxExternal, GRADING.defaultMaxExternal),
           credits: pick(sub.credits, GRADING.defaultCredits),
           countsForCgpa: sub.countsForCgpa !== false,
+          isBacklog: !!x.isBacklog,
         };
       }),
     }],
@@ -201,6 +203,22 @@ resultSchema.statics.unpublish = async function unpublish(id, { reason, session 
 /** What a student may see: only published results. */
 resultSchema.statics.publishedFor = function publishedFor(studentId) {
   return this.find({ studentId, isPublished: true }).sort({ publishedAt: -1 });
+};
+
+/**
+ * The student's backlog: subjects of this program from semesters before `beforeSemester` that they failed (or were
+ * absent for) in a published result and have not passed in any published result since. Sorted by semester and code.
+ */
+resultSchema.statics.backlogFor = async function backlogFor({ studentId, programId, beforeSemester }, { session } = {}) {
+  if (beforeSemester <= 1) return []; // the first semester has nothing before it
+  const s = session || null;
+  const sheets = await this.find({ studentId, isPublished: true }).select('lines.subjectId lines.status').session(s).lean();
+  const idsWith = (status) => sheets.flatMap((sheet) => sheet.lines).filter((l) => l.status === status).map((l) => String(l.subjectId));
+  const passed = new Set(idsWith(RESULT_LINE_STATUS.PASS));
+  const open = [...new Set(idsWith(RESULT_LINE_STATUS.FAIL))].filter((id) => !passed.has(id));
+  if (!open.length) return [];
+  return this.db.model('Subject').find({ _id: { $in: open }, programId, semester: { $lt: beforeSemester } })
+    .sort({ semester: 1, code: 1 }).session(s);
 };
 
 /**

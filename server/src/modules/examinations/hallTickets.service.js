@@ -82,7 +82,10 @@ async function generateTickets(req, examId, { overwrite = false } = {}) {
   const missing = new Set();
   for (const form of forms) {
     for (const subject of form.subjects || []) {
-      if (!scheduleBySubject.has(String(subject.subjectId))) missing.add(subject.code || String(subject.subjectId));
+      if (!scheduleBySubject.has(String(subject.subjectId))) {
+        const label = subject.code || String(subject.subjectId);
+        missing.add(subject.isBacklog ? `${label} ${subject.name} (backlog, semester ${subject.semester})` : label);
+      }
     }
   }
   if (missing.size > 0) {

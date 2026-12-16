@@ -56,7 +56,7 @@ function DashboardSection() {
                   {upcoming.map((e) => {
                     const d = daysLeft(e.date, now);
                     return (
-                      <tr key={e.code}>
+                      <tr key={e.id}>
                         <td><b>{e.name}</b><small>{e.code}</small></td>
                         <td>{fmt(e.date, { day: "numeric", month: "short" })}</td>
                         <td>{e.time}</td>

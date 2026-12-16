@@ -1,6 +1,6 @@
 import http from "./http";
 
-// Public enquiry form, the staff enquiry inbox (HOD / Website Admin / Super Admin) and the
+// Public enquiry form, the staff enquiry inbox (HOD / Super Admin) and the
 // Contact page contact list. See server/src/modules/enquiries.
 const dataOf = (response) => response.data.data;
 

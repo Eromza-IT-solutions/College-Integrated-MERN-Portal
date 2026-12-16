@@ -156,6 +156,7 @@ export default function ExamFormModal({ exam, onClose, onChanged }) {
                         />
                         <span className="font-medium text-eromza-text">{subject.code}</span>
                         <span className="text-eromza-muted">{subject.name}</span>
+                        {subject.isBacklog ? <Badge variant="warning">Backlog - Semester {subject.semester}</Badge> : null}
                       </label>
                     </li>
                   );

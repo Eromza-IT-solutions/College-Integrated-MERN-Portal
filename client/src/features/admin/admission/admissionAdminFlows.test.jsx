@@ -209,6 +209,62 @@ describe("Manage Applications (one review screen)", () => {
 });
 
 describe("Fees & Payments", () => {
+  it("lists the courses by full name, and opening one shows its subjects", async () => {
+    renderPage(<FeesPayments />);
+    const course = await screen.findByRole("button", { name: /Bachelor of Computer Applications/ });
+    expect(course).toHaveAttribute("aria-expanded", "false");
+    expect(within(course).queryByText("BCA")).not.toBeInTheDocument();
+    expect(screen.queryByText("Operating Systems")).not.toBeInTheDocument();
+    fireEvent.click(course);
+    expect(course).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Operating Systems")).toBeInTheDocument();
+    fireEvent.click(course);
+    expect(screen.queryByText("Operating Systems")).not.toBeInTheDocument();
+  });
+
+  const dialog = () => within(screen.getByRole("dialog"));
+  async function openAddFee(course) {
+    renderPage(<FeesPayments />);
+    await screen.findByRole("button", { name: /Bachelor of Computer Applications/ });
+    fireEvent.click(screen.getByRole("button", { name: /add fee structure/i }));
+    await dialog().findByRole("option", { name: "B.A. Marathi" });
+    fireEvent.change(dialog().getByLabelText("Course *"), { target: { value: course } });
+  }
+
+  it("a course without subjects needs one before its fee; both are then saved together", async () => {
+    await openAddFee("prog-2");
+    expect(await dialog().findByText(/no subjects for this year yet/i)).toBeInTheDocument();
+    fireEvent.click(dialog().getByRole("button", { name: /next/i }));
+    expect(dialog().getByText(/add at least one subject first/i)).toBeInTheDocument();
+    expect(dialog().queryByLabelText(/fee amount/i)).not.toBeInTheDocument();
+
+    fireEvent.change(dialog().getByLabelText("Subject code"), { target: { value: "MAR101" } });
+    fireEvent.change(dialog().getByLabelText("Subject name"), { target: { value: "Marathi Literature" } });
+    fireEvent.click(dialog().getByRole("button", { name: "Add subject" }));
+    expect(dialog().getByText(/Marathi Literature/)).toBeInTheDocument();
+    fireEvent.click(dialog().getByRole("button", { name: /next/i }));
+
+    fireEvent.click(dialog().getByRole("button", { name: /save/i }));
+    expect(dialog().getByText(/enter the fee amount/i)).toBeInTheDocument();
+    fireEvent.change(dialog().getByLabelText(/fee amount/i), { target: { value: "5500.50" } });
+    fireEvent.click(dialog().getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(api.addAdmissionFeeStructure).toHaveBeenCalledWith({
+      academicYearId: "year-1", programId: "prog-2", yearOfStudy: 1, divisionType: "P.N.G.", feesCategory: "PAYING", amountPaise: 550050,
+      subjects: [{ code: "MAR101", name: "Marathi Literature", semester: 1, category: "major" }],
+    }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("a course that has subjects goes on to the fee, and a refused fee keeps the form open with the reason", async () => {
+    api.addAdmissionFeeStructure.mockRejectedValueOnce(new Error("This course already has a fee"));
+    await openAddFee("prog-1");
+    expect(await dialog().findByText("C Programming")).toBeInTheDocument();
+    fireEvent.click(dialog().getByRole("button", { name: /next/i }));
+    fireEvent.change(dialog().getByLabelText(/fee amount/i), { target: { value: "5000" } });
+    fireEvent.click(dialog().getByRole("button", { name: /save/i }));
+    expect(await dialog().findByText("This course already has a fee")).toBeInTheDocument();
+  });
+
   it("never lets the office mark a payment as paid", async () => {
     renderPage(<FeesPayments />);
     await openRow("Zoya Shaikh", /view/i);

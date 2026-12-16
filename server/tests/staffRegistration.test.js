@@ -33,7 +33,7 @@ const nextMobile = () => `98765${String(++mobileSeq).padStart(5, '0')}`;
 function codesFor(email) {
   const all = logs.filter((l) => l.includes(`To: ${email}`) && l.includes('Email OTP:'));
   const last = all[all.length - 1] || '';
-  return { emailOtp: last.match(/Email OTP:\s+(\d{6})/)?.[1], mobileOtp: last.match(/Mobile OTP:\s+(\d{6})/)?.[1] };
+  return { emailOtp: last.match(/Email OTP:\s+(\d{6})/)?.[1] };
 }
 
 async function login(email, password = PASSWORD) {
@@ -130,7 +130,7 @@ describe('public registration form', () => {
     expect(user.registration.state).toBe('otpPending');
     const good = codesFor(body.email);
     expect(good.emailOtp).toMatch(/^\d{6}$/);
-    const bad = await verify(body.email, { emailOtp: good.emailOtp, mobileOtp: good.mobileOtp === '000000' ? '111111' : '000000' });
+    const bad = await verify(body.email, { emailOtp: good.emailOtp === '000000' ? '111111' : '000000' });
     expect(bad.status).toBe(400);
     expect(bad.body.error.code).toBe('INVALID_OTP');
     const { res } = await login(body.email);

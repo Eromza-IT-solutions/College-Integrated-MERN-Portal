@@ -127,24 +127,28 @@ function compute(sem) {
     const max = iMax + eMax;
     const pct = (total / max) * 100;
     const grade = gradeOf(pct);
-    return { ...s, iMax, eMax, total, max, pct, grade: grade.g, points: grade.pts, passed: grade.g !== "F" };
+    // Pass or fail is the server's decision (40% is needed in the internal AND the external part, not only in total).
+    const passed = s.status ? s.status === "pass" : grade.g !== "F";
+    return { ...s, iMax, eMax, total, max, pct, grade: passed ? grade.g : "F", points: passed ? grade.pts : 0, passed };
   });
   const credits = rows.reduce((a, r) => a + r.credits, 0);
-  const weighted = rows.reduce((a, r) => a + r.points * r.credits, 0);
+  // A backlog paper belongs to an earlier semester: it counts in the CGPA, not in this semester's SGPA.
+  const own = rows.filter((r) => !r.isBacklog);
+  const ownCredits = own.reduce((a, r) => a + r.credits, 0);
+  const ownWeighted = own.reduce((a, r) => a + r.points * r.credits, 0);
   const totalMarks = rows.reduce((a, r) => a + r.total, 0);
   const maxMarks = rows.reduce((a, r) => a + r.max, 0);
-  const failed = rows.filter((r) => !r.passed);
+  const failed = rows.filter((r) => !r.passed && !r.cleared);
   const pct = maxMarks ? (totalMarks / maxMarks) * 100 : 0;
   return {
     rows,
     credits,
-    weighted,
     totalMarks,
     maxMarks,
     failed,
     pct,
-    sgpa: credits ? weighted / credits : 0,
-    earned: rows.filter((r) => r.passed).reduce((a, r) => a + r.credits, 0),
+    sgpa: ownCredits ? ownWeighted / ownCredits : 0,
+    earned: rows.filter((r) => r.passed || r.cleared).reduce((a, r) => a + r.credits, 0),
     status: failed.length ? "ATKT" : "Pass",
     division:
       pct >= 75 ? "Distinction" : pct >= 60 ? "First class" : pct >= 50 ? "Second class" : "Pass class",
@@ -201,15 +205,16 @@ function StudentResultsView({
 }) {
   /* Per-semester numbers + running CGPA */
   const data = useMemo(() => {
-    let credits = 0;
-    let weighted = 0;
+    const latest = new Map(); // a subject written again counts once, with its latest result
     return semesters.map((s, i) => {
       const c = compute(s);
       const declared = s.subjects.length > 0;
       if (declared) {
-        credits += c.credits;
-        weighted += c.weighted;
+        c.rows.forEach((r) => latest.set(r.subjectId ?? `${s.id}-${r.code}`, r));
       }
+      const taken = [...latest.values()];
+      const credits = taken.reduce((a, r) => a + r.credits, 0);
+      const weighted = taken.reduce((a, r) => a + r.points * r.credits, 0);
       return { ...s, ...c, declared, cgpa: credits ? weighted / credits : 0, index: i };
     });
   }, [semesters]);
@@ -378,7 +383,7 @@ function StudentResultsView({
             </span>
           </p>
           <button
-            onClick={() => onNavigate("examinations/fill-form")}
+            onClick={() => onNavigate("examinations/examination-form")}
             className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#8b0f1f] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#a31326]"
           >
             Fill exam form
@@ -424,7 +429,7 @@ function StudentResultsView({
                   <tbody>
                     {rows.map((r) => (
                       <tr
-                        key={r.code}
+                        key={r.subjectId ?? r.code}
                         className={`border-b border-slate-100 last:border-0 ${r.passed ? "" : "bg-red-50"}`}
                       >
                         <td className="py-3.5 pl-2 pr-3">
@@ -543,7 +548,7 @@ function StudentResultsView({
                 {[...sem.rows]
                   .sort((a, b) => b.pct - a.pct)
                   .map((r, i) => (
-                    <li key={r.code}>
+                    <li key={r.subjectId ?? r.code}>
                       <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
                         <span className="truncate font-medium">{r.name}</span>
                         <span className={`shrink-0 font-semibold ${r.passed ? "text-slate-700" : "text-[#8b0f1f]"}`}>
@@ -817,9 +822,10 @@ function Card({ title, action, children }) {
 async function apiLoadResults() {
   const monthYear = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "");
   const longDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "");
-  const rows = await fetchResults();
-  return (rows ?? [])
-    .filter((r) => r.isPublished !== false)
+  const published = ((await fetchResults()) ?? []).filter((r) => r.isPublished !== false);
+  // Papers passed in any result: an earlier fail of the same paper is cleared.
+  const passed = new Set(published.flatMap((r) => r.lines ?? []).filter((l) => l.status === "pass").map((l) => String(l.subjectId)));
+  return published
     .sort((a, b) => (a.semester ?? 0) - (b.semester ?? 0) || String(a.publishedAt).localeCompare(String(b.publishedAt)))
     .map((r) => ({
       id: r._id,
@@ -827,6 +833,10 @@ async function apiLoadResults() {
       held: monthYear(r.publishedAt),
       declaredOn: longDate(r.publishedAt),
       subjects: (r.lines ?? []).map((l) => ({
+        subjectId: String(l.subjectId),
+        status: l.status,
+        isBacklog: Boolean(l.isBacklog),
+        cleared: l.status === "fail" && passed.has(String(l.subjectId)),
         code: l.code,
         name: l.name,
         credits: l.credits ?? 0,
@@ -838,7 +848,7 @@ async function apiLoadResults() {
     }));
 }
 
-export default function StudentResults() {
+export default function StudentResults({ onNavigate }) {
   const { data, loading, error, reload } = useApiData(apiLoadResults);
   if (loading || error) {
     return (
@@ -860,5 +870,5 @@ export default function StudentResults() {
     );
   }
 
-  return <StudentResultsView semesters={data} onDownload={(id) => downloadResultPdf(id)} />;
+  return <StudentResultsView semesters={data} onDownload={(id) => downloadResultPdf(id)} onNavigate={onNavigate} />;
 }

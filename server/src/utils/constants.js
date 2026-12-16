@@ -74,7 +74,7 @@ export const DEPARTMENT_ROLES = [ROLES.TEACHER, ROLES.HOD];
 export const ADMIN_CREATABLE_ROLES = Object.freeze([ROLES.WEBSITE_ADMIN, ROLES.ADMISSION_ADMIN, ROLES.EXAM_ADMIN, ROLES.SUPER_ADMIN]);
 
 // Staff self-registration (Teacher / HOD). Stored in User.registration; absent on accounts made any other way.
-//   otpPending        form sent, the emailed codes are not confirmed yet (cannot sign in)
+//   otpPending        form sent, the emailed code is not confirmed yet (cannot sign in)
 //   awaitingApproval  codes confirmed, waiting for the approver (teacher -> HOD of the department, HOD -> Super Admin)
 //   approved          account active
 //   rejected          refused by the approver (cannot sign in; the person may register again)
@@ -303,10 +303,10 @@ export const DEPARTMENT_RECORD_STATUS = Object.freeze({ DRAFT: 'draft', IN_REVIE
 export const DEPARTMENT_RECORD_STATUS_VALUES = Object.values(DEPARTMENT_RECORD_STATUS);
 export const NOTIFICATION_CATEGORY_VALUES = Object.freeze(['general', 'admission', 'document', 'payment', 'exam', 'result', 'leave', 'duty', 'enquiry']);
 // Public enquiry form. "assigned": an approved HOD was notified. "needsAssignment": no eligible HOD (or the
-// visitor chose Other), so the Super Admins and Website Admins were notified instead. "new" is kept for old rows.
+// visitor chose Other), so the Super Admins were notified instead. "new" is kept for old rows.
 export const ENQUIRY_STATUS = Object.freeze({ NEW: 'new', ASSIGNED: 'assigned', NEEDS_ASSIGNMENT: 'needsAssignment', IN_PROGRESS: 'inProgress', RESOLVED: 'resolved' });
 export const ENQUIRY_STATUS_VALUES = Object.values(ENQUIRY_STATUS);
-// Who an enquiry was routed to: the department's HOD(s), or the fallback (Super Admins + Website Admins).
+// Who an enquiry was routed to: the department's HOD(s), or the fallback (Super Admins).
 export const ENQUIRY_ROUTING = Object.freeze({ HOD: 'hod', FALLBACK: 'fallback' });
 export const ENQUIRY_ROUTING_VALUES = Object.values(ENQUIRY_ROUTING);
 export const REVALUATION_STATUS = Object.freeze({ SUBMITTED: 'submitted', APPROVED: 'approved', REJECTED: 'rejected' });

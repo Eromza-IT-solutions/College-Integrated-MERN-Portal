@@ -1,7 +1,7 @@
 import http from "./http";
 
 // Teacher / HOD self-registration and its approval.
-//   public:    /auth/staff-register (form, OTP codes), /auth/staff-register/departments
+//   public:    /auth/staff-register (form, emailed OTP), /auth/staff-register/departments
 //   approvers: /staff-registrations  (HOD -> teachers of own department, Super Admin -> HODs)
 const dataOf = (response) => response.data.data;
 
@@ -19,8 +19,8 @@ export const registerStaff = async (values) => dataOf(await http.post("/auth/sta
 
 export const resendStaffOtp = async (email) => dataOf(await http.post("/auth/staff-register/resend", { email }));
 
-export const verifyStaffOtp = async ({ email, emailOtp, mobileOtp }) =>
-  dataOf(await http.post("/auth/staff-register/verify", { email, emailOtp, mobileOtp }));
+export const verifyStaffOtp = async ({ email, emailOtp }) =>
+  dataOf(await http.post("/auth/staff-register/verify", { email, emailOtp }));
 
 export const listStaffRegistrations = async (params = {}) => dataOf(await http.get("/staff-registrations", { params }));
 
