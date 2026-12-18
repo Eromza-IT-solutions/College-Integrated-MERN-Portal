@@ -56,7 +56,7 @@ export default function AHeader({ onMenuClick }) {
   };
 
   return (
-    <header className="fixed left-0 right-0 top-0 z-40 border-b border-[#E9DADA] bg-gradient-to-r from-[#FAF7F3] to-[#F2DEDE] lg:left-[240px]">
+    <header className="fixed left-0 right-0 top-0 z-40 border-b border-[#E9DADA] bg-gradient-to-r from-[#FAF7F3] to-[#F2DEDE] lg:left-64">
       <div className="flex min-h-[88px] items-center gap-3 px-4 sm:px-6 lg:px-8">
 
         {/* Mobile Menu */}

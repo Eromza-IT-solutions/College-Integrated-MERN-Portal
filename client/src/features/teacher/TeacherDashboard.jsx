@@ -4,6 +4,8 @@ import {
   Card, Pill, Stat, Bar, Empty, PageShell, useTeacher, ROUTES, studentStats, mins, t12, fmt, daysLeft, iso, EMPTY_CLASS,
 } from "./TeacherShared";
 const MIN_ATT = 75;
+// Average of the percentages, to one decimal; null when there is nothing to average yet.
+const average = (list) => (list.length ? Math.round((list.reduce((a, n) => a + n, 0) / list.length) * 10) / 10 : null);
 export default function TeacherDashboard() {
   const { classes: CLASSES, timetable: TIMETABLE, studentsOf } = useTeacher();
   const go = useNavigate();
@@ -19,9 +21,9 @@ export default function TeacherDashboard() {
 
   const perClass = CLASSES.map((c) => {
     const st = studentsOf(c.id).map((s) => studentStats(attendance, c.id, s.id));
-    return { c, avg: st.length ? Math.round((st.reduce((a, s) => a + s.pct, 0) / st.length) * 10) / 10 : 0, low: st.filter((s) => s.total && s.pct < MIN_ATT).length };
+    return { c, avg: average(st.filter((s) => s.total).map((s) => s.pct)), low: st.filter((s) => s.total && s.pct < MIN_ATT).length };
   });
-  const overall = Math.round((perClass.reduce((a, p) => a + p.avg, 0) / perClass.length) * 10) / 10;
+  const overall = average(perClass.filter((p) => p.avg !== null).map((p) => p.avg));
   const totalStudents = [...new Set(CLASSES.map((c) => c.group))].reduce((a, g) => a + studentsOf(CLASSES.find((c) => c.group === g).id).length, 0);
 
   const unmarked = lectures.filter((l) => l.status !== "next" && !l.marked);
@@ -47,7 +49,7 @@ export default function TeacherDashboard() {
       <div className="stats">
         <Stat icon={CalendarClock} label="Lectures today" value={lectures.length} sub={lectures.length ? `${lectures.filter((l) => l.status === "done").length} completed` : "No lectures scheduled"} />
         <Stat icon={Users} label="Total students" value={totalStudents} sub={`${CLASSES.length} classes this semester`} />
-        <Stat icon={UserCheck} label="Average attendance" value={`${overall}%`} sub={`Minimum required ${75}%`} tone={overall >= 75 ? "good" : "warn"} />
+        <Stat icon={UserCheck} label="Average attendance" value={overall === null ? "—" : `${overall}%`} sub={overall === null ? "No attendance marked yet" : `Minimum required ${75}%`} tone={overall === null ? undefined : overall >= 75 ? "good" : "warn"} />
         <Stat icon={ListChecks} label="Pending tasks" value={tasks.length} sub={tasks.length ? "Needs your attention" : "All caught up"} tone={tasks.length ? "warn" : "good"} />
       </div>
 
@@ -78,9 +80,9 @@ export default function TeacherDashboard() {
                 <div key={c.id}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13.5, marginBottom: 6 }}>
                     <span><b>{c.subject}</b> <span className="muted">· {c.name}</span></span>
-                    <span><b>{avg}%</b>{low > 0 && <> · <span style={{ color: "#9b1230" }}>{low} below {75}%</span></>}</span>
+                    <span><b>{avg === null ? "—" : `${avg}%`}</b>{low > 0 && <> · <span style={{ color: "#9b1230" }}>{low} below {75}%</span></>}</span>
                   </div>
-                  <Bar pct={avg} tone={avg >= 75 ? "good" : "warn"} />
+                  <Bar pct={avg ?? 0} tone={avg >= 75 ? "good" : "warn"} />
                 </div>
               ))}
             </div>

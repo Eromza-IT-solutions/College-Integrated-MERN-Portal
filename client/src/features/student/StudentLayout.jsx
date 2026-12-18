@@ -1,6 +1,6 @@
 
 // import { useState } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 // import StudentSidebar from "./StudentSidebar";
 import StudentSidebar, { menuItems } from "./StudentSidebar";
@@ -56,6 +56,8 @@ export default function StudentLayout() {
   const { pathname } = useLocation();
   const routePage = pathname.startsWith("/student/") ? pathname.slice("/student/".length) : "dashboard";
   const [activePage, setActivePage] = useState(routePage);
+  const [menuOpen, setMenuOpen] = useState(false); // sidebar drawer on phones
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   useEffect(() => { setActivePage(routePage); }, [routePage]);
   // Real data for the Examinations, Payments and Admission sections (the student's own records only).
   const examWs = useApiData(() => loadExamWorkspace(), "student-exams");
@@ -168,10 +170,12 @@ export default function StudentLayout() {
     )
   }
 >
-    <div className="flex h-screen overflow-hidden bg-[#f5f6fa]">
+    <div className="flex h-screen overflow-hidden bg-[#f5f6fa] lg:pl-64">
 
       {/* Sidebar */}
       <StudentSidebar
+        open={menuOpen}
+        onClose={closeMenu}
         activePage={activePage}
         onNavigate={setActivePage}
         onLogout={async () => {
@@ -186,6 +190,7 @@ export default function StudentLayout() {
         {/* Fixed Topbar */}
         <div className="shrink-0">
      <StudentTopbar
+ onMenuClick={() => setMenuOpen(true)}
  title={
   activePage.startsWith("admission/")
     ? "Admission"
