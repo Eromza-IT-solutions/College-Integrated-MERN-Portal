@@ -51,7 +51,6 @@ export const navigationByRole = Object.freeze({
     { label: "Notices & Announcements", to: "/website-admin/notices", icon: Megaphone },
     { label: "University Toppers", to: "/website-admin/toppers", icon: Award },
     { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts", icon: PhoneCall },
-    { label: "Enquiries", to: "/website-admin/enquiries", icon: Inbox },
   ],
   admissionAdmin: [
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard },

@@ -85,7 +85,6 @@ const logout = async () => {
       <a className="tl-skip" href="#teacher-main">Skip to content</a>
 
       <TeacherSidebar open={menuOpen} onClose={() => setMenuOpen(false)} onLogout={logout} />
-      {menuOpen && <div className="tl-overlay" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
 
       <div className="tl-main">
         <TeacherTopbar
@@ -117,9 +116,9 @@ const css = `
 .tl *{box-sizing:border-box}
 .tl-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .tl-content{flex:1;min-width:0;overflow-x:hidden;overflow-y:auto;outline:0;scroll-behavior:smooth}
-.tl-overlay{position:fixed;inset:0;z-index:35;background:rgba(8,15,51,.55);backdrop-filter:blur(2px);animation:tlfade .2s ease}
-@keyframes tlfade{from{opacity:0}to{opacity:1}}
+@media(min-width:1024px){.tl{padding-left:16rem}}
+.tl-main>header{top:0} /* the pages' own .sticky rule (top:12px) must not move the top bar */
 .tl-skip{position:absolute;left:12px;top:-60px;z-index:100;padding:10px 16px;border-radius:10px;background:#e3b82b;color:#0f1d57;font-weight:600;text-decoration:none;transition:top .15s}
 .tl-skip:focus{top:12px}
-@media(prefers-reduced-motion:reduce){.tl-content{scroll-behavior:auto}.tl-overlay{animation:none}}
+@media(prefers-reduced-motion:reduce){.tl-content{scroll-behavior:auto}}
 `;

@@ -65,7 +65,7 @@ export default function AdmissionFeeDetails() {
 
           <Card title="Good to know">
             <ul className="lead" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.9 }}>
-              <li>Pay only after you get the approval SMS / email.</li>
+              <li>Pay only after you get the approval email.</li>
               <li>Use credit card, debit card, net banking or UPI.</li>
               <li>An e-challan is generated after successful payment.</li>
             </ul>

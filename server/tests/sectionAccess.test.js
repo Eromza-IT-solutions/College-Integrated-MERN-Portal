@@ -53,7 +53,7 @@ const as = (cookie) => ({
 function codesFor(email) {
   const all = logs.filter((l) => l.includes(`To: ${email}`) && l.includes('Email OTP:'));
   const last = all[all.length - 1] || '';
-  return { emailOtp: last.match(/Email OTP:\s+(\d{6})/)?.[1], mobileOtp: last.match(/Mobile OTP:\s+(\d{6})/)?.[1] };
+  return { emailOtp: last.match(/Email OTP:\s+(\d{6})/)?.[1] };
 }
 const form = (over = {}) => ({
   userType: 'teacher', departmentId: String(w.com._id), section: 'UG', fullName: 'New Staff',

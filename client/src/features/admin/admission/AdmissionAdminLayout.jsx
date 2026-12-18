@@ -29,18 +29,6 @@ function AdmissionAdminLayout() {
         .admission-admin-font h3 {
           font-family: 'Playfair Display', serif;
         }
-
-        .admission-admin-font aside > div:last-child > button:first-child {
-          transition: all 0.2s ease;
-        }
-
-        .admission-admin-font aside > div:last-child > button:first-child:hover,
-        .admission-admin-font aside > div:last-child > button:first-child:active {
-          background-color: #7f1d1d !important;
-          color: #ffffff !important;
-          box-shadow: none !important;
-          transform: none;
-        }
       `}</style>
 
       {/* Sidebar */}
@@ -56,7 +44,7 @@ function AdmissionAdminLayout() {
       />
 
       {/* Main Content */}
-      <main className="box-border min-h-screen min-w-0 max-w-full overflow-x-hidden px-4 pb-6 pt-[112px] sm:px-6 lg:ml-[240px] lg:w-[calc(100%-240px)] lg:px-8">
+      <main className="box-border min-h-screen min-w-0 max-w-full overflow-x-hidden px-4 pb-6 pt-[112px] sm:px-6 lg:ml-64 lg:w-[calc(100%-16rem)] lg:px-8">
         <div className="min-w-0 w-full max-w-full">
           <Outlet />
         </div>

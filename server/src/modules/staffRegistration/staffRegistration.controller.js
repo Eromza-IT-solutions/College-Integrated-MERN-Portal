@@ -37,7 +37,6 @@ const emailSchema = z.object({ email: z.string().trim().email().max(254) }).stri
 const verifySchema = z.object({
   email: z.string().trim().email().max(254),
   emailOtp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
-  mobileOtp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
 }).strict();
 const listQuery = z.object({ state: z.enum(REGISTRATION_STATE_VALUES).optional() }).strict();
 const rejectSchema = z.object({ reason: z.string().trim().max(500).optional().default('') }).strict();
@@ -53,17 +52,17 @@ export const register = asyncHandler(async (req, res) => {
   }
   const user = await s.registerStaff({ ...body, role });
   await audit(req, { actorUserId: user._id, action: 'staffRegistered', entityType: 'user', entityId: user._id, details: { role } });
-  send(req, res, { message: 'We have emailed your OTP codes. Enter them to confirm your registration.' }, 201);
+  send(req, res, { message: 'We have emailed your OTP code. Enter it to confirm your registration.' }, 201);
 });
 
 export const resend = asyncHandler(async (req, res) => {
   const { email } = parse(emailSchema, req.body, 'Enter a valid email address.');
   await s.resendStaffOtp(email);
-  send(req, res, { message: 'New OTP codes have been sent to your email.' });
+  send(req, res, { message: 'A new OTP code has been sent to your email.' });
 });
 
 export const verify = asyncHandler(async (req, res) => {
-  const body = parse(verifySchema, req.body, 'Enter both 6-digit codes.');
+  const body = parse(verifySchema, req.body, 'Enter the 6-digit code.');
   const result = await s.verifyStaffOtp(body);
   await audit(req, { actorUserId: result.userId, action: 'staffRegistrationVerified', entityType: 'user', entityId: result.userId, details: { role: result.role } });
   const who = result.role === ROLES.HOD ? 'the Super Admin' : 'the Head of your department';

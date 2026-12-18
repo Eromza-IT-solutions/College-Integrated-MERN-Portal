@@ -22,7 +22,7 @@ const updateBody = z.object({
     minPasswordLength: z.union([z.literal(8), z.literal(10), z.literal(12)]),
     lockout: z.boolean(),
   }).partial().strict().optional(),
-  notifications: z.object({ email: z.boolean(), sms: z.boolean(), admissions: z.boolean(), reports: z.boolean() }).partial().strict().optional(),
+  notifications: z.object({ email: z.boolean(), admissions: z.boolean(), reports: z.boolean() }).partial().strict().optional(),
   backup: z.object({ autoBackup: z.boolean(), frequency: z.enum(['daily', 'weekly', 'monthly']) }).partial().strict().optional(),
   website: z.object({
     ignouContactName: z.string().trim().max(160),

@@ -187,24 +187,21 @@ If this was not you, contact the college office immediately.`;
 }
 
 // ---- staff (Teacher / HOD) registration ----
-// SMS is not set up yet, so the mobile code is also delivered by email, clearly labelled. Both codes are checked.
-export function sendStaffRegistrationOtpEmail({ to, fullName, emailCode, mobileCode, validMinutes }) {
+export function sendStaffRegistrationOtpEmail({ to, fullName, emailCode, validMinutes }) {
   const text =
 `Hello ${fullName},
 
-Use these codes to confirm your EROMZA College Portal staff registration (they expire in ${validMinutes} minutes):
+Use this code to confirm your EROMZA College Portal staff registration (it expires in ${validMinutes} minutes):
 
-  Email OTP:  ${emailCode}
-  Mobile OTP: ${mobileCode}   (SMS is not set up yet, so your mobile code is sent here)
+  Email OTP: ${emailCode}
 
-Enter each code in its own box on the registration page. If you did not register, ignore this email.`;
+Enter the code on the registration page. If you did not register, ignore this email.`;
   const html =
 `<p>Hello ${escapeHtml(fullName)},</p>
-<p>Use these codes to confirm your EROMZA College Portal staff registration (they expire in ${validMinutes} minutes):</p>
-<p><b>Email OTP:</b> <span style="font-size:18px;letter-spacing:3px">${emailCode}</span><br>
-<b>Mobile OTP:</b> <span style="font-size:18px;letter-spacing:3px">${mobileCode}</span> <small>(SMS is not set up yet, so your mobile code is sent here)</small></p>
-<p>Enter each code in its own box on the registration page. If you did not register, ignore this email.</p>`;
-  return sendEmail({ to, subject: 'Your EROMZA College Portal registration codes', text, html });
+<p>Use this code to confirm your EROMZA College Portal staff registration (it expires in ${validMinutes} minutes):</p>
+<p><b>Email OTP:</b> <span style="font-size:18px;letter-spacing:3px">${emailCode}</span></p>
+<p>Enter the code on the registration page. If you did not register, ignore this email.</p>`;
+  return sendEmail({ to, subject: 'Your EROMZA College Portal registration code', text, html });
 }
 
 export function sendStaffRegistrationRequestEmail({ to, approverName, applicantName, roleLabel, departmentName, link }) {

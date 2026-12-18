@@ -29,7 +29,6 @@ const systemSettingSchema = new Schema(
     },
     notifications: {
       email: { type: Boolean, default: true },
-      sms: { type: Boolean, default: false },
       admissions: { type: Boolean, default: true },
       reports: { type: Boolean, default: false },
     },

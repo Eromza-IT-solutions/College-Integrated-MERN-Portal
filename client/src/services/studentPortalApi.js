@@ -75,7 +75,7 @@ export async function loadStudentDashboard() {
   now.setHours(0, 0, 0, 0);
 
   const exams = (tickets || [])
-    .flatMap((t) => (t.subjects || []).map((s) => ({ subject: s.name || s.code, date: s.date, time: t12(s.startTime), venue: s.room || t.room || "—" })))
+    .flatMap((t) => (t.schedule || []).map((s) => ({ subject: s.name || s.code, date: s.date, time: t12(s.startTime), venue: s.room || t.room || "—" })))
     .filter((e) => e.date && new Date(e.date) >= now)
     .sort((a, b) => new Date(a.date) - new Date(b.date));
 
@@ -199,6 +199,8 @@ export async function loadExamWorkspace() {
       code: sub.code,
       name: sub.name,
       credits: sub.credits ?? 0,
+      semester: sub.semester,
+      isBacklog: Boolean(sub.isBacklog),
       picked: savedIds ? savedIds.has(id) : true,
       marks: mark?.total ?? "—",
       // No scheduled paper yet: leave the date empty (never invent one from the form deadline).
@@ -242,13 +244,13 @@ export async function loadExamWorkspace() {
   };
 }
 
-/** Starts (or reuses) the exam form, saves the chosen subjects and moves it to fee payment. */
-export async function submitExamFormSelection(workspace, codes) {
+/** Starts (or reuses) the exam form, saves the chosen subjects (by id: a backlog paper may repeat a code) and moves it to fee payment. */
+export async function submitExamFormSelection(workspace, subjectIds) {
   if (!workspace.exam) throw new Error("There is no open examination for your semester.");
   let form = workspace.form;
   if (!form) form = await startExamForm(workspace.exam._id);
   const offered = form.offered?.length ? form.offered : workspace.exams;
-  const ids = offered.filter((s) => codes.includes(s.code)).map((s) => String(s._id || s.id));
+  const ids = offered.map((s) => String(s._id || s.id)).filter((id) => subjectIds.includes(id));
   if (!ids.length) throw new Error("Select at least one subject.");
   await saveExamFormSubjects(form._id, ids);
   return continueExamForm(form._id);

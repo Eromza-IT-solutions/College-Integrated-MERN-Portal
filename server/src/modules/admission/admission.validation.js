@@ -3,7 +3,10 @@ import AppError from '../../utils/AppError.js';
 import {
   ADDRESS_PROOF_TYPES,
   APPLICATION_STATUS_VALUES,
+  DIVISION_TYPES,
   DOCUMENT_TYPES_VALUES,
+  FEES_CATEGORIES,
+  SUBJECT_CATEGORIES,
 } from '../../utils/constants.js';
 
 const objectId = (label) =>
@@ -54,6 +57,39 @@ const statsQuery = z
     academicYearId: objectId('academicYearId').optional(),
   })
   .strict();
+
+// A new admission fee of one class, with the subjects to add to that class first (none when it already has subjects).
+const feeStructureBody = z
+  .object({
+    academicYearId: objectId('academicYearId'),
+    programId: objectId('programId'),
+    yearOfStudy: z.number().int().min(1).max(10),
+    divisionType: z.enum(DIVISION_TYPES),
+    feesCategory: z.enum(FEES_CATEGORIES),
+    amountPaise: z.number({ required_error: 'The fee amount is required' }).int().min(0).max(1_000_000_000),
+    subjects: z
+      .array(
+        z
+          .object({
+            code: z.string().trim().min(1, 'The subject code is required').max(30).transform((v) => v.toUpperCase()),
+            name: z.string().trim().min(2, 'The subject name is required').max(160),
+            semester: z.number().int().min(1).max(12),
+            category: z.enum(SUBJECT_CATEGORIES),
+          })
+          .strict()
+      )
+      .max(30)
+      .default([]),
+  })
+  .strict()
+  .refine((b) => b.amountPaise > 0 || b.feesCategory === 'PM J&K SCH.', {
+    path: ['amountPaise'],
+    message: 'Enter a fee amount greater than zero', // only the PM J&K scholarship pays no fee
+  })
+  .refine((b) => b.subjects.every((s) => Math.ceil(s.semester / 2) === b.yearOfStudy), {
+    path: ['subjects'],
+    message: 'Each subject must be in a semester of the chosen year',
+  });
 
 // The details the document list depends on, while the form is still being filled in.
 const documentRulesQuery = z
@@ -154,6 +190,7 @@ export {
   formBody,
   listQuery,
   statsQuery,
+  feeStructureBody,
   subjectsQuery,
   documentRulesQuery,
   subjectPicks,

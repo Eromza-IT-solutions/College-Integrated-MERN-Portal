@@ -21,7 +21,7 @@ import PublicBackButton from "../public-website/components/PublicBackButton";
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   Theme: navy #14234b · maroon #8f0014 · gold #f2c200
-  Usage: <LoginPage onLogin={async ({ identifier, password, remember }) => { ...call your API... }} />
+  Usage: <LoginPage onLogin={async ({ identifier, password }) => { ...call your API... }} />
 */
 
 // Campus photo (blurred background) and college crest, embedded as base64
@@ -114,7 +114,6 @@ function Captcha({ onValidChange }) {
 export default function LoginPage({ onLogin }) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -135,11 +134,11 @@ if (!captchaValid) {
     try {
       setLoading(true);
       if (onLogin) {
-        await onLogin({ identifier: identifier.trim(), password, remember });
+        await onLogin({ identifier: identifier.trim(), password });
       } else {
         // Demo only – remove once you connect your real login API
         await new Promise((r) => setTimeout(r, 900));
-        console.log("Login submitted", { identifier, remember });
+        console.log("Login submitted", { identifier });
       }
     } catch (err) {
       setError(err?.message || "Login failed. Please check your details and try again.");
@@ -289,16 +288,6 @@ if (!captchaValid) {
 
          <div className="space-y-4">
   <Captcha onValidChange={setCaptchaValid} />
-
-  <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
-    <input
-      type="checkbox"
-      checked={remember}
-      onChange={(e) => setRemember(e.target.checked)}
-      className="h-4 w-4 rounded border-slate-300 accent-[#8f0014]"
-    />
-    Remember me
-  </label>
 </div>
 
             <button

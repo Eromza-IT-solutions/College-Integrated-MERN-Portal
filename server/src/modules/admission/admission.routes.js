@@ -30,6 +30,7 @@ router.get('/document-rules', requirePermission('applications', 'view'), control
 // Dashboard counts and fee money for the admission office (all-scope roles only; checked in the service).
 router.get('/stats', requirePermission('applications', 'view'), controller.stats);
 router.get('/fees/summary', requirePermission('admissionPayments', 'view'), controller.feeSummary);
+router.post('/fees/structures', requirePermission('admissionFees', 'create'), controller.addFeeStructure);
 
 router.get('/applications/overdue', requirePermission('applications', 'view'), controller.overdue);
 router.get('/applications/export', requirePermission('applications', 'export'), controller.exportApplications);

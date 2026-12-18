@@ -23,11 +23,10 @@ const registrationSchema = new mongoose.Schema(
     decidedAt: { type: Date, default: null },
     decidedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     rejectionReason: { type: String, trim: true, maxlength: 500, default: '' },
-    // One-time codes sent by email. Only keyed hashes are stored, never returned by queries.
+    // One-time code sent by email. Only a keyed hash is stored, never returned by queries.
     otp: {
       type: new mongoose.Schema({
         emailHash: String,
-        mobileHash: String,
         expiresAt: Date,
         attempts: { type: Number, default: 0 },
         sentAt: Date,

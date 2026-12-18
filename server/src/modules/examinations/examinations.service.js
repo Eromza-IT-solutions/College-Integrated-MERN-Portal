@@ -53,12 +53,12 @@ async function referenceData(req, query) {
     .lean();
   const allowedProgramIds = programs.map((program) => program._id);
   const subjects = await Subject.find(both(
-    clean({ programId: query.programId, semester: query.semester }),
+    // includeEarlier: also the subjects of earlier semesters, which students with a backlog write in this exam.
+    clean({ programId: query.programId, semester: query.includeEarlier && query.semester ? { $lte: query.semester } : query.semester }),
     { programId: { $in: allowedProgramIds } },
   ))
     .select('code name programId semester credits category maxInternal maxExternal isActive')
     .sort({ code: 1 })
-    .limit(200)
     .lean();
   const academicYears = await AcademicYear.find()
     .select('label status startDate endDate')
@@ -94,12 +94,13 @@ function assertExamPeriod(exam) {
   }
 }
 
+// Papers of the exam's own semester, or of an earlier one for students clearing a backlog; never another program or a later semester.
 async function assertScheduleSubjects(programId, semester, schedule) {
   if (!schedule || schedule.length === 0) return;
   const ids = schedule.map((item) => String(item.subjectId));
-  const subjects = await Subject.find({ _id: { $in: ids }, programId, semester }).select('_id').lean();
+  const subjects = await Subject.find({ _id: { $in: ids }, programId, semester: { $lte: semester } }).select('_id').lean();
   if (subjects.length !== new Set(ids).size) {
-    throw new AppError('Every scheduled subject must belong to this program and semester', 400, undefined, 'SCHEDULE_SUBJECT_INVALID');
+    throw new AppError('Every scheduled subject must belong to this program and to this or an earlier semester', 400, undefined, 'SCHEDULE_SUBJECT_INVALID');
   }
 }
 
@@ -111,6 +112,7 @@ async function createExam(req, body) {
   if (!year) throw new AppError('Academic year not found', 404);
   if (!(await programInScope(req, program))) throw new AppError('This program belongs to another department', 403);
   await assertScheduleSubjects(body.programId, body.semester, body.schedule);
+  assertExamPeriod(body);
 
   const exam = await Exam.create(body);
   await auditSafe(req, {
@@ -203,10 +205,9 @@ async function examEligibility(req) {
   }).select('examId status').lean();
   const byExam = new Map(forms.map((form) => [String(form.examId), form]));
   // Every exam here is for the student's own class and current semester, so they share one subject list: the
-  // subjects the student ticks on the form, shown before the form is started.
+  // subjects the student ticks on the form (with any backlog papers), shown before the form is started.
   const offered = exams.length
-    ? (await ExamForm.subjectsFor({ studentId: student._id, programId: student.programId, semester: student.currentSemester }))
-      .map((subject) => ({ _id: subject._id, code: subject.code, name: subject.name, category: subject.category, credits: subject.credits }))
+    ? await ExamForm.offeredFor({ studentId: student._id, programId: student.programId, semester: student.currentSemester })
     : [];
 
   return {

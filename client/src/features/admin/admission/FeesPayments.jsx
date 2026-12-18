@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   Wallet,
   IndianRupee,
@@ -15,6 +15,8 @@ import {
   CalendarDays,
   Filter,
   ArrowUpRight,
+  ChevronDown,
+  Plus,
   Receipt,
 } from "lucide-react";
 import { useApiData } from "../../../hooks/useApiData";
@@ -26,6 +28,7 @@ import {
   fetchAdmissionStats,
   requestAdmissionRefund,
 } from "../../../services/admissionAdminApi";
+import AddFeeStructure from "./AddFeeStructure";
 import { academicYearLabel, formatDay, rupeesOf, studentName } from "./admissionData";
 import FeeStructuresManager from "./FeeStructuresManager";
 
@@ -50,7 +53,7 @@ function toPaymentRow(p) {
     key: String(p._id),
     name: studentName({ fullName: p.application?.studentName || p.payer?.fullName }),
     appId: p.application?.applicationNumber || "-",
-    course: p.program?.code || p.program?.name || "-",
+    course: p.program?.name || p.program?.code || "-",
     amount: rupeesOf(p.amountPaise),
     paid: paid ? rupeesOf(p.amountPaise) : 0,
     refunded: rupeesOf(p.refundedPaise),
@@ -68,7 +71,58 @@ const formatCurrency = (amount) =>
     maximumFractionDigits: 0,
   }).format(amount);
 
+// One course of the fee list. The row shows the fee and how much was collected; opening it shows the subjects.
+function CourseFeeRow({ course }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const percent = course.total ? Math.min(100, Math.round((course.collected / course.total) * 100)) : 0;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((current) => !current)}
+        className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5 text-left transition hover:bg-slate-50"
+      >
+        <span className="min-w-[200px] flex-1 font-bold text-[#172951]">{course.name}</span>
+        <span className="w-32">
+          <span className="block text-xs text-slate-500">Annual Course Fee</span>
+          <span className="font-bold text-[#172951]">{formatCurrency(course.fee)}</span>
+        </span>
+        <span className="w-40">
+          <span className="flex justify-between text-xs text-slate-500">
+            <span>{formatCurrency(course.collected)} collected</span>
+            <span className="font-semibold text-emerald-700">{percent}%</span>
+          </span>
+          <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-slate-200">
+            <span className="block h-full rounded-full bg-[#243D70]" style={{ width: `${percent}%` }} />
+          </span>
+        </span>
+        <ChevronDown size={18} className={`shrink-0 text-[#8E0018] transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div id={panelId} className="border-t border-slate-100 bg-slate-50/70 px-4 py-4">
+          {course.subjects.length === 0 ? (
+            <p className="text-sm text-slate-500">No subjects added yet.</p>
+          ) : (
+            <>
+              <p className="text-xs font-semibold text-slate-500">Subjects ({course.subjects.length})</p>
+              <ul className="mt-2 grid list-disc grid-cols-1 gap-x-8 gap-y-1 pl-4 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-3">
+                {course.subjects.map((subject) => (
+                  <li key={subject}>{subject}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function FeesPayments() {
+  const [addingFee, setAddingFee] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
@@ -98,7 +152,9 @@ function FeesPayments() {
   };
 
   const courseFees = (summary?.programs || []).map((program) => ({
-    name: program.code || program.name,
+    id: program.programId,
+    name: program.name,
+    subjects: program.subjects || [],
     fee: rupeesOf(program.feeFromPaise),
     collected: rupeesOf(program.collectedPaise),
     total: rupeesOf(program.expectedPaise),
@@ -414,45 +470,26 @@ function FeesPayments() {
               Fee collection by academic programme
             </p>
           </div>
+          <button
+            type="button"
+            aria-label="Add fee structure"
+            title="Add fee structure"
+            onClick={() => setAddingFee(true)}
+            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#8E0018] text-white transition hover:bg-[#720014]"
+          >
+            <Plus size={20} />
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {courseFees.length === 0 && (
-            <p className="text-sm text-slate-500">No admission fees are set up for the current academic year yet.</p>
-          )}
-          {courseFees.map((course) => (
-            <div
-              key={course.name}
-              className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:border-blue-200 hover:bg-white hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <h4 className="font-bold text-[#172951]">{course.name}</h4>
-                <GraduationCap size={19} className="text-[#8E0018]" />
-              </div>
-              <p className="mt-3 text-xs text-slate-500">Annual Course Fee</p>
-              <p className="mt-1 text-lg font-bold text-[#172951]">
-                {formatCurrency(course.fee)}
-              </p>
-              <div className="mt-4 flex justify-between text-xs">
-                <span className="text-slate-500">Collection</span>
-                <span className="font-semibold text-emerald-700">
-                  {course.total ? Math.round((course.collected / course.total) * 100) : 0}%
-                </span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-[#243D70]"
-                  style={{
-                    width: `${course.total ? Math.min(100, (course.collected / course.total) * 100) : 0}%`,
-                  }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-slate-500">
-                {formatCurrency(course.collected)} collected
-              </p>
-            </div>
-          ))}
-        </div>
+        {courseFees.length === 0 ? (
+          <p className="text-sm text-slate-500">No admission fees are set up for the current academic year yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100">
+            {courseFees.map((course) => (
+              <CourseFeeRow key={course.id} course={course} />
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* Payments Table */}
@@ -608,6 +645,17 @@ function FeesPayments() {
           <span>Academic Year {yearLabel}</span>
         </div>
       </section>
+
+      {addingFee && (
+        <AddFeeStructure
+          onClose={() => setAddingFee(false)}
+          onSaved={(courseName) => {
+            setAddingFee(false);
+            notify(`Fee structure added for ${courseName}.`);
+            reloadSummary();
+          }}
+        />
+      )}
 
       {/* Payment Details Modal */}
       {selectedPayment && (

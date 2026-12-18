@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Loader2,
   ShieldCheck,
-  Smartphone,
   Mail,
   Pencil,
   Eye,
@@ -22,17 +21,17 @@ import { USER_TYPE_KEYS, listRegistrationDepartments, registerStaff, resendStaff
 
   Usage:
   <TeacherRegistration
-    onRegister={async (data) => { ...save the form and send the OTPs... }}
-    onResend={async (data) => { ...send new OTPs... }}
-    onVerify={async ({ mobileOtp, emailOtp, data }) => { ...verify the OTPs... }}
+    onRegister={async (data) => { ...save the form and send the OTP... }}
+    onResend={async (data) => { ...send a new OTP... }}
+    onVerify={async ({ emailOtp, data }) => { ...verify the OTP... }}
   />
   Without these props the page uses the real backend (services/staffRegistrationService.js):
-  POST /auth/staff-register, /auth/staff-register/resend and /auth/staff-register/verify. Both OTP codes are
-  emailed until an SMS provider is set up. Teachers are approved by their department's HOD, HODs by the Super Admin.
+  POST /auth/staff-register, /auth/staff-register/resend and /auth/staff-register/verify. The OTP is sent
+  by email. Teachers are approved by their department's HOD, HODs by the Super Admin.
 
   Fields: User type, Department (from the database), Section, Name, Designation in Institute, Email,
   Mobile Number, Birth Date (DD/MM/YYYY), Password.
-  The Important Instructions say an OTP is sent to the mobile number and email, so the page includes that
+  The Important Instructions say an OTP is sent to the email, so the page includes that
   verification step (valid for 30 minutes) before the application is sent for approval.
 */
 
@@ -51,10 +50,10 @@ const SECTION_KEYS = { "All Sections": "ALL", "U.G.": "UG", "P.G.": "PG" };
 
 const INSTRUCTIONS = [
   "Please enter your mobile number and email id carefully.",
-  "You will receive OTP on your mobile number and email id after filling this form to verify your details.",
+  "You will receive OTP on your email id after filling this form to verify your details.",
   "After verifying your details with OTP, your application will be accepted for approval of college administration.",
-  "OTP received on your mobile number and email id will get expired in 30 minutes.",
-  "Please keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.",
+  "OTP received on your email id will get expired in 30 minutes.",
+  "Please check for OTP email in your email's inbox and spam folders.",
   "Please select current department and section.",
   "Password must be at least 12 characters with letters and numbers, and must not contain common words (such as password, admin, college) or your email name.",
 ];
@@ -120,7 +119,6 @@ function validate(f) {
   return e;
 }
 
-const maskMobile = (m) => `+91 ${"X".repeat(6)}${m.slice(-4)}`;
 const maskEmail = (em) => {
   const [user, domain] = em.split("@");
   return `${user[0]}${"*".repeat(Math.max(2, user.length - 1))}@${domain}`;
@@ -211,7 +209,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
   const [message, setMessage] = useState(null); // { type: "error" | "info", text }
   const [loading, setLoading] = useState(false);
 
-  const [otp, setOtp] = useState({ mobile: "", email: "" });
+  const [otp, setOtp] = useState({ email: "" });
   const [otpErrors, setOtpErrors] = useState({});
   const [secondsLeft, setSecondsLeft] = useState(OTP_MINUTES * 60);
   const [resendIn, setResendIn] = useState(RESEND_SECONDS);
@@ -240,7 +238,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     password: data.password,
   }));
   const resendCodes = onResend || ((data) => resendStaffOtp(data.email));
-  const verifyCodes = onVerify || (({ mobileOtp, emailOtp, data }) => verifyStaffOtp({ email: data.email, emailOtp, mobileOtp }));
+  const verifyCodes = onVerify || (({ emailOtp, data }) => verifyStaffOtp({ email: data.email, emailOtp }));
 
   // OTP countdown (expires in 30 minutes) + resend cooldown
   useEffect(() => {
@@ -272,10 +270,10 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     }
     try {
       setLoading(true);
-      // Creates a pending account and emails the codes. A teacher is then approved by the HOD of the selected
+      // Creates a pending account and emails the code. A teacher is then approved by the HOD of the selected
       // department, an HOD by the Super Admin (server/src/modules/staffRegistration).
       await register(cleaned());
-      setOtp({ mobile: "", email: "" });
+      setOtp({ email: "" });
       setOtpErrors({});
       setSecondsLeft(OTP_MINUTES * 60);
       setResendIn(RESEND_SECONDS);
@@ -298,11 +296,11 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     try {
       setLoading(true);
       await resendCodes(cleaned());
-      setOtp({ mobile: "", email: "" });
+      setOtp({ email: "" });
       setOtpErrors({});
       setSecondsLeft(OTP_MINUTES * 60);
       setResendIn(RESEND_SECONDS);
-      setMessage({ type: "info", text: "A new OTP has been sent to your mobile number and email id." });
+      setMessage({ type: "info", text: "A new OTP has been sent to your email id." });
     } catch (err) {
       setMessage({ type: "error", text: err?.message || "Could not resend the OTP. Please try again." });
     } finally {
@@ -314,17 +312,16 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
     ev.preventDefault();
     setMessage(null);
     const e = {};
-    if (!/^\d{6}$/.test(otp.mobile)) e.mobile = "Enter the 6-digit OTP sent to your mobile.";
     if (!/^\d{6}$/.test(otp.email)) e.email = "Enter the 6-digit OTP sent to your email.";
     setOtpErrors(e);
     if (Object.keys(e).length) return;
     if (secondsLeft === 0) {
-      setMessage({ type: "error", text: "These OTPs have expired. Please request a new OTP." });
+      setMessage({ type: "error", text: "This OTP has expired. Please request a new OTP." });
       return;
     }
     try {
       setLoading(true);
-      await verifyCodes({ mobileOtp: otp.mobile, emailOtp: otp.email, data: cleaned() });
+      await verifyCodes({ emailOtp: otp.email, data: cleaned() });
       setStep("done");
     } catch (err) {
       setMessage({ type: "error", text: err?.message || "The OTP could not be verified. Please try again." });
@@ -501,7 +498,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
                 <div className="leading-snug">
                   <h2 className="font-['Playfair_Display',serif] text-xl font-bold text-[#14234b]">Verify your details</h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    We sent a 6-digit OTP to <strong className="text-[#14234b]">{maskMobile(form.mobile)}</strong> and to{" "}
+                    We sent a 6-digit OTP to{" "}
                     <strong className="text-[#14234b]">{maskEmail(form.email.trim())}</strong>. Please also check your spam folder.
                   </p>
                 </div>
@@ -511,28 +508,7 @@ export default function TeacherRegistration({ onRegister, onResend, onVerify }) 
                 <Banner message={message} />
               </div>
 
-              <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-                <Field id="mobileOtp" label="Mobile OTP" error={otpErrors.mobile}>
-                  <div className="relative">
-                    <Smartphone size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      id="mobileOtp"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      placeholder="••••••"
-                      value={otp.mobile}
-                      onChange={(e) => {
-                        setOtp((o) => ({ ...o, mobile: e.target.value.replace(/\D/g, "").slice(0, 6) }));
-                        setOtpErrors((o) => ({ ...o, mobile: undefined }));
-                      }}
-                      aria-invalid={Boolean(otpErrors.mobile)}
-                      aria-describedby={otpErrors.mobile ? "mobileOtp-err" : undefined}
-                      className={`${inputBase} pl-11 text-center text-lg font-bold tracking-[0.5em] ${otpErrors.mobile ? badCls : okCls}`}
-                    />
-                  </div>
-                </Field>
-
+              <div className="grid gap-y-5">
                 <Field id="emailOtp" label="Email OTP" error={otpErrors.email}>
                   <div className="relative">
                     <Mail size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />

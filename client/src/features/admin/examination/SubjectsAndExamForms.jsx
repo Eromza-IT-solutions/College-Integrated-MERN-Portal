@@ -103,6 +103,7 @@ const CONFIG = {
       ["Semester", "semester"], ["Submitted On", "startDate"],
       ["Decided On", "endDate"], ["Exam Fee (₹)", "fee"],
       ["Status", "status"], ["Decision Note", "decisionNote"],
+      ["Regular Subjects", "regularSubjects"], ["Backlog Papers", "backlogPapers"],
     ],
   },
 };
@@ -204,21 +205,25 @@ async function loadSubjects() {
 
 /* Real student exam forms from GET /exam-forms, labelled with their exam. */
 async function loadForms() {
-  const [forms, exams] = await Promise.all([adminApi.fetchExamForms(), adminApi.fetchExams()]);
+  const [forms, exams, reference] = await Promise.all([adminApi.fetchExamForms(), adminApi.fetchExams(), adminApi.fetchExamReference()]);
+  const programName = new Map((reference?.programs || []).map((p) => [String(p._id), p.name]));
   const examById = new Map((exams || []).map((exam) => [String(exam._id), exam]));
   return (forms || []).map((form) => {
     const exam = examById.get(String(form.examId?._id || form.examId));
+    const subjects = form.subjects || [];
     return {
       ...form,
       name: form.details?.fullName || "Unknown student",
       enrollmentNumber: form.details?.enrollmentNumber || "—",
-      programName: exam?.programName || exam?.programId?.name || "—",
+      programName: programName.get(String(exam?.programId)) || "—",
       semester: romanOf(form.details?.semester ?? exam?.semester),
       term: exam?.name || "—",
       startDate: toDay(form.submittedAt),
       endDate: toDay(form.decidedAt),
       fee: form.feeAmountPaise != null ? form.feeAmountPaise / 100 : "—",
       decisionNote: form.decisionNote || "",
+      regularSubjects: subjects.filter((s) => !s.isBacklog).map((s) => `${s.name} (${s.code})`).join(", ") || "—",
+      backlogPapers: subjects.filter((s) => s.isBacklog).map((s) => `${s.name} (${s.code}, Semester ${romanOf(s.semester)})`).join(", ") || "—",
       status: FORM_STATUS[form.status] || "Draft",
     };
   });

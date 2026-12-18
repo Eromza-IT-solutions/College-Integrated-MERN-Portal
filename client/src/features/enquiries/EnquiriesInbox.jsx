@@ -6,7 +6,7 @@ import { listEnquiries, getEnquiry, updateEnquiry, apiErrorMessage } from "../..
 
 /*
  * Enquiries sent from the public Contact page.
- * The same screen is used by the HOD (their department and section only), the Website Admin and the
+ * The same screen is used by the HOD (their department and section only) and the
  * Super Admin (every enquiry). The server decides what each user may see; this page never filters by role.
  * A notification links here with ?ref=<reference number>, which opens that enquiry directly.
  */

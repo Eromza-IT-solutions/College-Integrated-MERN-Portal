@@ -152,22 +152,25 @@ export default function Examinations() {
   const [activeExam, setActiveExam] = useState(null); // the exam whose form is open in the popup
 
   const scheduleRows = useMemo(() => {
-    const subjectOf = new Map(
-      (data?.overview?.enrollments ?? []).map((enrollment) => [
-        String(enrollment.subjectId?._id),
-        enrollment.subjectId,
+    // The subjects this student may write in each exam. The timetable covers the whole class, so papers of subjects the
+    // student does not take are left out.
+    const offeredOf = new Map(
+      (data?.eligibility?.exams ?? []).map((exam) => [
+        String(exam._id),
+        new Map((exam.offered ?? []).map((subject) => [String(subject._id), subject])),
       ]),
     );
 
     return (data?.available ?? [])
       .flatMap((exam) =>
-        (exam.schedule ?? []).map((item) => {
-          const subject = subjectOf.get(String(item.subjectId));
+        (exam.schedule ?? []).flatMap((item) => {
+          const subject = offeredOf.get(String(exam._id))?.get(String(item.subjectId));
+          if (!subject) return [];
           return {
             id: `${exam._id}-${item.subjectId}`,
             exam: exam.name,
-            subject: subject?.name || "Subject",
-            code: subject?.code || "",
+            subject: subject.name,
+            code: subject.code,
             dateValue: item.date,
             date: formatDate(item.date),
             time: `${formatTime(item.startTime)} - ${formatTime(item.endTime)}`,

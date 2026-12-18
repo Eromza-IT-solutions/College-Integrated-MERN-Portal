@@ -42,7 +42,9 @@ async function duplicateGroups() {
 // Contact page contact list (enquiryContacts view/create/update for Website Admin and Super Admin).
 // +6 on 2026-12-16: student own-scope applications/admissionDocuments view+create+update for admission form flows.
 // +4 on 2026-12-16: admissionAdmin feeStructures view/create/update/delete for self-serve fee management.
-const MATRIX_RULES = 281;
+// -2 on 2026-12-16: the Website Admin no longer reads or updates enquiries (HOD or Super Admin only).
+// +1 on 2026-12-16: admissionAdmin admissionFees create (add a course's subjects and fee together on Fees & Payments).
+const MATRIX_RULES = 280;
 
 describe('seedPermissions (insert-only)', () => {
   test(`the signed-off matrix still has ${MATRIX_RULES} unique rules`, () => {

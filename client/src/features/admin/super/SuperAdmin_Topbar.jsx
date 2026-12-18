@@ -38,21 +38,21 @@ export default function SuperAdmin_Topbar({
   });
 
   return (
-    <header className="fixed top-0 left-0 right-0 lg:left-64 h-24 z-50 px-8 flex items-center justify-between bg-gradient-to-r from-[#f8f6f2] to-[#f0dddd]">
+    <header className="fixed top-0 left-0 right-0 lg:left-64 h-24 z-50 pl-[76px] pr-4 sm:pr-8 lg:pl-8 flex items-center justify-between bg-gradient-to-r from-[#f8f6f2] to-[#f0dddd]">
 
       {/* Page Heading */}
-      <div>
-        <h1 className="text-3xl font-bold text-[#14264b] font-serif">
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-xl sm:text-3xl font-bold text-[#14264b] font-serif">
           {pageTitle}
         </h1>
 
-        <p className="text-sm text-[#64748b] mt-1">
+        <p className="truncate text-sm text-[#64748b] mt-1">
           {today}
         </p>
       </div>
 
       {/* Right Section */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3 pl-3">
 
         {/* Notifications (original bell design; click opens the notifications panel) */}
         <NotificationBell
@@ -77,7 +77,7 @@ export default function SuperAdmin_Topbar({
             {roleInitials}
           </div>
 
-          <span className="text-sm font-semibold text-[#14264b]">
+          <span className="hidden text-sm font-semibold text-[#14264b] sm:inline">
             {roleLabel}
           </span>
 

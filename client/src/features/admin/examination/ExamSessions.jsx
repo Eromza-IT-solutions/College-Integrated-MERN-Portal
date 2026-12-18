@@ -19,6 +19,13 @@ import "../../../assets/styles/aisc-premium.css";
 const toServerStatus = (status) => (status === "Draft" ? "draft" : status === "Completed" ? "closed" : "open");
 const dayStart = (d) => new Date(`${d}T00:00:00`).toISOString();
 const dayEnd = (d) => new Date(`${d}T23:59:59`).toISOString();
+// A stored form date as the day on this computer's calendar (the reverse of dayStart / dayEnd). Cutting the text of the
+// UTC time instead would show the day before, and every edit would move the opening date one day back.
+const localDay = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
 const describe = (err) => {
   const list = err.cause?.response?.data?.error?.errors;
   return list?.length ? list.map((e) => `${e.field}: ${e.message}`).join(" | ") : err.message;
@@ -113,8 +120,11 @@ const normalizeBackendSession = (session, index, lookups = {}) => {
     semester: session.semester ? ROMAN[session.semester] || session.semester : "—",
     semesterNumber: session.semester,
     term: lookups.years?.[session.academicYearId] || session.term || "—",
-    startDate: String(opens).slice(0, 10),
-    endDate: String(closes).slice(0, 10),
+    startDate: localDay(opens),
+    endDate: localDay(closes),
+    // Paper dates are stored as plain calendar days.
+    papersStart: String(session.examStartsAt || "").slice(0, 10),
+    papersEnd: String(session.examEndsAt || "").slice(0, 10),
     status,
     isDemo: false,
   };
@@ -249,6 +259,8 @@ function SessionForm({ initial, reference, onSave, onClose }) {
       academicYearId: "",
       startDate: "",
       endDate: "",
+      papersStart: "",
+      papersEnd: "",
       status: "Draft",
     }
   );
@@ -274,7 +286,8 @@ function SessionForm({ initial, reference, onSave, onClose }) {
       !form.programId ||
       !form.academicYearId ||
       !form.startDate ||
-      !form.endDate
+      !form.endDate ||
+      (!initial && (!form.papersStart || !form.papersEnd))
     ) {
       setError("Please complete all required fields.");
       return;
@@ -282,6 +295,17 @@ function SessionForm({ initial, reference, onSave, onClose }) {
 
     if (form.endDate < form.startDate) {
       setError("End date cannot be earlier than start date.");
+      return;
+    }
+
+    // A session made before paper dates were asked for may stay without them, but not with only one.
+    if (Boolean(form.papersStart) !== Boolean(form.papersEnd)) {
+      setError("Give both paper dates.");
+      return;
+    }
+
+    if (form.papersEnd < form.papersStart) {
+      setError("Papers cannot end before they start.");
       return;
     }
 
@@ -376,11 +400,12 @@ function SessionForm({ initial, reference, onSave, onClose }) {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
+            <label htmlFor="exam-form-opens" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
               Exam form opens *
             </label>
 
             <input
+              id="exam-form-opens"
               type="date"
               className={inputClass}
               value={form.startDate}
@@ -389,16 +414,48 @@ function SessionForm({ initial, reference, onSave, onClose }) {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
+            <label htmlFor="exam-form-closes" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
               Exam form closes *
             </label>
 
             <input
+              id="exam-form-closes"
               type="date"
               className={inputClass}
               min={form.startDate || undefined}
               value={form.endDate}
               onChange={(event) => set("endDate", event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="exam-papers-start" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
+              Papers start *
+            </label>
+
+            <input
+              id="exam-papers-start"
+              type="date"
+              className={inputClass}
+              value={form.papersStart}
+              onChange={(event) => set("papersStart", event.target.value)}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="exam-papers-end" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
+              Papers end *
+            </label>
+
+            <input
+              id="exam-papers-end"
+              type="date"
+              className={inputClass}
+              min={form.papersStart || undefined}
+              value={form.papersEnd}
+              onChange={(event) => set("papersEnd", event.target.value)}
             />
           </div>
         </div>
@@ -429,7 +486,8 @@ function SessionForm({ initial, reference, onSave, onClose }) {
 
         <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
           Saved to the college database. Students can fill the exam form only
-          while the session is Active and today is between the two dates.
+          while the session is Active and today is between the exam form dates.
+          Add each paper's date and time on the Exam Timetables page.
         </p>
 
         <div className="flex justify-end gap-3 pt-1">
@@ -651,6 +709,8 @@ export default function ExamSessions() {
       semester: Number(data.semester),
       formOpensAt: dayStart(data.startDate),
       formClosesAt: dayEnd(data.endDate),
+      examStartsAt: data.papersStart || null,
+      examEndsAt: data.papersEnd || null,
     };
     const status = toServerStatus(data.status);
 
@@ -1394,6 +1454,8 @@ export default function ExamSessions() {
                     academicYearId: modal.session.academicYearId || "",
                     startDate: modal.session.startDate || "",
                     endDate: modal.session.endDate || "",
+                    papersStart: modal.session.papersStart || "",
+                    papersEnd: modal.session.papersEnd || "",
                     status: modal.session.status || "Draft",
                   }
                 : null
@@ -1448,6 +1510,8 @@ export default function ExamSessions() {
                 ["Semester", modal.session.semester],
                 ["Start Date", formatDate(modal.session.startDate)],
                 ["End Date", formatDate(modal.session.endDate)],
+                ["Papers Start", formatDate(modal.session.papersStart)],
+                ["Papers End", formatDate(modal.session.papersEnd)],
                 ["Status", modal.session.status],
               ].map(([label, value]) => (
                 <div

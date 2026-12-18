@@ -1,9 +1,10 @@
-﻿import mongoose from 'mongoose';
+import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
+import './Result.js'; // offeredFor reads the student's published results
 import { decryptField, encryptField, isEncrypted } from '../utils/fieldCrypto.js';
 import { yearOfSemester } from '../utils/academic.js';
 import {
-  EXAM_FORM_STATUS, EXAM_FORM_STATUS_VALUES, STUDENT_STATUS, PAYMENT_STATUS, PAYMENT_PURPOSE, SUBJECT_CATEGORIES, DEFAULT_DIVISION, RESULT_LINE_STATUS,
+  EXAM_FORM_STATUS, EXAM_FORM_STATUS_VALUES, STUDENT_STATUS, ENROLLMENT_STATUS, PAYMENT_STATUS, PAYMENT_PURPOSE, SUBJECT_CATEGORIES, DEFAULT_DIVISION,
 } from '../utils/constants.js';
 
 const { Schema } = mongoose;
@@ -38,7 +39,11 @@ const examFormSchema = new Schema(
     },
     subjects: [
       new Schema(
-        { subjectId: { type: Schema.Types.ObjectId, ref: 'Subject', required: true }, code: String, name: String, category: { type: String, enum: SUBJECT_CATEGORIES } },
+        {
+          subjectId: { type: Schema.Types.ObjectId, ref: 'Subject', required: true }, code: String, name: String, category: { type: String, enum: SUBJECT_CATEGORIES },
+          semester: Number, // the semester the subject belongs to; earlier than the exam's for a backlog paper
+          isBacklog: { type: Boolean, default: false },
+        },
         { _id: false }
       ),
     ],
@@ -134,12 +139,26 @@ examFormSchema.statics.subjectsFor = async function subjectsFor({ studentId, pro
   return byCode(await Subject.find({ programId, semester, isActive: true }).session(s));
 };
 
-/** The subjects the student may tick on this form (see subjectsFor). */
+/**
+ * Everything a student may tick for an exam of this class and semester: the regular subjects (subjectsFor), then the
+ * papers of earlier semesters they still have to clear (Result.backlogFor). One form covers both.
+ */
+examFormSchema.statics.offeredFor = async function offeredFor({ studentId, programId, semester }, { session } = {}) {
+  const regular = await this.subjectsFor({ studentId, programId, semester }, { session });
+  const backlog = await this.db.model('Result').backlogFor({ studentId, programId, beforeSemester: semester }, { session });
+  const row = (subject, isBacklog) => ({
+    _id: subject._id, code: subject.code, name: subject.name, category: subject.category, credits: subject.credits,
+    semester: subject.semester, isBacklog,
+  });
+  return [...regular.map((x) => row(x, false)), ...backlog.map((x) => row(x, true))];
+};
+
+/** The subjects the student may tick on this form (see offeredFor). */
 examFormSchema.methods.offeredSubjects = async function offeredSubjects({ session } = {}) {
   const s = session || null;
   const exam = await this.constructor.db.model('Exam').findById(this.examId).session(s);
   if (!exam) return [];
-  return this.constructor.subjectsFor({ studentId: this.studentId, programId: exam.programId, semester: exam.semester }, { session });
+  return this.constructor.offeredFor({ studentId: this.studentId, programId: exam.programId, semester: exam.semester }, { session });
 };
 
 /** Tick the subjects the student is appearing for (replaces any earlier choice). */
@@ -152,8 +171,8 @@ examFormSchema.methods.selectSubjects = async function selectSubjects(subjectIds
   const notAllowed = wanted.filter((w) => !byId.has(w));
   if (notAllowed.length) throw new AppError('Some selected subjects are not offered for your current semester/program or eligible backlog.', 400, notAllowed.map((w) => ({ field: 'subjects', message: `${w} is not offered` })));
   this.subjects = wanted.map((w) => {
-    const s = byId.get(w);
-    return { subjectId: s._id, code: s.code, name: s.name, category: s.category };
+    const { _id, code, name, category, semester, isBacklog } = byId.get(w);
+    return { subjectId: _id, code, name, category, semester, isBacklog };
   });
   return this.save({ session });
 };
@@ -231,4 +250,3 @@ examFormSchema.statics.decide = async function decide(id, { approve, decidedByUs
 };
 
 export default mongoose.model('ExamForm', examFormSchema);
-

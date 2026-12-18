@@ -274,7 +274,6 @@ const ROLE_PAGES = {
     notices: NoticesAndAnnouncements,
     toppers: Toppers,
     "enquiry-contacts": EnquiryContacts,
-    enquiries: EnquiriesInbox,
   },
   admissionAdmin: {
     applications: Applications,

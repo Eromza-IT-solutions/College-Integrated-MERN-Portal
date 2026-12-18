@@ -89,10 +89,27 @@ describe("Examination Form subjects", () => {
     expect(ws.initialStatus.rejected).toEqual({ note: "Tick Business Economics too" }); // the student sees why
     expect(ws.exams.map((e) => [e.code, e.picked])).toEqual([["BCA101", true], ["BCA102", false]]);
 
-    await submitExamFormSelection(ws, ["BCA101", "BCA102"]);
+    await submitExamFormSelection(ws, ["s1", "s2"]);
     expect(api.startExamForm).not.toHaveBeenCalled();
     expect(api.saveExamFormSubjects).toHaveBeenCalledWith("form-r", ["s1", "s2"]);
     expect(api.continueExamForm).toHaveBeenCalledWith("form-r");
+  });
+
+  it("a backlog paper is listed with its semester and sent by id, even when its code repeats a regular code", async () => {
+    const offered = [
+      { ...SUBJECTS[0], semester: 2, isBacklog: false },
+      { _id: "old", code: "BCA101", name: "Basics of Accounting", credits: 4, semester: 1, isBacklog: true },
+    ];
+    api.fetchExamEligibility.mockResolvedValue({ exams: [openExam({ semester: 2, offered })] });
+    api.startExamForm.mockResolvedValue({ _id: "form-b", status: "draft", offered });
+    api.saveExamFormSubjects.mockResolvedValue({});
+    api.continueExamForm.mockResolvedValue({ _id: "form-b", status: "pendingPayment" });
+
+    const ws = await loadExamWorkspace();
+    expect(ws.exams.map((e) => [e.name, e.semester, e.isBacklog])).toEqual([["Financial Accounting", 2, false], ["Basics of Accounting", 1, true]]);
+
+    await submitExamFormSelection(ws, ["old"]);
+    expect(api.saveExamFormSubjects).toHaveBeenCalledWith("form-b", ["old"]);
   });
 
   it("submitting starts the form, saves the ticked subjects and moves to payment", async () => {
@@ -102,7 +119,7 @@ describe("Examination Form subjects", () => {
     api.continueExamForm.mockResolvedValue({ _id: "form-new", status: "pendingPayment" });
 
     const ws = await loadExamWorkspace();
-    await submitExamFormSelection(ws, ["BCA102"]);
+    await submitExamFormSelection(ws, ["s2"]);
 
     expect(api.startExamForm).toHaveBeenCalledWith("exam-open");
     expect(api.saveExamFormSubjects).toHaveBeenCalledWith("form-new", ["s2"]);

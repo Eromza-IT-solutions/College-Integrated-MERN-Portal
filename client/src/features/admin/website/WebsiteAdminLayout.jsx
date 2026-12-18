@@ -19,13 +19,12 @@ function WebsiteAdminLayout() {
     { label: "Notices & Announcements", to: "/website-admin/notices" },
     { label: "University Toppers", to: "/website-admin/toppers" },
     { label: "Enquiry Contacts", to: "/website-admin/enquiry-contacts" },
-    { label: "Enquiries", to: "/website-admin/enquiries" },
   ];
 
   return (
     <div className="website-admin-font min-h-screen w-full overflow-x-hidden bg-eromza-bg">
 
-      {/* Font and Logout Styling */}
+      {/* Font */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap');
 
@@ -37,18 +36,6 @@ function WebsiteAdminLayout() {
         .website-admin-font h2,
         .website-admin-font h3 {
           font-family: 'Playfair Display', serif;
-        }
-
-        .website-admin-font aside > div:last-child > button:first-child {
-          transition: all 0.2s ease;
-        }
-
-        .website-admin-font aside > div:last-child > button:first-child:hover,
-        .website-admin-font aside > div:last-child > button:first-child:active {
-          background-color: #7f1d1d !important;
-          color: #ffffff !important;
-          box-shadow: none !important;
-          transform: none;
         }
       `}</style>
 
@@ -65,7 +52,7 @@ function WebsiteAdminLayout() {
       />
 
       {/* Main Content */}
-      <main className="box-border min-h-screen min-w-0 max-w-full overflow-x-hidden px-4 pb-6 pt-[112px] sm:px-6 lg:ml-[240px] lg:w-[calc(100%-240px)] lg:px-8">
+      <main className="box-border min-h-screen min-w-0 max-w-full overflow-x-hidden px-4 pb-6 pt-[112px] sm:px-6 lg:ml-64 lg:w-[calc(100%-16rem)] lg:px-8">
         <div className="min-w-0 w-full max-w-full">
           <Outlet />
         </div>

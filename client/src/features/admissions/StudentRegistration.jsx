@@ -3,30 +3,28 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   User, Mail, Phone, CalendarDays, Lock, Eye, EyeOff, ShieldCheck, RefreshCw, ArrowRight,
-  ArrowLeft, CheckCircle2, AlertCircle, Loader2, GraduationCap, Clock, RotateCcw, LogIn,
-  KeyRound, Check, X, Smartphone, MailCheck, ListChecks,
+  CheckCircle2, AlertCircle, Loader2, GraduationCap, RotateCcw, LogIn,
+  KeyRound, Check, X, ListChecks,
 } from "lucide-react";
 import PublicBackButton from "../public-website/components/PublicBackButton";
 
 /* ---------- content ---------- */
 const INSTRUCTIONS = [
   "Please enter your mobile number and email id carefully.",
-  "You will receive OTP on your mobile number and email id after filling this form to verify your details.",
-  "After verifying your details with OTP, your account will be activated and you will receive SMS confirmation.",
-  "OTP received on your mobile number and email id will get expired in 30 minutes.",
-  "If you have received OTP & didn't use it within 30 minutes, use \"Forget ID\" link in Login Menu page to activate your account.",
-  "Please keep your mobile switched on and in network range to receive OTP quickly, please check for OTP email in your email's inbox and spam folders.",
-  "If you have already tried registering and did not receive any SMS/OTP, you can recover your account using \"Forget ID\" link in login menu.",
+  "You will receive a verification link on your email id after filling this form.",
+  "Click the link in the email to verify your details and activate your account.",
+  "The verification link will expire in 24 hours.",
+  "If your verification link has expired, please contact the college office to activate your account.",
+  "Please check your email's inbox and spam folders for the verification email.",
+  "If you have already tried registering and did not receive the verification email, check your spam folder or contact the college office.",
   "Special symbols such as (#, !, $, &, *, .,) are not allowed in password.",
 ];
 
-const OTP_SECONDS = 30 * 60;
 const FORBIDDEN = /[#!$&*.,^()]/;
 const EMPTY = { name: "", email: "", mobile: "", dob: "", password: "", captcha: "" };
 
 /* ---------- helpers ---------- */
 const genCode = () => Array.from({ length: 5 }, () => Math.floor(Math.random() * 10)).join("");
-const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 const DOB_MIN = "1960-01-01";
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -99,45 +97,15 @@ function Field({ label, icon: Icon, error, ok, note, children, className = "" })
   );
 }
 
-function OtpInput({ value, onChange, disabled, label }) {
-  const refs = useRef([]);
-  const set = (i, ch) => {
-    const arr = value.padEnd(6, " ").split("");
-    arr[i] = ch || " ";
-    onChange(arr.join("").trimEnd().replace(/ /g, ""));
-  };
-  return (
-    <div className="sr-otp" role="group" aria-label={label}>
-      {Array.from({ length: 6 }, (_, i) => (
-        <input key={i} ref={(el) => (refs.current[i] = el)} inputMode="numeric" maxLength={1} disabled={disabled}
-          value={value[i] || ""} aria-label={`${label} digit ${i + 1}`}
-          onChange={(e) => {
-            const ch = e.target.value.replace(/\D/g, "").slice(-1);
-            set(i, ch);
-            if (ch && i < 5) refs.current[i + 1]?.focus();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Backspace" && !value[i] && i > 0) refs.current[i - 1]?.focus();
-          }}
-          onPaste={(e) => {
-            const t = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-            if (t) { e.preventDefault(); onChange(t); refs.current[Math.min(t.length, 5)]?.focus(); }
-          }} />
-      ))}
-    </div>
-  );
-}
-
 /* ---------- page ---------- */
 export default function StudentRegistration({
   logo, bgImage, onLogin, onRecover = () => {},
   // async (values) => {}  – call your API here; throw to show an error
   onRegister = (values) => registerApplicant({ fullName: values.name, email: values.email, mobile: values.mobile, password: values.password }),
-  onVerify = async () => {},
 }) {
   const navigate = useNavigate();
-  const [step, setStep] = useState("form"); // form | otp | done
-  // The server verifies the email address with a link (no SMS OTP service exists), so after registering
+  const [step, setStep] = useState("form"); // form | done
+  // The server verifies the email address with a link so after registering
   // the page asks the applicant to open that link; /verify-email?token=... activates the account here.
   const [verified, setVerified] = useState(false);
   const goLogin = onLogin || (() => navigate("/login"));
@@ -158,8 +126,6 @@ export default function StudentRegistration({
   const [busy, setBusy] = useState(false);
   const [apiErr, setApiErr] = useState("");
   const [shake, setShake] = useState(false);
-  const [otp, setOtp] = useState({ mobile: "", email: "" });
-  const [left, setLeft] = useState(OTP_SECONDS);
 
   const errors = useMemo(() => validate(v, code), [v, code]);
   const showErr = (k) => (touched[k] || tried) && errors[k];
@@ -175,14 +141,6 @@ const rules = [
   { ok: pw.length > 0 && !FORBIDDEN.test(pw), text: "No special symbols (# ! $ & * . , ^ ( ))" },
 ];
 const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 0) : 0;
-
-  /* OTP countdown */
-  useEffect(() => {
-    if (step !== "otp") return;
-    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(id);
-  }, [step]);
-  const expired = left === 0;
 
   const clearAll = () => { setV(EMPTY); setTouched({}); setTried(false); setApiErr(""); setCode(genCode()); };
 
@@ -204,18 +162,6 @@ const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 
     } finally { setBusy(false); }
   };
 
-  const verify = async (e) => {
-    e.preventDefault();
-    if (otp.mobile.length < 6 || otp.email.length < 6 || expired) return;
-    setBusy(true); setApiErr("");
-    try {
-      await onVerify({ mobile: v.mobile, email: v.email, mobileOtp: otp.mobile, emailOtp: otp.email });
-      setStep("done");
-    } catch (err) { setApiErr(err?.message || "Invalid OTP. Please check and try again."); }
-    finally { setBusy(false); }
-  };
-
-  const maskedMobile = `+91 ${v.mobile.slice(0, 2)}••••••${v.mobile.slice(-2)}`;
   const maskedEmail = v.email.replace(/^(.).*(@.*)$/, "$1•••••$2");
 
   return (
@@ -248,7 +194,7 @@ const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 
           </section>
         </aside>
 
-        {/* ---------- right: form / otp / done ---------- */}
+        {/* ---------- right: form / done ---------- */}
         <section className="sr-right">
           {step === "form" && (
             <form onSubmit={submit} noValidate className="sr-step">
@@ -318,45 +264,6 @@ const strength = pw ? rules.filter((r) => r.ok).length + (pw.length >= 12 ? 1 : 
               <div className="sr-links">
                 <button type="button" className="sr-btn sr-outline" onClick={goLogin}><LogIn size={16} /> If Already Registered Click to Login</button>
                 <button type="button" className="sr-btn sr-outline" onClick={onRecover}><KeyRound size={16} /> If Forgot Password Click to Recover</button>
-              </div>
-            </form>
-          )}
-
-          {step === "otp" && (
-            <form onSubmit={verify} className="sr-step sr-center">
-              <div className="sr-badge"><ShieldCheck size={30} /></div>
-              <h1>Verify your details</h1>
-              <p className="sr-sub">Enter the OTPs sent to your mobile number and email id.</p>
-
-              <div className={`sr-timer ${expired ? "end" : left < 300 ? "low" : ""}`}>
-                <Clock size={15} /> {expired ? "OTP expired" : <>OTP expires in <b>{mmss(left)}</b></>}
-                <span className="sr-track"><i style={{ width: `${(left / OTP_SECONDS) * 100}%` }} /></span>
-              </div>
-
-              {apiErr && <div className="sr-alert" role="alert"><AlertCircle size={16} /> {apiErr}</div>}
-
-              <div className="sr-otp-block">
-                <div className="sr-otp-h"><Smartphone size={16} /> Mobile OTP <small>sent to {maskedMobile}</small></div>
-                <OtpInput label="Mobile OTP" value={otp.mobile} onChange={(x) => setOtp((o) => ({ ...o, mobile: x }))} disabled={expired || busy} />
-              </div>
-              <div className="sr-otp-block">
-                <div className="sr-otp-h"><MailCheck size={16} /> Email OTP <small>sent to {maskedEmail}</small></div>
-                <OtpInput label="Email OTP" value={otp.email} onChange={(x) => setOtp((o) => ({ ...o, email: x }))} disabled={expired || busy} />
-              </div>
-
-              {expired ? (
-                <p className="sr-note">Your OTP has expired. Use the “Forget ID” link on the Login page to activate your account.</p>
-              ) : (
-                <p className="sr-note">Please keep your mobile switched on, and check your email’s inbox and spam folders.</p>
-              )}
-
-              <div className="sr-actions sr-actions-c">
-                <button type="submit" className="sr-btn sr-primary" disabled={busy || expired || otp.mobile.length < 6 || otp.email.length < 6}>
-                  {busy ? <><Loader2 size={17} className="sr-spin" /> Verifying…</> : <>Verify &amp; Activate <ArrowRight size={17} /></>}
-                </button>
-                <button type="button" className="sr-btn sr-ghost" onClick={expired ? onRecover : () => { setStep("form"); setApiErr(""); }}>
-                  {expired ? <><KeyRound size={15} /> Go to Forget ID</> : <><ArrowLeft size={15} /> Edit details</>}
-                </button>
               </div>
             </form>
           )}
@@ -501,24 +408,10 @@ const CSS = `
 .sr-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px;padding-top:22px;border-top:1px solid #edf0f7}
 .shake{animation:sr-shake .45s}
 
-/* otp / success */
+/* success */
 .sr-center{text-align:center;max-width:460px;margin:0 auto}
-.sr-badge,.sr-success{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 16px;border-radius:22px;color:var(--navy2);background:#e8ecfb;animation:sr-pop .4s}
+.sr-success{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 16px;border-radius:22px;color:var(--navy2);background:#e8ecfb;animation:sr-pop .4s}
 .sr-success{border-radius:50%;color:#12915a;background:#e1f5ec;box-shadow:0 0 0 10px rgba(18,145,90,.1)}
-.sr-timer{position:relative;display:inline-flex;align-items:center;gap:8px;margin-bottom:22px;padding:8px 16px 12px;border-radius:999px;background:#fff6dc;border:1px solid #f3dd9a;color:#8a5a00;font-size:13px;overflow:hidden}
-.sr-timer.low{background:#fdecef;border-color:#f4c2cb;color:var(--maroon2)}
-.sr-timer.end{background:#eef0f6;border-color:var(--line);color:var(--muted)}
-.sr-timer b{font-variant-numeric:tabular-nums}
-.sr-track{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.06)}
-.sr-track i{display:block;height:100%;background:var(--gold);transition:width 1s linear}
-.sr-otp-block{margin-bottom:18px;text-align:left}
-.sr-otp-h{display:flex;align-items:center;gap:8px;margin-bottom:9px;font-size:13px;font-weight:600}
-.sr-otp-h svg{color:var(--maroon2)}.sr-otp-h small{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--muted)}
-.sr-otp{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}
-.sr-otp input{width:100%;height:54px;border-radius:12px;border:1px solid var(--line);background:#eaf0fd;text-align:center;font:600 20px 'Playfair Display',serif;color:var(--navy);outline:0;transition:border-color .2s,box-shadow .2s,transform .15s}
-.sr-otp input:focus{border-color:var(--navy2);background:#fff;box-shadow:0 0 0 4px rgba(27,45,107,.12);transform:translateY(-2px)}
-.sr-otp input:disabled{opacity:.5}
-.sr-note{margin:4px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
 
 .sr-copy{margin:26px 0 0;padding-top:16px;border-top:1px solid #edf0f7;text-align:center;font-size:11.5px;color:#9aa3bd}
 .sr-spin{animation:sr-spin 1s linear infinite}

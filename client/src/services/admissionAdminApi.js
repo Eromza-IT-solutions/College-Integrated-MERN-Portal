@@ -29,6 +29,17 @@ export async function fetchAdmissionFeeSummary(params = {}) {
   return dataOf(await http.get("/admissions/fees/summary", { params }));
 }
 
+/** The names of the subjects a course offers in the first semester of a year. */
+export async function fetchCourseSubjects({ programId, yearOfStudy }) {
+  const groups = dataOf(await http.get("/admissions/subjects", { params: { programId, yearOfStudy } })) || {};
+  return [...new Set(Object.values(groups).flat().map((subject) => subject.name))];
+}
+
+/** Adds the admission fee of a course together with its new subjects (the amount is in paise). */
+export async function addAdmissionFeeStructure(body) {
+  return dataOf(await http.post("/admissions/fees/structures", body));
+}
+
 /** Returns { items, meta: { page, limit, total, totalPages } }. */
 export async function fetchApplications(params = {}) {
   const clean = Object.fromEntries(

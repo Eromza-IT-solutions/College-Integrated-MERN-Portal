@@ -22,16 +22,6 @@ const scheduleItem = z.object({
   room: z.string().trim().max(80).optional(),
 }).strict().refine((item) => item.endTime > item.startTime, 'endTime must be after startTime');
 
-const examBody = z.object({
-  name: z.string().trim().min(1).max(160),
-  academicYearId: objectId('academicYearId'),
-  programId: objectId('programId'),
-  semester: z.number({ required_error: 'semester is required' }).int().min(1).max(12),
-  formOpensAt: dateTime('formOpensAt'),
-  formClosesAt: dateTime('formClosesAt'),
-  schedule: z.array(scheduleItem).max(60).optional(),
-}).strict();
-
 // The exam period is a calendar day ("YYYY-MM-DD"); null clears it.
 const examDay = (label) => z.string({ invalid_type_error: `${label} must be a date` })
   .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be a date (YYYY-MM-DD)`)
@@ -43,10 +33,20 @@ const examDay = (label) => z.string({ invalid_type_error: `${label} must be a da
   .nullable()
   .optional();
 
-const examUpdateBody = examBody.partial().extend({
-  status: z.enum(EXAM_STATUS_VALUES).optional(),
+const examBody = z.object({
+  name: z.string().trim().min(1).max(160),
+  academicYearId: objectId('academicYearId'),
+  programId: objectId('programId'),
+  semester: z.number({ required_error: 'semester is required' }).int().min(1).max(12),
+  formOpensAt: dateTime('formOpensAt'),
+  formClosesAt: dateTime('formClosesAt'),
   examStartsAt: examDay('Exam start date'),
   examEndsAt: examDay('Exam end date'),
+  schedule: z.array(scheduleItem).max(60).optional(),
+}).strict();
+
+const examUpdateBody = examBody.partial().extend({
+  status: z.enum(EXAM_STATUS_VALUES).optional(),
 }).strict().refine(atLeastOne, 'Send at least one field to change');
 
 const examQuery = z.object({
@@ -67,6 +67,7 @@ const formQuery = z.object({
 const referenceQuery = z.object({
   programId: objectId('programId').optional(),
   semester: z.coerce.number().int().min(1).max(12).optional(),
+  includeEarlier: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 }).strict();
 
 const subjectSelectionBody = z.object({

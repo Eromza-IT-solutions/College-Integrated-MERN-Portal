@@ -514,7 +514,19 @@ async function feeSummary(req, query = {}) {
   ]);
 
   const programIds = [...new Set([...expected, ...collected, ...sheet].map((r) => String(r._id)).filter((v) => v && v !== 'null'))];
-  const programs = await Program.find({ _id: { $in: programIds } }).select('name code').sort({ name: 1 }).lean();
+  const [programs, subjects] = await Promise.all([
+    Program.find({ _id: { $in: programIds } }).select('name code').sort({ name: 1 }).lean(),
+    Subject.find({ programId: { $in: programIds }, isActive: true }).select('name programId category').sort({ semester: 1, code: 1 }).lean(),
+  ]);
+  // The subject names of each class: its major subjects first (the others are mostly shared between classes), each in
+  // semester order. A name taught in more than one semester is listed once.
+  subjects.sort((a, b) => Number(b.category === 'major') - Number(a.category === 'major'));
+  const subjectsOf = new Map();
+  for (const subject of subjects) {
+    const key = String(subject.programId);
+    if (!subjectsOf.has(key)) subjectsOf.set(key, new Set());
+    subjectsOf.get(key).add(subject.name);
+  }
   const byId = (list) => new Map(list.map((r) => [String(r._id), r]));
   const expectedOf = byId(expected);
   const collectedOf = byId(collected);
@@ -529,6 +541,7 @@ async function feeSummary(req, query = {}) {
       programId: p._id,
       name: p.name,
       code: p.code,
+      subjects: [...(subjectsOf.get(key) || [])],
       feeFromPaise: f.minPaise ?? null,
       feeToPaise: f.maxPaise ?? null,
       expectedPaise: e.expectedPaise || 0,
@@ -560,6 +573,53 @@ async function feeSummary(req, query = {}) {
     },
     programs: rows,
   };
+}
+
+/**
+ * Add the admission fee of a class (Fees & Payments, "+"). The new subjects of the class are added first; a class that
+ * has no subjects at all cannot get a fee. Subjects and fee are saved together or not at all.
+ */
+async function addFeeStructure(req, body) {
+  const [year, program] = await Promise.all([AcademicYear.findById(body.academicYearId), Program.findById(body.programId)]);
+  if (!year) throw new AppError('Academic year not found', 404);
+  if (![ACADEMIC_YEAR_STATUS.CURRENT, ACADEMIC_YEAR_STATUS.UPCOMING].includes(year.status)) {
+    throw new AppError('A fee can be added only for the current or an upcoming academic year', 409);
+  }
+  if (!program || !program.isActive) throw new AppError('Course not found', 404);
+  if (!program.hasYear(body.yearOfStudy)) throw new AppError(`Year ${body.yearOfStudy} is not offered for this course`, 400);
+
+  const { subjects: newSubjects, programId, ...feeFields } = body;
+  return withTransaction(async ({ session }) => {
+    const subjects = [];
+    for (const fields of newSubjects) {
+      try {
+        const [subject] = await Subject.create([{ ...fields, programId }], { session });
+        subjects.push(subject);
+      } catch (err) {
+        if (err.code !== 11000) throw err;
+        throw new AppError(`The subject code ${fields.code} is already used in semester ${fields.semester} of this course`, 409, undefined, 'SUBJECT_EXISTS');
+      }
+    }
+    const semesters = [body.yearOfStudy * 2 - 1, body.yearOfStudy * 2];
+    if (!(await Subject.exists({ programId, semester: { $in: semesters }, isActive: true }).session(session))) {
+      throw new AppError('Add at least one subject to this course before its fee', 409, undefined, 'SUBJECT_REQUIRED');
+    }
+
+    let fee;
+    try {
+      [fee] = await FeeStructure.create([{ ...feeFields, programId, purpose: PAYMENT_PURPOSE.ADMISSION }], { session });
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      throw new AppError('This course already has a fee for that year, division and fees category', 409, undefined, 'FEE_EXISTS');
+    }
+    await audit(req, {
+      action: 'feeStructureCreated',
+      entityType: 'feeStructure',
+      entityId: fee._id,
+      details: { purpose: fee.purpose, programId: String(programId), amountPaise: fee.amountPaise, subjectsAdded: subjects.map((s) => s.code) },
+    }, { session });
+    return { fee, subjects };
+  });
 }
 
 /**
@@ -1149,6 +1209,7 @@ export {
   listApplications,
   stats,
   feeSummary,
+  addFeeStructure,
   getApplication,
   applicationPdfData,
   documentRules,

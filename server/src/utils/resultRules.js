@@ -11,7 +11,8 @@ const round2 = (n) => Math.round(n * 100) / 100;
  *    Failing either part means grade F, grade point 0 and no credits, even if the total looks high.
  *  - An absent student gets grade AB (grade point 0) and fails the subject.
  *  - A passed subject gets its letter grade and grade point from the total percentage (O 90+, A+ 80+, A 70+, B+ 55+, B 50+, C 45+, P 40+).
- * Per semester: SGPA = sum(credits x grade point) / sum(credits), over subjects that count for CGPA.
+ * Per semester: SGPA = sum(credits x grade point) / sum(credits), over subjects that count for CGPA. A backlog paper
+ *  (isBacklog) belongs to an earlier semester, so it is graded and counts for CGPA but not for this semester's SGPA.
  * Overall: CGPA is the same sum over all semesters. The final letter grade comes from the SGPA or CGPA (O 9.5+ ... P 4.0+, else F).
  */
 
@@ -102,7 +103,7 @@ function evaluate(lines, grading = GRADING) {
   if (isComplete) {
     percentage = totalMax > 0 ? Math.round((totalObtained * 10000) / totalMax) / 100 : 0;
     outcome = failed === 0 ? RESULT_OUTCOME.PASS : RESULT_OUTCOME.FAIL;
-    sgpa = weightedAverage(lines.map((l, i) => ({ credits: l.credits, countsForCgpa: l.countsForCgpa, gradePoint: done[i].gradePoint })));
+    sgpa = weightedAverage(lines.map((l, i) => ({ credits: l.credits, countsForCgpa: l.countsForCgpa !== false && !l.isBacklog, gradePoint: done[i].gradePoint })));
     finalGrade = finalGradeFor(sgpa);
   }
   return { lines: done, totalObtained, totalMax, failedSubjects: failed, isComplete, percentage, outcome, sgpa, finalGrade, creditsTotal, creditsEarned };

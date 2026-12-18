@@ -3,14 +3,14 @@ import { fetchSystemSettings, saveSystemSettings } from "../../../services/staff
 import {
   Settings, ShieldCheck, Bell, HardDrive, ChevronDown, CheckCircle2, RotateCcw,
   Save, Loader2, Building2, CalendarDays, UserCog, Lock, Clock, KeyRound,
-  Mail, MessageSquare, GraduationCap, BarChart3, CloudUpload, Globe, Phone, MessageCircle,
+  Mail, GraduationCap, BarChart3, CloudUpload, Globe, Phone, MessageCircle,
 } from "lucide-react";
 
 /* ---------- config ---------- */
 const DEFAULTS = {
   name: "Abeda Inamdar Senior College", year: "2026 - 2027", role: "Student",
   twoFactor: true, timeout: "30", minLen: "8", lockout: false,
-  email: true, sms: false, admissions: true, reports: false,
+  email: true, admissions: true, reports: false,
   autoBackup: true, freq: "Daily",
   ignouName: "", ignouPhone: "", admissionHours: "", whatsapp: "", address: "",
 };
@@ -18,7 +18,7 @@ const DEFAULTS = {
 const TABS = [
   { id: "general", label: "General", icon: Settings, keys: ["name", "year", "role"] },
   { id: "security", label: "Security", icon: ShieldCheck, keys: ["twoFactor", "timeout", "minLen", "lockout"] },
-  { id: "notifications", label: "Notifications", icon: Bell, keys: ["email", "sms", "admissions", "reports"] },
+  { id: "notifications", label: "Notifications", icon: Bell, keys: ["email", "admissions", "reports"] },
   { id: "website", label: "Public Website", icon: Globe, keys: ["ignouName", "ignouPhone", "admissionHours", "whatsapp", "address"] },
   { id: "backup", label: "Backup", icon: HardDrive, keys: ["autoBackup", "freq"] },
 ];
@@ -34,7 +34,7 @@ function fromApi(doc) {
   return {
     name: doc.general?.collegeName || "", year: toYearLabel(doc.general?.academicYear) || DEFAULTS.year, role: cap(doc.general?.defaultRole || "student"),
     twoFactor: Boolean(doc.security?.twoFactor), timeout: String(doc.security?.sessionTimeoutMinutes ?? 30), minLen: String(doc.security?.minPasswordLength ?? 8), lockout: Boolean(doc.security?.lockout),
-    email: Boolean(doc.notifications?.email), sms: Boolean(doc.notifications?.sms), admissions: Boolean(doc.notifications?.admissions), reports: Boolean(doc.notifications?.reports),
+    email: Boolean(doc.notifications?.email), admissions: Boolean(doc.notifications?.admissions), reports: Boolean(doc.notifications?.reports),
     autoBackup: Boolean(doc.backup?.autoBackup), freq: cap(doc.backup?.frequency || "daily"),
     ignouName: doc.website?.ignouContactName || "", ignouPhone: doc.website?.ignouContactPhone || "",
     admissionHours: doc.website?.admissionHours || "", whatsapp: doc.website?.whatsappNumber || "",
@@ -45,7 +45,7 @@ function toApi(v) {
   return {
     general: { collegeName: v.name.trim(), academicYear: toYearKey(v.year), defaultRole: v.role.toLowerCase() },
     security: { twoFactor: v.twoFactor, sessionTimeoutMinutes: Number(v.timeout), minPasswordLength: Number(v.minLen), lockout: v.lockout },
-    notifications: { email: v.email, sms: v.sms, admissions: v.admissions, reports: v.reports },
+    notifications: { email: v.email, admissions: v.admissions, reports: v.reports },
     backup: { autoBackup: v.autoBackup, frequency: v.freq.toLowerCase() },
     website: {
       ignouContactName: v.ignouName.trim(), ignouContactPhone: v.ignouPhone.trim(),
@@ -237,9 +237,6 @@ export default function SystemSettings() {
             <div className="form single">
               <Row label="Email alerts" icon={Mail} hint="Account activity and system notices" wide>
                 <Toggle on={s.email} onChange={set("email")} label="Email alerts" />
-              </Row>
-              <Row label="SMS alerts" icon={MessageSquare} hint="Urgent security messages only" wide>
-                <Toggle on={s.sms} onChange={set("sms")} label="SMS alerts" />
               </Row>
               <Row label="New admission applications" icon={GraduationCap} hint="Notify the Admission Admin panel" wide>
                 <Toggle on={s.admissions} onChange={set("admissions")} label="Admission notifications" />
