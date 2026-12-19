@@ -1,10 +1,18 @@
 import { useState } from "react";
-import { CheckCircle2, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Card, Pill, Notice, PageShell, useExam, fmt } from "./ExamShared";
+import { SUBJECT_GROUP_LABELS } from "../admission/AdmissionSchema";
+
+// Section headings, as on the admission form's subject step: the majors are the "Major Groups", the minors the
+// "Minor Groups", every other NEP category its own label. A subject with no category goes under "Other subjects".
+const GROUP_HEADINGS = { major: "Major Groups", minor: "Minor Groups" };
+const heading = (group) => GROUP_HEADINGS[group] || SUBJECT_GROUP_LABELS[group] || "Other subjects";
+// The major subjects of this semester are compulsory: always ticked. A backlog paper never is.
+const isCompulsory = (e) => !e.isBacklog && e.category === "major";
 
 function FormSection() {
   const { exam, exams, status, deadlines, go, actions } = useExam();
-  const [picked, setPicked] = useState(() => new Set(exams.filter((e) => e.picked !== false).map((e) => e.id)));
+  const [picked, setPicked] = useState(() => new Set(exams.filter((e) => e.picked !== false || isCompulsory(e)).map((e) => e.id)));
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,14 +32,21 @@ function FormSection() {
           <b>Form submitted</b> — reference <b>{status.form.ref}</b> for {status.form.codes.length} subject(s).
         </Notice>
         <div className="next-step">
-          <p>{status.fee ? "Fee paid. Your form is with the examination office for approval." : "Next step: pay the examination form fee."}</p>
-          {!status.fee && <button type="button" className="btn" onClick={() => go("fee")}>Pay fee <ArrowRight size={15} /></button>}
+          {/* Order: the examination office approves the form first; only then the fee is paid. */}
+          <p>
+            {status.approved && status.fee ? "Approved and fee paid. Your hall ticket will be issued by the examination office."
+              : status.approved ? "Approved by the examination office. Next step: pay the examination form fee."
+              : status.fee ? "Fee paid. Your form is with the examination office for approval."
+              : "Your form is with the examination office for approval. You can pay the examination fee once it is approved."}
+          </p>
+          {status.approved && !status.fee && <button type="button" className="btn" onClick={() => go("fee")}>Pay fee <ArrowRight size={15} /></button>}
         </div>
       </Card>
     );
   }
 
   const toggle = (id) => {
+    if (exams.some((e) => e.id === id && isCompulsory(e))) return;
     const n = new Set(picked);
     if (n.has(id)) n.delete(id); else n.add(id);
     setPicked(n);
@@ -40,17 +55,29 @@ function FormSection() {
   const credits = exams.filter((e) => picked.has(e.id)).reduce((a, b) => a + b.credits, 0);
   const regular = exams.filter((e) => !e.isBacklog);
   const backlog = exams.filter((e) => e.isBacklog);
-  const subjectList = (list) => (
-    <div className="subjects">
-      {list.map((e) => (
-        <label key={e.id} className={"subject" + (picked.has(e.id) ? " on" : "")}>
-          <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} />
-          <span className="tick"><CheckCircle2 size={18} /></span>
-          <span><b>{e.name}</b><small>{e.code} · {e.isBacklog ? `Semester ${e.semester} · ` : ""}{e.credits} credits · {fmt(e.date, { day: "numeric", month: "short" })}</small></span>
-        </label>
-      ))}
-    </div>
+  // The subjects as a checklist: one row with a checkbox per subject.
+  const subjectList = (list, label) => (
+    <ul className="checklist" aria-label={label}>
+      {list.map((e) => {
+        const locked = isCompulsory(e);
+        return (
+          <li key={e.id}>
+            <label className={"check-row" + (picked.has(e.id) ? " on" : "") + (locked ? " locked" : "")} title={locked ? "Compulsory subject of this class" : undefined}>
+              <input type="checkbox" disabled={locked} checked={locked || picked.has(e.id)} onChange={() => toggle(e.id)} />
+              <span className="code">{e.code}</span>
+              <b>{e.name}</b>
+              <small>{e.isBacklog ? `Semester ${e.semester} · ` : ""}{e.credits} credits · {fmt(e.date, { day: "numeric", month: "short" })}</small>
+              {locked && <em className="must">Compulsory</em>}
+            </label>
+          </li>
+        );
+      })}
+    </ul>
   );
+  // This semester's subjects, one section per category in the admission form's order (unknown categories last).
+  const order = Object.keys(SUBJECT_GROUP_LABELS);
+  const rank = (group) => (order.includes(group) ? order.indexOf(group) : order.length);
+  const groups = [...new Set(regular.map((e) => e.category))].sort((a, b) => rank(a) - rank(b));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -79,12 +106,20 @@ function FormSection() {
             {status.rejected.note ? ` Reason: ${status.rejected.note}` : ""} Correct it below and submit again.
           </Notice>
         )}
-        <p className="lead">Review the subjects you will appear for this session. Uncheck any subject you are not appearing for.</p>
-        {subjectList(regular)}
+        <p className="lead">Review the subjects you will appear for this session. Major subjects are compulsory; uncheck any other subject you are not appearing for.</p>
+        {groups.map((group) => (
+          <div key={group || "other"}>
+            <p className="check-group">
+              {heading(group)}
+              {group === "major" && <span> — compulsory subjects are included automatically</span>}
+            </p>
+            {subjectList(regular.filter((e) => e.category === group), heading(group))}
+          </div>
+        ))}
         {backlog.length > 0 && (
           <>
             <p className="lead" style={{ marginTop: 18 }}><b>Backlog papers</b> from earlier semesters, written with this exam on the same form.</p>
-            {subjectList(backlog)}
+            {subjectList(backlog, "Backlog papers for this exam")}
           </>
         )}
         <div className="summary-line"><span>{picked.size} subject(s) selected</span><b>{credits} credits</b></div>

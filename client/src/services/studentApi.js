@@ -1,4 +1,5 @@
 import http from "./http";
+import { openPdf } from "./openPdf";
 
 function dataOf(response) {
   return response.data.data;
@@ -150,6 +151,9 @@ export function downloadHallTicketPdf(ticket) {
     `hall-ticket-${ticket.enrollmentNumber || ticket._id}.pdf`,
   );
 }
+
+// The same hall ticket in a new tab, for printing.
+export const openHallTicketPdf = (ticket) => openPdf(`/exam-forms/hall-tickets/${ticket._id}/pdf`);
 
 export function downloadExamFormPdf(form) {
   return downloadFile(

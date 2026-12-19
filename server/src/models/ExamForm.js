@@ -22,10 +22,11 @@ const encryptedMobile = {
 };
 
 // A student's exam form. The details are filled in automatically from the admission record; the student only ticks
-// the subjects they are appearing for, and then pays the fee.
-//   draft -> (tick subjects, press Continue) -> pendingPayment -> (payment succeeds) -> submitted -> approved or rejected
-//   rejected -> (correct the subjects, press Continue while the form window is open) -> submitted again (fee already
-//   paid, so not charged twice) or pendingPayment (fee not paid yet)
+// the subjects they are appearing for. The Examination Admin approves the form first; only then the student pays.
+//   draft -> (tick subjects, press Continue) -> submitted -> (Examination Admin approves) -> pendingPayment
+//     -> (payment succeeds, while the form window is open) -> approved (complete: gets a hall ticket)
+//   A zero fee form is approved straight away. submitted -> (rejected, with a reason) -> rejected
+//     -> (correct the subjects, press Continue while the form window is open) -> submitted again
 const examFormSchema = new Schema(
   {
     examId: { type: Schema.Types.ObjectId, ref: 'Exam', required: true, index: true },
@@ -65,9 +66,12 @@ examFormSchema.index({ examId: 1, studentId: 1 }, { unique: true });
 // A form number belongs to one form only. Forms created before numbering was added have none.
 examFormSchema.index({ examId: 1, formNumber: 1 }, { unique: true, name: 'uniq_exam_form_number', partialFilterExpression: { formNumber: { $type: 'string' } } });
 
-const EDITABLE = [EXAM_FORM_STATUS.DRAFT, EXAM_FORM_STATUS.PENDING_PAYMENT, EXAM_FORM_STATUS.REJECTED];
+const EDITABLE = [EXAM_FORM_STATUS.DRAFT, EXAM_FORM_STATUS.REJECTED];
 
-/** A form can be changed while it is a draft, waiting for payment, or rejected (to correct it while the exam is open). */
+/**
+ * A form can be changed while it is a draft, or rejected (to correct it while the exam is open). Once submitted it is
+ * with the exam office; once approved (waiting for payment) the approved subjects are fixed.
+ */
 async function assertEditable(form, session) {
   if (!EDITABLE.includes(form.status)) throw new AppError(`A ${form.status} exam form cannot be changed`, 409);
   if (form.status !== EXAM_FORM_STATUS.REJECTED) return null;
@@ -178,8 +182,9 @@ examFormSchema.methods.selectSubjects = async function selectSubjects(subjectIds
 };
 
 /**
- * Press Continue: fix the fee and move to payment. With a fee of zero (for example a free category) the form is
- * submitted straight away. The Backend then creates a Payment (purpose "exam", examFormId = this form, amount = feeAmountPaise).
+ * Press Continue: fix the fee and submit the form to the Examination Admin for approval. Nothing is paid yet: the
+ * student pays only after the form is approved (see decide), while the exam form is still open.
+ * Flow: draft -> submitted -> (approved) pendingPayment -> (paid) approved; or submitted -> rejected -> corrected -> submitted.
  */
 examFormSchema.methods.continueToPayment = async function continueToPayment({ session } = {}) {
   await assertEditable(this, session);
@@ -194,7 +199,8 @@ examFormSchema.methods.continueToPayment = async function continueToPayment({ se
     this.decidedAt = undefined;
     this.decisionNote = undefined;
     if (this.paymentId) {
-      // The fee was already paid for this form: send it back to the exam office without charging again.
+      // The fee was already paid for this form (a form rejected under the old pay-first order): send it back to the
+      // exam office without fixing the fee again.
       this.status = EXAM_FORM_STATUS.SUBMITTED;
       this.submittedAt = new Date();
       return this.save({ session });
@@ -208,16 +214,12 @@ examFormSchema.methods.continueToPayment = async function continueToPayment({ se
   if (!fee) throw new AppError('No exam fee is set for your class and fees category', 409);
   this.feeStructureId = fee._id;
   this.feeAmountPaise = fee.amountPaise;
-  if (fee.amountPaise === 0) {
-    this.status = EXAM_FORM_STATUS.SUBMITTED;
-    this.submittedAt = new Date();
-  } else {
-    this.status = EXAM_FORM_STATUS.PENDING_PAYMENT;
-  }
+  this.status = EXAM_FORM_STATUS.SUBMITTED;
+  this.submittedAt = new Date();
   return this.save({ session });
 };
 
-/** The fee was paid: check the payment really is this form's exam fee, then submit the form. Safe to call twice. */
+/** The fee of an approved form was paid: check the payment really is this form's exam fee, then complete the form. Safe to call twice. */
 examFormSchema.methods.markPaid = async function markPaid(paymentId, { session } = {}) {
   if (this.paymentId && String(this.paymentId) === String(paymentId) && this.status !== EXAM_FORM_STATUS.PENDING_PAYMENT) return this;
   if (this.status !== EXAM_FORM_STATUS.PENDING_PAYMENT) throw new AppError(`A ${this.status} exam form is not waiting for payment`, 409);
@@ -229,24 +231,32 @@ examFormSchema.methods.markPaid = async function markPaid(paymentId, { session }
   }
   const updated = await this.constructor.findOneAndUpdate(
     { _id: this._id, status: EXAM_FORM_STATUS.PENDING_PAYMENT },
-    { $set: { status: EXAM_FORM_STATUS.SUBMITTED, paymentId, submittedAt: new Date() } },
+    { $set: { status: EXAM_FORM_STATUS.APPROVED, paymentId } },
     { new: true, session }
   );
   return updated || this.constructor.findById(this._id).session(session || null);
 };
 
-/** Examination Admin approves or rejects a submitted form. A rejection needs a reason. */
+/**
+ * Examination Admin approves or rejects a submitted form. A rejection needs a reason. An approved form with a fee
+ * still to pay waits for payment (pendingPayment); with nothing to pay (a zero fee, or a fee already paid under the
+ * old pay-first order) it is approved straight away. Only an approved, paid form gets a hall ticket.
+ */
 examFormSchema.statics.decide = async function decide(id, { approve, decidedByUserId, note }, { session } = {}) {
   if (!approve && !note) throw new AppError('Say why the exam form was rejected', 400);
-  const decided = await this.findOneAndUpdate(
-    { _id: id, status: EXAM_FORM_STATUS.SUBMITTED },
-    { $set: { status: approve ? EXAM_FORM_STATUS.APPROVED : EXAM_FORM_STATUS.REJECTED, decidedByUserId, decidedAt: new Date(), decisionNote: note } },
-    { new: true, session }
-  );
-  if (decided) return decided;
   const current = await this.findById(id).session(session || null);
   if (!current) throw new AppError('Exam form not found', 404);
-  throw new AppError(`A ${current.status} exam form cannot be decided`, 409);
+  if (current.status !== EXAM_FORM_STATUS.SUBMITTED) throw new AppError(`A ${current.status} exam form cannot be decided`, 409);
+  const feeDue = current.feeAmountPaise > 0 && !current.paymentId;
+  const status = !approve ? EXAM_FORM_STATUS.REJECTED : feeDue ? EXAM_FORM_STATUS.PENDING_PAYMENT : EXAM_FORM_STATUS.APPROVED;
+  const decided = await this.findOneAndUpdate(
+    { _id: id, status: EXAM_FORM_STATUS.SUBMITTED },
+    { $set: { status, decidedByUserId, decidedAt: new Date(), decisionNote: note } },
+    { new: true, session }
+  );
+  // Decided by someone else between the read and the update.
+  if (!decided) throw new AppError('This exam form was just decided by someone else. Reload and check it.', 409);
+  return decided;
 };
 
 export default mongoose.model('ExamForm', examFormSchema);

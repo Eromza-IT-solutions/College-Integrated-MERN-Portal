@@ -296,8 +296,10 @@ test('full admission and exam flow stays consistent', async () => {
   const form = await ExamForm.start({ examId: exam._id, studentId: conversion.student._id });
   await form.selectSubjects([subject._id]);
   await form.continueToPayment();
+  expect((await ExamForm.findById(form._id)).status).toBe(EXAM_FORM_STATUS.SUBMITTED); // with the exam office
+  await ExamForm.decide(form._id, { approve: true, decidedByUserId: id() });
   const pendingForm = await ExamForm.findById(form._id);
-  expect(pendingForm.status).toBe(EXAM_FORM_STATUS.PENDING_PAYMENT);
+  expect(pendingForm.status).toBe(EXAM_FORM_STATUS.PENDING_PAYMENT); // approved: the fee can be paid now
 
   const examPayment = await Payment.create({
     purpose: PAYMENT_PURPOSE.EXAM,
@@ -311,7 +313,7 @@ test('full admission and exam flow stays consistent', async () => {
   });
   await settlePaid(null, examPayment, 'pay_full_exam', { source: 'webhook' });
 
-  expect((await ExamForm.findById(form._id)).status).toBe(EXAM_FORM_STATUS.SUBMITTED);
+  expect((await ExamForm.findById(form._id)).status).toBe(EXAM_FORM_STATUS.APPROVED);
   expect((await Payment.findById(examPayment._id)).status).toBe(PAYMENT_STATUS.PAID);
   expect((await Application.findById(application._id)).status).toBe(APPLICATION_STATUS.ADMITTED);
 });

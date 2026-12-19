@@ -1605,8 +1605,8 @@ export default function ExamAdminDashboard() {
           className="exam-panel exam-quick-link"
         >
           <PanelHeading
-            title="Subjects & Exam Forms"
-            subtitle="Review student forms and subject records"
+            title="Exam Forms"
+            subtitle="Approve or reject the forms students submit"
             icon={BookOpen}
             action={<ArrowUpRight color="#A8212F" size={18} />}
           />

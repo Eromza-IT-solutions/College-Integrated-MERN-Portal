@@ -200,6 +200,7 @@ export async function loadExamWorkspace() {
       name: sub.name,
       credits: sub.credits ?? 0,
       semester: sub.semester,
+      category: sub.category || "", // NEP category (major, minor, ...): the form lists the subjects by it
       isBacklog: Boolean(sub.isBacklog),
       picked: savedIds ? savedIds.has(id) : true,
       marks: mark?.total ?? "—",
@@ -213,8 +214,11 @@ export async function loadExamWorkspace() {
   const resultRows = (latestResult?.lines || []).map((l) => ({ id: String(l.subjectId), code: l.code, name: l.name, credits: l.credits ?? 0, marks: l.total ?? "—", date: day(latestResult.publishedAt), time: "", venue: "" }));
 
   const closes = day(exam?.formClosesAt);
+  // Order: submitted (with the exam office) -> pendingPayment (approved, fee due) -> approved (approved and paid).
   const submitted = form && ["pendingPayment", "submitted", "approved"].includes(form.status);
-  const paidFee = form && ["submitted", "approved"].includes(form.status);
+  const approved = Boolean(form && ["pendingPayment", "approved"].includes(form.status));
+  // A form paid under the old pay-first order may still be "submitted" (waiting for review) with its payment on it.
+  const paidFee = form && (form.status === "approved" || (form.status === "submitted" && Boolean(form.paymentId)));
   const selectedCodes = new Set((form?.subjects || []).map((s) => s.code));
 
   return {
@@ -235,7 +239,8 @@ export async function loadExamWorkspace() {
     hallTicket: (tickets || []).find((t) => t.status === "issued") || null,
     initialStatus: {
       form: submitted ? { ref: `EXF-${String(form._id).slice(-6).toUpperCase()}`, codes: [...selectedCodes] } : null,
-      fee: paidFee ? { receipt: form.paymentId ? `PAY-${String(form.paymentId).slice(-6).toUpperCase()}` : "Paid", paidOn: form.submittedAt ? new Date(form.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "", method: "Online" } : null,
+      fee: paidFee ? { receipt: form.paymentId ? `PAY-${String(form.paymentId).slice(-6).toUpperCase()}` : "Paid", paidOn: form.submittedAt ? new Date(form.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "", method: "Online", paymentId: form.paymentId || null } : null,
+      approved, // the exam office approved the form: the fee can be paid
       rejected: form?.status === "rejected" ? { note: form.decisionNote || "" } : null,
       abc: profile?.abcId || null,
       photo: profile?.hasPhoto ? { url: "", name: "Photo on file", size: 0 } : null,
@@ -322,7 +327,8 @@ export async function payStudentDues({ type, paidIds = [] }) {
   for (const examFormId of paidIds) {
     results.push(await payFee({ purpose: "exam", examFormId }, "Examination fee"));
   }
-  return results[results.length - 1] || null;
+  // Each examination form has its own payment, so it also has its own receipt.
+  return results.length ? { ...results[results.length - 1], paymentIds: results.map((r) => r.paymentId) } : null;
 }
 
 // ---------------------------------------------------------------- Admission (the student's own, completed admission)

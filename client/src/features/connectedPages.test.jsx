@@ -29,6 +29,7 @@ vi.mock("../services/studentApi", () => ({
   ]),
 }));
 import AcademicData from "./admin/super/AcademicData";
+import AcademicRecords from "./admin/website/AcademicRecords";
 import ReportsAnalytics from "./admin/super/ReportsAnalytics";
 import StudentAttendance from "./student/Attendance";
 
@@ -39,6 +40,22 @@ describe("connected pages", () => {
   it("Academic Data lists the departments the server sends", async () => {
     show(<AcademicData />);
     expect(await screen.findByText("Computer Science from API")).toBeInTheDocument();
+  });
+
+  it("Website Admin's Academic Records adds the banner and stat cards to the same records", async () => {
+    show(<AcademicRecords />);
+    expect(await screen.findByText("Computer Science from API")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Academic Records" })).toBeInTheDocument();
+    expect(screen.getByText("Active Departments").parentElement).toHaveTextContent("1");
+    expect(screen.getAllByRole("button", { name: "Add department" })).toHaveLength(1);
+    expect(screen.getAllByPlaceholderText("Search departments")).toHaveLength(1);
+  });
+
+  it("Super Admin's Academic Data keeps its own look", async () => {
+    show(<AcademicData />);
+    await screen.findByText("Computer Science from API");
+    expect(screen.queryByText("Active Departments")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add department" })).toHaveLength(1);
   });
 
   it("Reports shows the rows of the department report from the server", async () => {

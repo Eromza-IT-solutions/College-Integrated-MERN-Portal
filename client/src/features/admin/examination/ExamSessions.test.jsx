@@ -10,18 +10,28 @@ const EXAM = {
   examStartsAt: "2027-01-05T00:00:00.000Z", examEndsAt: "2027-01-15T00:00:00.000Z", schedule: [],
 };
 
+// The subjects of B.Com. Marketing Management: two active ones and an inactive one in semester 1, one in semester 2.
+const SUBJECTS = {
+  1: [
+    { _id: "sub-acc", code: "MK101", name: "Financial Accounting", category: "major", isActive: true },
+    { _id: "sub-eco", code: "MK102", name: "Business Economics", category: "minor", isActive: true },
+    { _id: "sub-old", code: "MK199", name: "Retired Paper", category: "major", isActive: false },
+  ],
+  2: [{ _id: "sub-mkt", code: "MK201", name: "Retail Marketing", category: "major", isActive: true }],
+};
+
 vi.mock("../../../services/adminApi", () => ({
   fetchExams: vi.fn(),
-  fetchExamReference: vi.fn(async () => ({
+  fetchExamReference: vi.fn(async ({ programId, semester } = {}) => ({
     programs: [{ _id: "prog-1", name: "B.Com. Marketing Management", code: "BDPCMK" }],
     academicYears: [{ _id: "year-1", label: "2026-27" }],
-    subjects: [],
+    subjects: programId === "prog-1" ? SUBJECTS[semester] || [] : [],
   })),
   createExam: vi.fn(async (body) => ({ _id: "exam-new", ...body })),
   updateExam: vi.fn(async (id, body) => ({ _id: id, ...body })),
 }));
 
-import { createExam, fetchExams, updateExam } from "../../../services/adminApi";
+import { createExam, fetchExamReference, fetchExams, updateExam } from "../../../services/adminApi";
 import ExamSessions from "./ExamSessions";
 
 beforeEach(() => fetchExams.mockResolvedValue([EXAM]));
@@ -47,6 +57,14 @@ async function openAdd() {
 }
 const save = (name) => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
 
+async function openEdit() {
+  render(<MemoryRouter><ExamSessions /></MemoryRouter>);
+  await screen.findAllByText("First Semester Examination");
+  fireEvent.click(screen.getAllByRole("button", { name: /edit/i })[0]);
+  // The dialog lists the session's subjects; saving waits for that list.
+  await waitFor(() => expect(within(screen.getByRole("dialog")).queryByText("Loading subjects...")).toBeNull());
+}
+
 describe("ExamSessions", () => {
   it("creates a session with the form dates and the paper dates", async () => {
     await openAdd();
@@ -69,12 +87,6 @@ describe("ExamSessions", () => {
     expect(createExam).not.toHaveBeenCalled();
   });
 
-  async function openEdit() {
-    render(<MemoryRouter><ExamSessions /></MemoryRouter>);
-    await screen.findAllByText("First Semester Examination");
-    fireEvent.click(screen.getAllByRole("button", { name: /edit/i })[0]);
-  }
-
   it("editing a session keeps its dates as they were entered", async () => {
     await openEdit();
     const dialog = within(screen.getByRole("dialog"));
@@ -92,5 +104,218 @@ describe("ExamSessions", () => {
     await openEdit();
     save("Save Changes");
     await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-1", expect.objectContaining({ examStartsAt: null, examEndsAt: null })));
+  });
+});
+
+describe("ExamSessions: the subjects of the exam become timetable papers", () => {
+  const box = (name) => within(screen.getByRole("dialog")).getByRole("checkbox", { name });
+
+  it("choosing the programme lists its active subjects of the semester, all ticked", async () => {
+    await openAdd();
+    expect(await screen.findByText("MK101 · Financial Accounting")).toBeInTheDocument();
+    expect(fetchExamReference).toHaveBeenCalledWith({ programId: "prog-1", semester: 1 });
+    expect(box(/Financial Accounting/)).toBeChecked();
+    expect(box(/Business Economics/)).toBeChecked();
+    expect(box(/select all/i)).toBeChecked();
+    expect(screen.queryByText(/Retired Paper/)).toBeNull();
+  });
+
+  it("Add Session saves the ticked subjects as papers, one a day from Papers start, Sundays skipped", async () => {
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    set(/papers start/i, "2027-01-02"); // a Saturday; 3 January 2027 is a Sunday
+    set(/papers end/i, "2027-01-15");
+    save("Add Session");
+    await waitFor(() => expect(createExam).toHaveBeenCalledWith(expect.objectContaining({
+      schedule: [
+        { subjectId: "sub-acc", date: "2027-01-02", startTime: "10:00", endTime: "13:00" },
+        { subjectId: "sub-eco", date: "2027-01-04", startTime: "10:00", endTime: "13:00" },
+      ],
+    })));
+  });
+
+  it("only the ticked subjects are added; with none ticked the session is not created", async () => {
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    set(/papers start/i, "2027-01-04");
+    set(/papers end/i, "2027-01-15");
+    fireEvent.click(box(/Financial Accounting/));
+    expect(box(/select all/i)).not.toBeChecked();
+    save("Add Session");
+    await waitFor(() => expect(createExam).toHaveBeenCalledWith(expect.objectContaining({
+      schedule: [{ subjectId: "sub-eco", date: "2027-01-04", startTime: "10:00", endTime: "13:00" }],
+    })));
+
+    createExam.mockClear();
+    cleanup();
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    set(/papers start/i, "2027-01-04");
+    set(/papers end/i, "2027-01-15");
+    fireEvent.click(box(/select all/i));
+    save("Add Session");
+    expect(await screen.findByText("Choose at least one subject for this exam.")).toBeInTheDocument();
+    expect(createExam).not.toHaveBeenCalled();
+  });
+
+  it("more papers than exam days are refused before anything is saved", async () => {
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    set(/papers start/i, "2027-01-04");
+    set(/papers end/i, "2027-01-04");
+    save("Add Session");
+    expect(await screen.findByText(/Only 1 exam day \(Sundays excluded\) is free between 04 Jan 2027 and 04 Jan 2027 for 2 papers/)).toBeInTheDocument();
+    expect(createExam).not.toHaveBeenCalled();
+  });
+
+  it("changing the semester reloads the list and drops the other class's subjects", async () => {
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    const [, semester] = within(screen.getByRole("dialog")).getAllByRole("combobox");
+    fireEvent.change(semester, { target: { value: "2" } });
+    expect(await screen.findByText("MK201 · Retail Marketing")).toBeInTheDocument();
+    expect(screen.queryByText("MK101 · Financial Accounting")).toBeNull();
+    set(/papers start/i, "2027-01-04");
+    set(/papers end/i, "2027-01-15");
+    save("Add Session");
+    await waitFor(() => expect(createExam).toHaveBeenCalledWith(expect.objectContaining({
+      semester: 2, schedule: [{ subjectId: "sub-mkt", date: "2027-01-04", startTime: "10:00", endTime: "13:00" }],
+    })));
+  });
+
+  it("a class without subjects, or a list that cannot load, cannot be saved as a session", async () => {
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    const [, semester] = within(screen.getByRole("dialog")).getAllByRole("combobox");
+    fireEvent.change(semester, { target: { value: "5" } });
+    expect(await screen.findByText("No subjects are set up for this programme and semester.")).toBeInTheDocument();
+    set(/papers start/i, "2027-01-04");
+    set(/papers end/i, "2027-01-15");
+    save("Add Session");
+    expect(await screen.findByText("This programme and semester has no subjects. Add them in Academic Data first.")).toBeInTheDocument();
+
+    fetchExamReference.mockRejectedValueOnce(new Error("Network down"));
+    fireEvent.change(semester, { target: { value: "1" } });
+    expect(await screen.findByText(/Could not load the subjects: Network down/)).toBeInTheDocument();
+    save("Add Session");
+    expect(await screen.findByText("The subjects could not be loaded. Choose the programme again to retry.")).toBeInTheDocument();
+    expect(createExam).not.toHaveBeenCalled();
+  });
+
+  it("saving while the subjects are still loading waits for them", async () => {
+    await openAdd();
+    await screen.findByText("MK101 · Financial Accounting");
+    fetchExamReference.mockReturnValueOnce(new Promise(() => {})); // never answers
+    const [, semester] = within(screen.getByRole("dialog")).getAllByRole("combobox");
+    fireEvent.change(semester, { target: { value: "2" } });
+    set(/papers start/i, "2027-01-04");
+    set(/papers end/i, "2027-01-15");
+    save("Add Session");
+    expect(await screen.findByText("Wait for the subjects to load.")).toBeInTheDocument();
+    expect(createExam).not.toHaveBeenCalled();
+  });
+
+  describe("editing a session", () => {
+    const MOVED = { subjectId: "sub-acc", date: "2027-01-07T00:00:00.000Z", startTime: "14:00", endTime: "17:00", room: "202" };
+    beforeEach(() => fetchExams.mockResolvedValue([{ ...EXAM, schedule: [MOVED] }]));
+
+    it("shows which subjects are on the timetable; a papers already moved keeps its day, time and room", async () => {
+      await openEdit();
+      await screen.findByText("MK101 · Financial Accounting");
+      expect(box(/Financial Accounting/)).toBeChecked();
+      expect(box(/Business Economics/)).not.toBeChecked();
+      fireEvent.click(box(/Business Economics/));
+      save("Save Changes");
+      await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-1", expect.objectContaining({
+        schedule: [
+          { subjectId: "sub-acc", date: "2027-01-07", startTime: "14:00", endTime: "17:00", room: "202" },
+          { subjectId: "sub-eco", date: "2027-01-05", startTime: "10:00", endTime: "13:00" },
+        ],
+      })));
+    });
+
+    it("nothing ticked or unticked leaves the timetable alone", async () => {
+      await openEdit();
+      await screen.findByText("MK101 · Financial Accounting");
+      save("Save Changes");
+      await waitFor(() => expect(updateExam).toHaveBeenCalled());
+      expect(updateExam.mock.calls[0][1]).not.toHaveProperty("schedule");
+    });
+
+    it("unticking a subject on the timetable asks first, then removes its paper", async () => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+      await openEdit();
+      await screen.findByText("MK101 · Financial Accounting");
+      fireEvent.click(box(/Financial Accounting/));
+      save("Save Changes");
+      await waitFor(() => expect(confirm).toHaveBeenCalledWith("Remove 1 paper from the exam timetable: MK101 · Financial Accounting?"));
+      expect(updateExam).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      save("Save Changes");
+      await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-1", expect.objectContaining({ schedule: [] })));
+      confirm.mockRestore();
+    });
+
+    it("a backlog paper (a subject not in this list) is kept and never offered for removal", async () => {
+      const BACKLOG = { subjectId: "sub-sem0-backlog", date: "2027-01-06T00:00:00.000Z", startTime: "10:00", endTime: "13:00" };
+      fetchExams.mockResolvedValue([{ ...EXAM, schedule: [MOVED, BACKLOG] }]);
+      const confirm = vi.spyOn(window, "confirm");
+      await openEdit();
+      await screen.findByText("MK101 · Financial Accounting");
+      save("Save Changes");
+      await waitFor(() => expect(updateExam).toHaveBeenCalled());
+      expect(updateExam.mock.calls[0][1]).not.toHaveProperty("schedule");
+      expect(confirm).not.toHaveBeenCalled();
+
+      updateExam.mockClear();
+      fireEvent.click(screen.getAllByRole("button", { name: /edit/i })[0]);
+      await screen.findByText("MK101 · Financial Accounting");
+      fireEvent.click(box(/Business Economics/));
+      save("Save Changes");
+      await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-1", expect.objectContaining({
+        schedule: [
+          { subjectId: "sub-acc", date: "2027-01-07", startTime: "14:00", endTime: "17:00", room: "202" },
+          { subjectId: "sub-sem0-backlog", date: "2027-01-06", startTime: "10:00", endTime: "13:00" },
+          { subjectId: "sub-eco", date: "2027-01-05", startTime: "10:00", endTime: "13:00" },
+        ],
+      })));
+      expect(confirm).not.toHaveBeenCalled();
+      confirm.mockRestore();
+    });
+
+    it("if the subjects cannot load, saving an edit leaves the timetable alone", async () => {
+      const confirm = vi.spyOn(window, "confirm");
+      const original = fetchExamReference.getMockImplementation();
+      fetchExamReference.mockImplementation(async ({ programId } = {}) => {
+        if (programId) throw new Error("Network down");
+        return { programs: [{ _id: "prog-1", name: "B.Com. Marketing Management" }], academicYears: [{ _id: "year-1", label: "2026-27" }], subjects: [] };
+      });
+      await openEdit();
+      expect(await screen.findByText(/Could not load the subjects/)).toBeInTheDocument();
+      save("Save Changes");
+      await waitFor(() => expect(updateExam).toHaveBeenCalled());
+      expect(updateExam.mock.calls[0][1]).not.toHaveProperty("schedule");
+      expect(confirm).not.toHaveBeenCalled();
+      confirm.mockRestore();
+      fetchExamReference.mockImplementation(original);
+    });
+
+    it("changing the class of a session says the old class's papers will go", async () => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+      await openEdit();
+      await screen.findByText("MK101 · Financial Accounting");
+      const [, semester] = within(screen.getByRole("dialog")).getAllByRole("combobox");
+      fireEvent.change(semester, { target: { value: "2" } });
+      await screen.findByText("MK201 · Retail Marketing");
+      save("Save Changes");
+      await waitFor(() => expect(confirm).toHaveBeenCalledWith(
+        "Changing the programme or semester removes the 1 paper of the old class from the exam timetable. Continue?",
+      ));
+      await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-1", expect.objectContaining({
+        semester: 2, schedule: [{ subjectId: "sub-mkt", date: "2027-01-05", startTime: "10:00", endTime: "13:00" }],
+      })));
+      confirm.mockRestore();
+    });
   });
 });

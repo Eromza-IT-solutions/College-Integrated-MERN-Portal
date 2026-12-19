@@ -47,9 +47,9 @@ describe("Examination Form subjects", () => {
     const ws = await loadExamWorkspace();
 
     expect(api.fetchExamForm).not.toHaveBeenCalled();
-    expect(ws.exams.map((e) => [e.code, e.name, e.credits])).toEqual([
-      ["BCA101", "Financial Accounting", 4],
-      ["BCA102", "Business Economics", 2],
+    expect(ws.exams.map((e) => [e.code, e.name, e.credits, e.category])).toEqual([
+      ["BCA101", "Financial Accounting", 4, "major"],
+      ["BCA102", "Business Economics", 2, "major"],
     ]);
     expect(ws.initialStatus.form).toBeNull();
     expect(ws.initialStatus.rejected).toBeNull();
@@ -93,6 +93,21 @@ describe("Examination Form subjects", () => {
     expect(api.startExamForm).not.toHaveBeenCalled();
     expect(api.saveExamFormSubjects).toHaveBeenCalledWith("form-r", ["s1", "s2"]);
     expect(api.continueExamForm).toHaveBeenCalledWith("form-r");
+  });
+
+  it.each([
+    // status on the server, fee paid on it?  ->  form submitted, approved by the exam office, fee paid
+    ["submitted", undefined, { form: true, approved: false, fee: false }], // with the exam office: no fee yet
+    ["pendingPayment", undefined, { form: true, approved: true, fee: false }], // approved: the fee can be paid now
+    ["approved", "pay-9", { form: true, approved: true, fee: true }], // approved and paid
+    ["submitted", "pay-1", { form: true, approved: false, fee: true }], // paid under the old pay-first order, not reviewed yet
+  ])("a %s form (payment %s) shows as %o", async (status, paymentId, expected) => {
+    api.fetchExamEligibility.mockResolvedValue({ exams: [openExam({ form: { _id: "form-s", status } })] });
+    api.fetchExamForm.mockResolvedValue({ _id: "form-s", status, offered: SUBJECTS, subjects: [{ subjectId: "s1", code: "BCA101" }], paymentId, feeAmountPaise: 80000 });
+
+    const { initialStatus } = await loadExamWorkspace();
+
+    expect({ form: Boolean(initialStatus.form), approved: initialStatus.approved, fee: Boolean(initialStatus.fee) }).toEqual(expected);
   });
 
   it("a backlog paper is listed with its semester and sent by id, even when its code repeats a regular code", async () => {

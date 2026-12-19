@@ -609,6 +609,7 @@ export default function CollegeHome() {
                       {t.rank || "Topper"}
                     </span>
                     <h3 className="mt-2 text-base font-bold leading-snug text-[#14234b]">{t.name}</h3>
+                    {t.subName && <p className="mt-0.5 text-sm font-semibold text-[#14234b]">{t.subName}</p>}
                     <p className="mt-0.5 text-sm text-slate-500">{t.course}</p>
                     {(t.year || t.academicYear) && (
                       <p className="mt-1 text-xs text-slate-400">{t.year || t.academicYear}</p>

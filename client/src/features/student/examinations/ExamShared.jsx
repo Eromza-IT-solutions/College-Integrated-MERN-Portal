@@ -107,7 +107,7 @@ export function ExamProvider({
   actions = {},
   onNavigate,
 }) {
-  const [status, setStatus] = useState(() => ({ form: null, fee: null, abc: null, photo: null, reval: [], ...(initialStatus || {}) }));
+  const [status, setStatus] = useState(() => ({ form: null, fee: null, approved: false, abc: null, photo: null, reval: [], ...(initialStatus || {}) }));
   // Fresh server status updates in place (no remount), so open pages keep their state.
   useEffect(() => { if (initialStatus) setStatus((s) => ({ ...s, ...initialStatus })); }, [initialStatus]);
   const now = useNow();
@@ -116,7 +116,7 @@ export function ExamProvider({
   const steps = useMemo(() => {
     const s = [
       { id: "form", label: "Examination form", go: "form", done: !!status.form, doneText: `Submitted · ${status.form?.ref}`, todoText: "Choose your subjects and submit" },
-      { id: "fee", label: "Form fee payment", go: "fee", done: !!status.fee, locked: !status.form, doneText: `Paid · ${status.fee?.receipt}`, todoText: "Pay the examination fee online" },
+      { id: "fee", label: "Form fee payment", go: "fee", done: !!status.fee, locked: !status.approved, lockedText: status.form ? "Unlocks after the examination office approves your form" : undefined, doneText: `Paid · ${status.fee?.receipt}`, todoText: "Pay the examination fee online" },
       { id: "abc", label: "ABC ID", go: "abc", done: !!status.abc, doneText: "ABC ID linked", todoText: "Add your 12-digit ABC ID" },
       { id: "photo", label: "Student photo", go: "photo", done: !!status.photo, doneText: "Photo uploaded", todoText: "Upload a passport-size JPG under 500 KB" },
     ];
@@ -261,6 +261,20 @@ td small{display:block;font-size:11.5px;color:var(--mut)}
 .subject.on .tick{color:var(--navy)}
 .subject.off{opacity:.65;cursor:not-allowed}
 .subject .pill{margin-left:auto}
+.checklist{list-style:none;margin:0 0 16px;padding:0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.checklist li+li{border-top:1px solid var(--line)}
+.check-row{display:flex;gap:12px;align-items:center;padding:11px 16px;cursor:pointer;transition:background .15s}
+.check-group{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink)}
+.check-group span{font-weight:400;color:var(--mut)}
+.check-row:hover{background:var(--bg)}
+.check-row.locked,.check-row.locked input{cursor:default}
+.check-row .must{flex-shrink:0;font-style:normal;font-size:11.5px;font-weight:700;color:#14753f}
+.check-row.on{background:#f3f5fd}
+.check-row input{width:16px;height:16px;margin:0;flex-shrink:0;accent-color:var(--crimson);cursor:pointer}
+.check-row .code{flex-shrink:0;min-width:64px;font-size:13px;font-weight:600;color:var(--navy)}
+.check-row b{flex:1;min-width:0;font-size:14px;font-weight:600}
+.check-row small{font-size:12px;color:var(--mut);white-space:nowrap}
+@media(max-width:640px){.check-row{flex-wrap:wrap}.check-row small{width:100%;padding-left:104px;white-space:normal}}
 .summary-line{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin-bottom:14px;border-radius:12px;background:#f3f5fd;font-size:13.5px}
 .summary-line b{color:var(--navy)}
 .agree{display:flex;gap:10px;align-items:flex-start;margin-bottom:14px;font-size:13px;color:var(--mut);line-height:1.5}

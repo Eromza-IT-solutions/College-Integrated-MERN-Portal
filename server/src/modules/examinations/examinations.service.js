@@ -324,6 +324,16 @@ async function continueForm(req, id) {
   return updated;
 }
 
+/** What the student is told about the decision. An approved form with a fee due says what to pay, and by when. */
+async function decisionMessage(form, body) {
+  if (!body.approve) return `Your examination form was rejected${body.note ? `: ${body.note}` : '.'}`;
+  if (form.status !== EXAM_FORM_STATUS.PENDING_PAYMENT) return 'Your examination form was approved. Your hall ticket will be issued by the exam office.';
+  const exam = await Exam.findById(form.examId).select('formClosesAt').lean();
+  const amount = `₹${(form.feeAmountPaise / 100).toLocaleString('en-IN')}`;
+  const by = exam?.formClosesAt ? ` by ${new Date(exam.formClosesAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}` : '';
+  return `Your examination form was approved. Pay the examination fee of ${amount}${by} to complete it.`;
+}
+
 async function decideForm(req, id, body) {
   const form = await loadForm(req, id);
   const updated = await ExamForm.decide(id, {
@@ -335,12 +345,12 @@ async function decideForm(req, id, body) {
     action: body.approve ? 'examFormApproved' : 'examFormRejected',
     entityType: 'examForm',
     entityId: updated._id,
-    details: { note: body.note, previousStatus: form.status },
+    details: { note: body.note, previousStatus: form.status, status: updated.status },
   });
   const owner = await Student.findById(updated.studentId).select('userId').lean();
   await notify(owner?.userId, {
     title: `Exam form ${body.approve ? 'approved' : 'rejected'}`,
-    message: body.approve ? 'Your examination form was approved. Your hall ticket will be issued by the exam office.' : `Your examination form was rejected${body.note ? `: ${body.note}` : '.'}`,
+    message: await decisionMessage(updated, body),
     category: 'exam', link: '/student/examinations',
   });
   return updated;

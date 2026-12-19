@@ -86,18 +86,17 @@ describe("secondary admin pages", () => {
     expect(await screen.findByText("No Images Available")).toBeInTheDocument();
   });
 
-  it("renders examination subjects and exam forms", async () => {
+  it("renders the exam forms review page (no subjects screen)", async () => {
     renderPage(<SubjectsAndExamForms />);
 
     expect(
-      screen.getByText(/Create, organize and monitor examination subjects/),
+      screen.getByText(/Review the exam forms students submit/),
     ).toBeInTheDocument();
 
-    // Real subjects from GET /exams/reference (fixture), never the old demo subjects.
-    expect(await screen.findByText("Data Structures")).toBeInTheDocument();
-    expect(screen.queryByText(/Cost Accounting/)).not.toBeInTheDocument();
+    // Real forms from GET /exam-forms (fixture); the subjects list is no longer on this page.
+    expect(await screen.findByText("Fatima Khan")).toBeInTheDocument();
+    expect(screen.queryByText("Data Structures")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Exam Forms/i }));
     fireEvent.click(screen.getAllByTitle("View")[0]);
 
     expect(

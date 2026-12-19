@@ -433,10 +433,32 @@ describe('Contact page contact list', () => {
       expect((await request(appFor(user)).post('/enquiry-contacts').send(row({ courseName: 'Other' }))).status).toBe(403);
       expect((await request(appFor(user)).patch(`/enquiry-contacts/${created.body.data.id}`).send({ isActive: false })).status).toBe(403);
       expect((await request(appFor(user)).get('/enquiry-contacts/manage')).status).toBe(403);
+      expect((await request(appFor(user)).delete(`/enquiry-contacts/${created.body.data.id}`)).status).toBe(403);
     }
     expect((await request(anonymous()).post('/enquiry-contacts').send(row({ courseName: 'Anon' }))).status).toBe(401);
     expect((await request(anonymous()).get('/enquiry-contacts/manage')).status).toBe(401);
+    expect((await request(anonymous()).delete(`/enquiry-contacts/${created.body.data.id}`)).status).toBe(401);
     expect((await EnquiryContact.findById(created.body.data.id).lean()).isActive).toBe(true);
+  });
+
+  test('a deleted row is gone from both lists, and the audit log keeps what it was', async () => {
+    const id = (await request(admin()).post('/enquiry-contacts').send(row())).body.data.id;
+    const res = await request(admin()).delete(`/enquiry-contacts/${id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ id });
+    expect(await EnquiryContact.findById(id).lean()).toBeNull();
+    expect((await request(anonymous()).get('/enquiry-contacts')).body.data.map((r) => r.id)).not.toContain(id);
+    expect((await request(admin()).get('/enquiry-contacts/manage')).body.data.map((r) => r.id)).not.toContain(id);
+    const log = await AuditLog.findOne({ action: 'enquiryContactDeleted', entityId: id }).lean();
+    expect(log.details).toMatchObject({ courseName: 'B.Sc. CS', section: 'UG', contacts: ['9822000000'] });
+    // The same course can be added again afterwards.
+    expect((await request(admin()).post('/enquiry-contacts').send(row())).status).toBe(201);
+    // Deleting twice, or an unknown id, is a 404.
+    expect((await request(admin()).delete(`/enquiry-contacts/${id}`)).status).toBe(404);
+    expect((await request(admin()).delete('/enquiry-contacts/not-an-id')).status).toBe(404);
+    // The Super Admin may delete too.
+    const other = (await request(admin()).post('/enquiry-contacts').send(row({ courseName: 'M.Com', section: 'PG' }))).body.data.id;
+    expect((await request(appFor(w.superAdmin)).delete(`/enquiry-contacts/${other}`)).status).toBe(200);
   });
 
   test('the public list is empty when nothing is active', async () => {

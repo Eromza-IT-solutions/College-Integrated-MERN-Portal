@@ -4,6 +4,11 @@ import Exam from '../../models/Exam.js';
 import ExamForm from '../../models/ExamForm.js';
 import Program from '../../models/Program.js';
 import Student from '../../models/Student.js';
+import AcademicYear from '../../models/AcademicYear.js';
+import Application from '../../models/Application.js';
+import Subject from '../../models/Subject.js';
+import { readStoredFile } from '../../utils/fileStore.js';
+import { patternYear } from '../../utils/collegePrint.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { isInScope } from '../../utils/scope.js';
 import { isProgramInSection } from '../../utils/sectionScope.js';
@@ -205,4 +210,29 @@ async function getTicketForPdf(req, id) {
   return ticket;
 }
 
-export { listTickets, myTickets, generateTickets, updateTicket, getTicketForPdf, loadTicket };
+/**
+ * What the printed hall ticket needs beyond the ticket itself: the mother's name (admission record), the student's
+ * passport photo (JPEG in shared storage), and each paper's type: "CIE/ESE" when the subject has an external exam,
+ * "CIE" when it is internal assessment only. Anything missing is left out (the PDF prints "-" or an empty photo box).
+ */
+async function hallTicketPdfContext(ticket) {
+  const student = await Student.findById(ticket.studentId).select('+photoKey applicationId admissionYearId yearOfStudy').lean();
+  const subjectIds = (ticket.schedule || []).map((paper) => paper.subjectId).filter(Boolean);
+  const [application, subjects, photo, admissionYear, program] = await Promise.all([
+    student?.applicationId ? Application.findById(student.applicationId).select('parent.motherFirstName').lean() : null,
+    Subject.find({ _id: { $in: subjectIds } }).select('code maxExternal').lean(),
+    student?.photoKey ? readStoredFile(student.photoKey).catch(() => null) : null,
+    student?.admissionYearId ? AcademicYear.findById(student.admissionYearId).select('label').lean() : null,
+    Program.findById(ticket.programId).select('durationYears').lean(),
+  ]);
+  return {
+    motherName: application?.parent?.motherFirstName || '',
+    photo: Buffer.isBuffer(photo) ? photo : null,
+    subjectTypes: new Map(subjects.map((s) => [s.code, Number(s.maxExternal) > 0 ? 'CIE/ESE' : 'CIE'])),
+    pattern: patternYear(admissionYear?.label, student?.yearOfStudy),
+    durationYears: program?.durationYears || null,
+    printedAt: new Date(),
+  };
+}
+
+export { listTickets, myTickets, generateTickets, updateTicket, getTicketForPdf, loadTicket, hallTicketPdfContext };

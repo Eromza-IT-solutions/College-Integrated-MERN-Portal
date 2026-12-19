@@ -56,12 +56,11 @@ export const navigationByRole = Object.freeze({
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard },
     { label: "Applications", to: "/admission-admin/applications", icon: ClipboardList },
     { label: "Fees & Payments", to: "/admission-admin/fees", icon: Wallet },
-    { label: "Refunds", to: "/admission-admin/refunds", icon: RotateCcw },
   ],
  examAdmin: [
   { label: "Dashboard", to: "/exam-admin/dashboard", icon: LayoutDashboard },
   { label: "Exam Sessions", to: "/exam-admin/sessions", icon: CalendarDays },
-  { label: "Subjects & Exam Forms", to: "/exam-admin/subjects", icon: BookOpen },
+  { label: "Exam Forms", to: "/exam-admin/subjects", icon: BookOpen },
   { label: "Exam Timetables", to: "/exam-admin/timetables", icon: CalendarClock },
   { label: "Marks & Results", to: "/exam-admin/marks", icon: ClipboardCheck },
   { label: "Hall Tickets", to: "/exam-admin/hall-tickets", icon: Ticket },

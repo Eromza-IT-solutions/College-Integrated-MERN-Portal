@@ -245,6 +245,17 @@ describe('departments, courses and faculty profiles', () => {
     expect(homeNames).not.toContain('Department Star');
     expect(home.body.data.toppers.find((topper) => topper.name === 'Stream Star').stream).toBe('Arts');
 
+    // An edit by the Website Admin reaches the home page at once (no stale browser copy), a delete takes it off.
+    expect(home.headers['cache-control']).toContain('no-cache');
+    const starId = streamTopper.body.data._id;
+    const edited = await web.patch(`/api/v1/admin/toppers/${starId}`).send({ rank: '1st Rank', subName: 'Second Star' });
+    expect(edited.status).toBe(200);
+    const homeStar = async () => (await request(testApp()).get('/api/v1/public-catalog/toppers'))
+      .body.data.toppers.find((topper) => topper.name === 'Stream Star');
+    expect(await homeStar()).toMatchObject({ rank: '1st Rank', subName: 'Second Star' });
+    expect((await web.delete(`/api/v1/admin/toppers/${starId}`)).status).toBe(200);
+    expect(await homeStar()).toBeUndefined();
+
     const profile = await request(testApp()).get('/api/v1/public-catalog/departments/TPR');
     expect(profile.status).toBe(200);
     expect(profile.body.data.toppers).toHaveLength(1);

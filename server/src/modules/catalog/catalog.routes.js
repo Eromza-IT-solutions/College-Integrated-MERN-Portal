@@ -20,7 +20,8 @@ function buildRouter() {
 
   router.get('/toppers', asyncHandler(async (req, res) => {
     const stream = typeof req.query.stream === 'string' ? streamFilter(req.query.stream.trim()) : undefined;
-    res.set('Cache-Control', 'public, max-age=60');
+    // Always re-checked, so a topper the Website Admin changes shows on the next page load.
+    res.set('Cache-Control', 'public, no-cache');
     ok(res, await publicToppers({ stream }));
   }));
 

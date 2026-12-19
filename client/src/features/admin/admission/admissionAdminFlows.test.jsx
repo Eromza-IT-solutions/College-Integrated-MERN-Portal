@@ -273,16 +273,12 @@ describe("Fees & Payments", () => {
     expect(screen.queryByRole("button", { name: /request refund/i })).not.toBeInTheDocument();
   });
 
-  it("requests a refund for a paid payment in paise; the decision is left to the Super Admin", async () => {
-    vi.spyOn(window, "prompt").mockReturnValueOnce("5000").mockReturnValueOnce("Admission cancelled");
+  it("downloads the receipt of a paid payment and offers no refund action", async () => {
     renderPage(<FeesPayments />);
     await openRow("Aarav Sharma", /view/i);
     fireEvent.click(screen.getByRole("button", { name: /download receipt/i }));
     expect(api.downloadAdmissionReceipt).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /request refund/i }));
-    await waitFor(() =>
-      expect(api.requestAdmissionRefund).toHaveBeenCalledWith({ paymentId: "pay-1", amountPaise: 500000, reason: "Admission cancelled" }),
-    );
-    expect(await screen.findByText(/after the Super Admin approves/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /refund/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/refund requests/i)).not.toBeInTheDocument();
   });
 });

@@ -118,7 +118,7 @@ export async function openAdmissionDocument(documentId) {
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
 }
 
-// ---- Admission payments and refunds ----
+// ---- Admission payments ----
 
 export async function fetchAdmissionPayments(params = {}) {
   const response = await http.get("/payments", { params: { purpose: "admission", limit: 100, ...params } });
@@ -135,10 +135,6 @@ export function downloadAdmissionReceipt(payment) {
     `receipt-${payment.receiptNumber || payment._id}.pdf`,
     { format: "pdf" },
   );
-}
-
-export async function requestAdmissionRefund({ paymentId, amountPaise, reason }) {
-  return dataOf(await http.post("/refunds", { paymentId, amountPaise, reason }));
 }
 
 

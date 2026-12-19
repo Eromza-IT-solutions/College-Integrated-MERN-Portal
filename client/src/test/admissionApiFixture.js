@@ -181,6 +181,5 @@ export function createAdmissionApiMock() {
     fetchAdmissionPayments: vi.fn(async () => page(f.payments)),
     exportAdmissionPaymentsCsv: vi.fn(async () => {}),
     downloadAdmissionReceipt: vi.fn(async () => {}),
-    requestAdmissionRefund: vi.fn(async () => ({ status: "requested" })),
   };
 }

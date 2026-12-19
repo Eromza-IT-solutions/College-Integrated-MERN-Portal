@@ -447,7 +447,7 @@ function AdmissionAdminDashboard() {
 
             <p className="mt-1 text-sm text-gray-500">
               {fees?.totals
-                ? `${money(fees.totals.collectedPaise)} collected · ${money(fees.totals.duePaise)} due from ${num(fees.totals.dueCount)} applicants · ${num(fees.totals.refundsRequested)} refunds awaiting decision.`
+                ? `${money(fees.totals.collectedPaise)} collected · ${money(fees.totals.duePaise)} due from ${num(fees.totals.dueCount)} applicants.`
                 : "Manage student payment records and pending admission fees."}
             </p>
           </div>

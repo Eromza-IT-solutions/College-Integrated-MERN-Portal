@@ -1,6 +1,6 @@
 import asyncHandler from '../../utils/asyncHandler.js';
 import {
-  createOrder, verifyPayment, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt,
+  createOrder, verifyPayment, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt, getReceiptPrintDetails,
 } from './payments.service.js';
 import { toCsv } from '../reports/reports.csv.js';
 import { handleWebhook } from './webhook.service.js';
@@ -9,7 +9,7 @@ import {
   orderBody, verifyBody, refundBody, decisionBody, listQuery, parse,
 } from './payments.validation.js';
 import { sendPdf, pdfFilename } from '../../utils/pdf.js';
-import { receiptPdf } from '../../utils/pdfDocuments.js';
+import { feeReceiptPdf } from '../../utils/feeReceiptPdf.js';
 
 const ok = (req, res, data, status = 200, meta = {}) => res.status(status).json({ success: true, data, meta: { ...meta, requestId: req.id } });
 const paged = ({ total, page, limit }) => ({ page, limit, total, totalPages: Math.ceil(total / limit) });
@@ -51,7 +51,8 @@ const getPayment = asyncHandler(async (req, res) => ok(req, res, getOwnPayment(r
 const getPaymentReceipt = asyncHandler(async (req, res) => {
   const receipt = await getReceipt(req, req.payment);
   if (req.query.format === 'pdf') {
-    sendPdf(res, receiptPdf(receipt), pdfFilename(`receipt-${receipt.receiptNumber || receipt.paymentId}`));
+    const details = await getReceiptPrintDetails(req.payment);
+    sendPdf(res, feeReceiptPdf({ ...receipt, ...details }), pdfFilename(`receipt-${receipt.receiptNumber || receipt.paymentId}`));
     return;
   }
   ok(req, res, receipt);

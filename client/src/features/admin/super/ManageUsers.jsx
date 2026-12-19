@@ -151,7 +151,7 @@ function Modal({ title, onClose, children }) {
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="fade absolute inset-0 bg-[#14234b]/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="fade fixed inset-0 bg-[#14234b]/60 backdrop-blur-sm" onClick={onClose} />
       <div className="pop relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="h-1.5 bg-gradient-to-r from-[#8f0014] via-[#f2c200] to-[#8f0014]" />
         <div className="flex items-center justify-between px-6 py-4">

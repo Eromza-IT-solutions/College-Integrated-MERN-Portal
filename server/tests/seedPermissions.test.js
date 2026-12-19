@@ -44,7 +44,8 @@ async function duplicateGroups() {
 // +4 on 2026-12-16: admissionAdmin feeStructures view/create/update/delete for self-serve fee management.
 // -2 on 2026-12-16: the Website Admin no longer reads or updates enquiries (HOD or Super Admin only).
 // +1 on 2026-12-16: admissionAdmin admissionFees create (add a course's subjects and fee together on Fees & Payments).
-const MATRIX_RULES = 280;
+// +2 on 2026-12-18: Website Admin and Super Admin enquiryContacts delete (the Delete button on Enquiry Contacts).
+const MATRIX_RULES = 282;
 
 describe('seedPermissions (insert-only)', () => {
   test(`the signed-off matrix still has ${MATRIX_RULES} unique rules`, () => {

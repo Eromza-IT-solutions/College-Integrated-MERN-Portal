@@ -78,7 +78,10 @@ function pageContent(title, subtitle, lines, pageNumber, pageCount) {
 
 /**
  * Assemble a PDF from ready-made page content streams (each stream draws one A4 page).
- * Every page gets the same Helvetica / Helvetica-Bold / Courier font resources.
+ * Every page gets the same Helvetica (F1) / Helvetica-Bold (F2) / Courier (F3) / Courier-Bold (F4) /
+ * Times (F5) / Times-Bold (F6) / Helvetica-BoldOblique (F7) font resources.
+ * A page is either a content string, or { content, images } where images maps a name used in the content
+ * ("/Im1 Do") to { width, height, colorSpace, filter, data (Buffer) } — for example a JPEG with filter "DCTDecode".
  */
 function buildPdfPages(streams) {
   const objects = [];
@@ -86,15 +89,28 @@ function buildPdfPages(streams) {
   objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
   objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>';
+  objects[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>';
+  objects[7] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>';
+  objects[8] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
+  objects[9] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /WinAnsiEncoding >>';
 
-  let nextObject = 6;
+  let nextObject = 10;
   const pageObjects = [];
-  streams.forEach((raw) => {
+  streams.forEach((page) => {
+    const raw = typeof page === 'string' ? page : page.content;
+    const images = (typeof page === 'string' ? null : page.images) || {};
+    const xobjects = Object.entries(images).map(([name, image]) => {
+      const imageObject = nextObject++;
+      // Binary image bytes travel as latin1 text, which maps every byte to one character and back unchanged.
+      objects[imageObject] = `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /${image.colorSpace} /BitsPerComponent 8 /Filter /${image.filter} /Length ${image.data.length} >>\nstream\n${image.data.toString('latin1')}\nendstream`;
+      return `/${name} ${imageObject} 0 R`;
+    });
     const pageObject = nextObject++;
     const contentObject = nextObject++;
     const stream = raw.endsWith('\n') ? raw : `${raw}\n`;
     pageObjects.push(pageObject);
-    objects[pageObject] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentObject} 0 R >>`;
+    const xobject = xobjects.length ? ` /XObject << ${xobjects.join(' ')} >>` : '';
+    objects[pageObject] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R >>${xobject} >> /Contents ${contentObject} 0 R >>`;
     objects[contentObject] = `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}endstream`;
   });
   objects[2] = `<< /Type /Pages /Kids [${pageObjects.map((n) => `${n} 0 R`).join(' ')}] /Count ${pageObjects.length} >>`;

@@ -1,4 +1,5 @@
 import http from "./http";
+import { openPdf } from "./openPdf";
 
 // ---- API calls (all under /api/v1) ----
 export async function listPayments(purpose, params = {}) {
@@ -25,6 +26,9 @@ export async function downloadReceiptPdf(paymentId, receiptNumber) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// The same receipt in a new tab, for printing.
+export const openReceiptPdf = (paymentId) => openPdf(`/payments/${paymentId}/receipt?format=pdf`);
 
 export async function listMyApplications() {
   const { data } = await http.get("/admissions/applications", { params: { limit: 100 } });

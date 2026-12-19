@@ -8,6 +8,8 @@ const SAFE_URL = /^(https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/;
 const topperSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
+    // A second name shown under the first one (for example a joint rank holder).
+    subName: { type: String, trim: true, maxlength: 160, default: '' },
     course: { type: String, trim: true, maxlength: 160, default: '' },
     // Stream toppers leave departmentId empty. Department toppers always carry
     // the department; the server fills stream from it so both stay consistent.

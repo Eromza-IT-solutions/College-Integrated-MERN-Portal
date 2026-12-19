@@ -54,6 +54,7 @@
     "import:public-documents": "node scripts/import-public-documents.js",
     "import:enquiry-contacts": "node scripts/import-enquiry-contacts.js",
     "migrate:subject-electives": "node scripts/migrate-subject-electives.js",
+    "migrate:exam-forms-approval-first": "node scripts/migrate-exam-forms-approval-first.js",
     "seed:audit-logs": "node scripts/seed-sample-audit-logs.js",
     "create-super-admin": "node scripts/create-super-admin.js"
   },

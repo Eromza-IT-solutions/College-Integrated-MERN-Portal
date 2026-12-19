@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, ShieldCheck, Loader2, ArrowRight } from "lucide-react";
 import { Card, Pill, Notice, PageShell, useExam, inr, fmt } from "./ExamShared";
+import { downloadReceiptPdf } from "../../../services/paymentsService";
 
 function FeeSection() {
   const { status, deadlines, go, feeItems: FEE_ITEMS, actions } = useExam();
@@ -30,7 +31,25 @@ function FeeSection() {
           <div><dt>Method</dt><dd>{status.fee.method}</dd></div>
           <div><dt>Amount</dt><dd>{inr(total)}</dd></div>
         </dl>
-        <button type="button" className="btn ghost" onClick={() => window.print()}><Download size={15} /> Download receipt</button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!status.fee.paymentId}
+          onClick={() => {
+            setErr("");
+            downloadReceiptPdf(status.fee.paymentId, status.fee.receipt).catch((error) => setErr(error?.message || "The receipt could not be downloaded."));
+          }}
+        ><Download size={15} /> Download receipt</button>
+        {err && <p className="err">{err}</p>}
+      </Card>
+    );
+  }
+
+  // The fee is paid only after the examination office approves the form.
+  if (!status.approved) {
+    return (
+      <Card title="Form fee payment">
+        <Notice tone="warn">Your examination form is waiting for approval by the examination office. You can pay the fee once it is approved.</Notice>
       </Card>
     );
   }

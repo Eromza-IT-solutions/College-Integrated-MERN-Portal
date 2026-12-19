@@ -3,11 +3,21 @@
 // Styled to match the Notices & Announcements page: gradient hero banner,
 // white stat cards, search + filter bar and a list of white cards with
 // tinted action buttons.
-// Frontend-only: sample data + local state. No API calls.
+// Toppers are real records (/api/v1/admin/toppers): the home page and the department
+// pages read the same ones, so a change here shows on the public website.
 //
 // Render this inside the existing Website Admin layout (sidebar + topbar come from it).
 
 import { useMemo, useState } from "react";
+import { useApiData } from "../../../hooks/useApiData";
+import {
+  STREAMS,
+  createTopper,
+  deactivateTopper,
+  listDepartments,
+  listLiveToppers,
+  updateTopper,
+} from "../../../services/catalogService";
 import {
   Plus,
   Search,
@@ -25,58 +35,61 @@ import {
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
-/* Constants & sample data                                             */
+/* Constants & record mapping                                          */
 /* ------------------------------------------------------------------ */
 
 const SERIF = { fontFamily: "'Playfair Display', 'Libre Baskerville', Georgia, serif" };
 
 const LOCATIONS = ["Home Page", "Department"];
-const SECTIONS = ["Arts", "Commerce", "Science", "M.Com."];
+const EMPTY_FORM = { name: "", subName: "", stream: "Arts", departmentId: "", shownOn: "Home Page", course: "", year: "", rank: "" };
 
-const INITIAL_TOPPERS = [
-  {
-    id: 1,
-    name: "Fernandes Valerie Jerome",
-    subName: "Alegaonkar Bandu Suvarna Smruti",
-    section: "Arts",
-    shownOn: "Home Page",
-    course: "M.A. English II",
-    year: "2018",
-    rank: "Full Year · 1st Rank in order of the Merit(Gold Medalists)",
-  },
-  {
-    id: 2,
-    name: "Ahmed Tayyeba Irshad",
-    subName: "",
-    section: "Commerce",
-    shownOn: "Home Page",
-    course: "T.Y.B.B.A (C.A)",
-    year: "2018",
-    rank: "Full Year · 8th Rank in order of the Merit in SPPU",
-  },
-  {
-    id: 3,
-    name: "Memon Rooman",
-    subName: "",
-    section: "Science",
-    shownOn: "Home Page",
-    course: "M.Sc-II(Mathematics)",
-    year: "2018",
-    rank: "Full Year · 6th Rank in order of the Merit in SPPU",
-  },
-  {
-    id: 4,
-    name: "Pathan Asiya Mukhtar",
-    subName: "",
-    section: "M.Com.",
-    shownOn: "Department",
-    course: "ADVANCED COST ACCOUNTING & COST SYSTEM",
-    year: "2020-21",
-    rank: "Full Year · 1st rank in special subject 4th rank in M.COM, S.P.P.U.",
-  },
-];
+// A stored topper as this screen shows it. "section" is the stream, or the department's name.
+const toTopper = (record, departmentById) => {
+  const onDepartment = Boolean(record.departmentId);
+  const stream = record.stream || "";
+  return {
+    id: record._id,
+    name: record.name,
+    subName: record.subName || "",
+    stream,
+    departmentId: onDepartment ? String(record.departmentId) : "",
+    section: onDepartment ? departmentById.get(String(record.departmentId))?.name || "Department" : stream || "All Streams",
+    shownOn: onDepartment ? "Department" : "Home Page",
+    course: record.course || "",
+    // The department page shows the academic year; the home page shows the year of passing first.
+    year: (onDepartment ? record.academicYear || record.year : record.year || record.academicYear) || "",
+    rank: record.rank || "",
+  };
+};
 
-const EMPTY_FORM = { name: "", subName: "", section: "Arts", shownOn: "Home Page", course: "", year: "", rank: "" };
+// What to send to the server. On an edit the place and the year are sent only when they
+// changed, so a stored detail this form does not show is never wiped by an unrelated edit.
+const toBody = (form, initial) => {
+  const onDepartment = form.shownOn === "Department";
+  const body = {
+    name: form.name.trim(),
+    subName: form.subName.trim(),
+    course: form.course.trim(),
+    rank: form.rank.trim(),
+  };
+  const moved = form.shownOn !== initial.shownOn;
+  if (!initial.id || moved || (onDepartment ? form.departmentId !== initial.departmentId : form.stream !== initial.stream)) {
+    body.departmentId = onDepartment ? form.departmentId : null;
+    if (!onDepartment) body.stream = form.stream;
+  }
+  if (!initial.id || moved || form.year !== initial.year) {
+    const year = form.year.trim();
+    body.year = onDepartment ? "" : year;
+    body.academicYear = onDepartment ? year : "";
+  }
+  return body;
+};
+
+// The server sends field-by-field errors for a bad form; show them instead of just "Invalid request".
+const describe = (err) => {
+  const list = err.cause?.response?.data?.error?.errors;
+  return list?.length ? list.map((e) => `${e.field}: ${e.message}`).join(" | ") : err.message;
+};
 
 const isFirstRank = (t) => /\b1st rank\b/i.test(t.rank);
 
@@ -151,11 +164,12 @@ const GhostButton = ({ children, onClick }) => (
   </button>
 );
 
-const PrimaryButton = ({ children, onClick, className = "" }) => (
+const PrimaryButton = ({ children, onClick, disabled = false, className = "" }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`h-10 rounded-xl bg-[#8e1a28] px-5 text-sm font-semibold text-white shadow-md shadow-[#8e1a28]/25 transition hover:bg-[#7a1522] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/50 ${className}`}
+    disabled={disabled}
+    className={`disabled:opacity-60 h-10 rounded-xl bg-[#8e1a28] px-5 text-sm font-semibold text-white shadow-md shadow-[#8e1a28]/25 transition hover:bg-[#7a1522] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/50 ${className}`}
   >
     {children}
   </button>
@@ -176,19 +190,33 @@ const Field = ({ label, error, children }) => (
 /* Add / edit form                                                     */
 /* ------------------------------------------------------------------ */
 
-const TopperForm = ({ initial, onSave, onClose }) => {
+const TopperForm = ({ initial, departments, onSave, onClose }) => {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const onDepartment = form.shownOn === "Department";
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) return;
     const e = {};
     if (!form.name.trim()) e.name = "Enter the student's name.";
     if (!form.course.trim()) e.course = "Enter the course.";
+    if (onDepartment && !form.departmentId) e.section = "Choose the department.";
+    if (!onDepartment && !form.stream) e.section = "Choose the stream.";
     if (!form.year.trim()) e.year = "Enter the year.";
+    else if (onDepartment && (form.year !== initial.year || form.shownOn !== initial.shownOn) && !/^\d{4}-\d{2,4}$/.test(form.year.trim()))
+      e.year = "Enter the academic year, for example 2025-26.";
     if (!form.rank.trim()) e.rank = "Enter the rank details.";
     setErrors(e);
-    if (Object.keys(e).length === 0) onSave(form);
+    if (Object.keys(e).length) return;
+    setSaving(true);
+    try {
+      await onSave(form);
+    } catch (err) {
+      setErrors({ server: describe(err) }); // the form stays open so nothing typed is lost
+      setSaving(false);
+    }
   };
 
   return (
@@ -198,7 +226,7 @@ const TopperForm = ({ initial, onSave, onClose }) => {
       footer={
         <>
           <GhostButton onClick={onClose}>Cancel</GhostButton>
-          <PrimaryButton onClick={submit}>{initial.id ? "Save changes" : "Add topper"}</PrimaryButton>
+          <PrimaryButton onClick={submit} disabled={saving}>{saving ? "Saving…" : initial.id ? "Save changes" : "Add topper"}</PrimaryButton>
         </>
       }
     >
@@ -220,12 +248,26 @@ const TopperForm = ({ initial, onSave, onClose }) => {
             ))}
           </select>
         </Field>
-        <Field label="Stream / department">
-          <select className={inputCls} value={form.section} onChange={(e) => set("section", e.target.value)}>
-            {SECTIONS.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+        <Field label="Stream / department" error={errors.section}>
+          {onDepartment ? (
+            <select className={inputCls} value={form.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
+              <option value="">Select a department</option>
+              {departments
+                .filter((d) => d.isActive !== false || String(d._id) === form.departmentId)
+                .map((d) => (
+                  <option key={d._id} value={String(d._id)}>
+                    {d.name}
+                  </option>
+                ))}
+            </select>
+          ) : (
+            <select className={inputCls} value={form.stream} onChange={(e) => set("stream", e.target.value)}>
+              {!form.stream && <option value="">Select a stream</option>}
+              {STREAMS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          )}
         </Field>
         <div className="sm:col-span-2">
           <Field label="Course" error={errors.course}>
@@ -233,13 +275,18 @@ const TopperForm = ({ initial, onSave, onClose }) => {
           </Field>
         </div>
         <Field label="Year" error={errors.year}>
-          <input className={inputCls} value={form.year} onChange={(e) => set("year", e.target.value)} placeholder="2018 or 2020-21" />
+          <input className={inputCls} value={form.year} onChange={(e) => set("year", e.target.value)} placeholder={onDepartment ? "2025-26" : "2018 or 2020-21"} />
         </Field>
         <div className="sm:col-span-2">
           <Field label="Rank details" error={errors.rank}>
-            <input className={inputCls} value={form.rank} onChange={(e) => set("rank", e.target.value)} placeholder="Full Year · 1st Rank in order of the Merit" />
+            <input className={inputCls} value={form.rank} onChange={(e) => set("rank", e.target.value)} placeholder="1st Rank in order of the Merit" />
           </Field>
         </div>
+        {errors.server && (
+          <p role="alert" className="text-xs font-medium text-red-600 sm:col-span-2">
+            {errors.server}
+          </p>
+        )}
       </div>
     </Modal>
   );
@@ -250,13 +297,22 @@ const TopperForm = ({ initial, onSave, onClose }) => {
 /* ------------------------------------------------------------------ */
 
 export default function UniversityToppers() {
-  const [toppers, setToppers] = useState(INITIAL_TOPPERS);
+  const { data, loading, error, reload, refresh } = useApiData(() => Promise.all([listLiveToppers(), listDepartments()]));
+  const departments = useMemo(
+    () => [...(data?.[1].rows ?? [])].sort((a, b) => String(a.name).localeCompare(String(b.name))),
+    [data]
+  );
+  const toppers = useMemo(() => {
+    const departmentById = new Map(departments.map((d) => [String(d._id), d]));
+    return (data?.[0] ?? []).map((record) => toTopper(record, departmentById));
+  }, [data, departments]);
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("all");
   const [section, setSection] = useState("all");
   const [form, setForm] = useState(null);
   const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const [toast, setToast] = useState("");
 
   const notify = (msg) => {
@@ -269,26 +325,34 @@ export default function UniversityToppers() {
     return toppers.filter(
       (t) =>
         (location === "all" || t.shownOn === location) &&
-        (section === "all" || t.section === section) &&
-        (!q || [t.name, t.subName, t.course, t.year, t.rank, t.section].some((v) => v.toLowerCase().includes(q)))
+        (section === "all" || t.stream === section) &&
+        (!q || [t.name, t.subName, t.course, t.year, t.rank, t.section, t.stream].some((v) => v.toLowerCase().includes(q)))
     );
   }, [toppers, query, location, section]);
 
-  const saveTopper = (data) => {
-    if (data.id) {
-      setToppers((l) => l.map((t) => (t.id === data.id ? data : t)));
-      notify("Topper updated.");
-    } else {
-      setToppers((l) => [{ ...data, id: Math.max(0, ...l.map((t) => t.id)) + 1 }, ...l]);
-      notify("Topper added.");
-    }
+  // Throws on a server error; the form shows it and stays open.
+  const saveTopper = async (values) => {
+    const body = toBody(values, form);
+    if (form.id) await updateTopper(form.id, body);
+    else await createTopper(body);
+    notify(form.id ? "Topper updated." : "Topper added.");
     setForm(null);
+    refresh();
   };
 
-  const confirmDelete = () => {
-    setToppers((l) => l.filter((t) => t.id !== deleting.id));
-    notify("Topper deleted.");
-    setDeleting(null);
+  const confirmDelete = async () => {
+    if (removing) return;
+    setRemoving(true);
+    try {
+      await deactivateTopper(deleting.id);
+      notify("Topper deleted.");
+      refresh();
+    } catch (err) {
+      notify(describe(err));
+    } finally {
+      setRemoving(false);
+      setDeleting(null);
+    }
   };
 
   const stats = [
@@ -361,7 +425,7 @@ export default function UniversityToppers() {
             className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 pr-9 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#8e1a28]/30"
           >
             <option value="all">All Categories</option>
-            {SECTIONS.map((s) => (
+            {STREAMS.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -384,10 +448,24 @@ export default function UniversityToppers() {
 
       {/* Topper cards */}
       <section className="space-y-4">
-        {rows.length === 0 ? (
+        {loading || error ? (
           <div className="rounded-2xl bg-white px-6 py-14 text-center shadow-[0_2px_14px_rgba(20,35,75,0.07)]">
             <Trophy size={30} className="mx-auto text-slate-300" />
-            <p className="mt-3 text-sm text-slate-500">No toppers match your search. Clear the filters or add a new topper.</p>
+            {loading ? (
+              <p className="mt-3 text-sm text-slate-500">Loading toppers…</p>
+            ) : (
+              <>
+                <p role="alert" className="mt-3 text-sm text-red-600">Could not load toppers. {describe(error)}</p>
+                <button type="button" onClick={reload} className="mt-3 text-sm font-semibold text-[#8e1a28] hover:underline">
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="rounded-2xl bg-white px-6 py-14 text-center shadow-[0_2px_14px_rgba(20,35,75,0.07)]">
+            <Trophy size={30} className="mx-auto text-slate-300" />
+            <p className="mt-3 text-sm text-slate-500">{toppers.length === 0 ? "No toppers yet. Add the first one." : "No toppers match your search. Clear the filters or add a new topper."}</p>
           </div>
         ) : (
           rows.map((t) => (
@@ -403,7 +481,7 @@ export default function UniversityToppers() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Chip className={t.shownOn === "Home Page" ? "bg-[#fdf1c8] text-[#9a6b00]" : "bg-slate-100 text-slate-600"}>{t.section}</Chip>
                   <Chip className="bg-emerald-50 text-emerald-700">{t.shownOn}</Chip>
-                  <Chip className="bg-slate-100 text-slate-600">{t.year}</Chip>
+                  {t.year && <Chip className="bg-slate-100 text-slate-600">{t.year}</Chip>}
                   {isFirstRank(t) && <Chip className="bg-purple-50 text-purple-700">1st Rank</Chip>}
                 </div>
                 <h3 className="mt-3 text-xl font-bold text-[#14234b]" style={SERIF}>
@@ -425,7 +503,7 @@ export default function UniversityToppers() {
       </section>
 
       {/* Modals */}
-      {form && <TopperForm initial={form} onSave={saveTopper} onClose={() => setForm(null)} />}
+      {form && <TopperForm initial={form} departments={departments} onSave={saveTopper} onClose={() => setForm(null)} />}
 
       {viewing && (
         <Modal title="Topper Details" onClose={() => setViewing(null)} footer={<GhostButton onClick={() => setViewing(null)}>Close</GhostButton>}>
@@ -452,8 +530,8 @@ export default function UniversityToppers() {
           footer={
             <>
               <GhostButton onClick={() => setDeleting(null)}>Cancel</GhostButton>
-              <button type="button" onClick={confirmDelete} className="h-10 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700">
-                Delete topper
+              <button type="button" onClick={confirmDelete} disabled={removing} className="h-10 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+                {removing ? "Deleting…" : "Delete topper"}
               </button>
             </>
           }

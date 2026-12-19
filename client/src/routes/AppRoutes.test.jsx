@@ -93,9 +93,9 @@ describe("admin role routes", () => {
     await expectPageHeading("Manage Applications");
   });
 
-  it("renders examination subjects route", async () => {
+  it("renders the exam forms route", async () => {
     renderRoute("examAdmin", "/exam-admin/subjects");
-    await expectPageHeading("Subjects & Exam Forms");
+    await expectPageHeading("Exam Forms");
   });
 
   it("renders examination timetables route", async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Plus, Eye, Pencil, Trash2,
   ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
@@ -9,6 +9,7 @@ import {
 
 import { createExam, fetchExamReference, fetchExams, updateExam } from "../../../services/adminApi";
 import { useApiData } from "../../../hooks/useApiData";
+import { placePapers } from "./utils/paperDays";
 import "../../../assets/styles/aisc-premium.css";
 
 /* -------------------------------------------------------
@@ -163,7 +164,7 @@ function Modal({ title, onClose, children, wide = false }) {
     >
       <button
         type="button"
-        className="fade absolute inset-0 cursor-default bg-[#14234b]/60 backdrop-blur-sm"
+        className="fade fixed inset-0 cursor-default bg-[#14234b]/60 backdrop-blur-sm"
         onClick={onClose}
         aria-label="Close modal"
       />
@@ -275,6 +276,122 @@ function SessionForm({ initial, reference, onSave, onClose }) {
     }));
   };
 
+  /* Subjects of the chosen programme and semester: the ticked ones become papers on the exam timetable. */
+
+  // The session as the dialog opened (the parent builds `initial` anew on every render, so it is kept once here).
+  const [opened] = useState(initial);
+  const existingPapers = useMemo(() => opened?.schedule ?? [], [opened]);
+  const [subjects, setSubjects] = useState({ loading: false, error: "", items: [] });
+  const [ticked, setTicked] = useState(() => new Set());
+  const subjectLabels = useRef(new Map()); // every subject shown so far, to name a paper that is being removed
+
+  useEffect(() => {
+    if (!form.programId) {
+      setSubjects({ loading: false, error: "", items: [] });
+      setTicked(new Set());
+      return undefined;
+    }
+    let active = true;
+    const semester = Number(form.semester);
+    const scheduled = new Set(existingPapers.map((paper) => String(paper.subjectId)));
+    const sameClass = Boolean(opened) && form.programId === opened.programId && form.semester === opened.semester;
+    setSubjects({ loading: true, error: "", items: [] });
+    setTicked(new Set());
+    fetchExamReference({ programId: form.programId, semester })
+      .then((data) => {
+        if (!active) return;
+        // Active subjects, and any subject already on this session's timetable.
+        const items = (data?.subjects ?? []).filter((s) => s.isActive !== false || (sameClass && scheduled.has(String(s._id))));
+        items.forEach((s) => subjectLabels.current.set(String(s._id), `${s.code} · ${s.name}`));
+        setSubjects({ loading: false, error: "", items });
+        // A new session ticks every subject; an existing one ticks those already on its timetable.
+        setTicked(new Set(items.map((s) => String(s._id)).filter((id) => (sameClass ? scheduled.has(id) : true))));
+      })
+      .catch((err) => {
+        if (active) setSubjects({ loading: false, error: describe(err), items: [] });
+      });
+    return () => {
+      active = false;
+    };
+  }, [form.programId, form.semester, opened, existingPapers]);
+
+  const toggleSubject = (id) =>
+    setTicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const allTicked = subjects.items.length > 0 && subjects.items.every((s) => ticked.has(String(s._id)));
+  const toggleAll = () => setTicked(allTicked ? new Set() : new Set(subjects.items.map((s) => String(s._id))));
+
+  /**
+   * The timetable to save: papers already on it keep their day, time and room; newly ticked subjects are placed on
+   * free days from Papers start. Returns undefined when nothing changes, null when the save must stop (error shown
+   * or the removal was not confirmed).
+   */
+  const buildSchedule = () => {
+    const sameClass = Boolean(opened) && form.programId === opened.programId && form.semester === opened.semester;
+    if (subjects.loading) {
+      setError("Wait for the subjects to load.");
+      return null;
+    }
+    if (subjects.error) {
+      // Editing the same class without the list: leave the timetable exactly as it is.
+      if (sameClass) return undefined;
+      setError("The subjects could not be loaded. Choose the programme again to retry.");
+      return null;
+    }
+
+    // Only subjects shown in the list can be removed. Other papers of the same class, such as backlog papers of an
+    // earlier semester added on Exam Timetables, are always kept. A new class replaces every paper of the old one.
+    const shown = new Set(subjects.items.map((s) => String(s._id)));
+    const isRemoved = (paper) => !sameClass || (shown.has(String(paper.subjectId)) && !ticked.has(String(paper.subjectId)));
+    const kept = existingPapers.filter((paper) => !isRemoved(paper)).map((paper) => ({
+      subjectId: String(paper.subjectId),
+      date: String(paper.date).slice(0, 10),
+      startTime: paper.startTime,
+      endTime: paper.endTime,
+      ...(paper.room ? { room: paper.room } : {}),
+    }));
+    const removed = existingPapers.filter(isRemoved);
+    const scheduled = new Set(kept.map((paper) => paper.subjectId));
+    const added = subjects.items.map((s) => String(s._id)).filter((id) => ticked.has(id) && !scheduled.has(id));
+
+    if (!opened && subjects.items.length === 0) {
+      setError("This programme and semester has no subjects. Add them in Academic Data first.");
+      return null;
+    }
+    if (!opened && added.length === 0) {
+      setError("Choose at least one subject for this exam.");
+      return null;
+    }
+    if (added.length === 0 && removed.length === 0) return undefined;
+    if (added.length && !(form.papersStart && form.papersEnd)) {
+      setError("Give both paper dates to add papers to the timetable.");
+      return null;
+    }
+
+    let placed;
+    try {
+      placed = placePapers(added, { from: form.papersStart, to: form.papersEnd, takenDays: kept.map((paper) => paper.date) });
+    } catch (err) {
+      setError(err.message);
+      return null;
+    }
+
+    if (removed.length) {
+      const count = removed.length === 1 ? "1 paper" : `${removed.length} papers`;
+      const question = sameClass
+        ? `Remove ${count} from the exam timetable: ${removed.map((paper) => subjectLabels.current.get(String(paper.subjectId))).join(", ")}?`
+        : `Changing the programme or semester removes the ${count} of the old class from the exam timetable. Continue?`;
+      if (!window.confirm(question)) return null;
+    }
+    return [...kept, ...placed];
+  };
+
+  const labelClass = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]";
+
   const inputClass =
     "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
 
@@ -309,10 +426,13 @@ function SessionForm({ initial, reference, onSave, onClose }) {
       return;
     }
 
+    const schedule = buildSchedule();
+    if (schedule === null) return; // the reason is already shown, or the removal was cancelled
+
     setError("");
     setSaving(true);
     try {
-      await onSave({ ...form, name: form.name.trim() });
+      await onSave({ ...form, name: form.name.trim(), schedule });
     } catch (err) {
       setError(describe(err)); // the form stays open so nothing typed is lost
     } finally {
@@ -378,6 +498,41 @@ function SessionForm({ initial, reference, onSave, onClose }) {
             </select>
           </div>
         </div>
+
+        {form.programId && (
+          <div>
+            <p className={labelClass}>Subjects in this exam *</p>
+
+            <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+              {subjects.loading ? (
+                <p className="px-3.5 py-2.5 text-sm text-slate-400">Loading subjects...</p>
+              ) : subjects.error ? (
+                <p className="px-3.5 py-2.5 text-sm text-rose-600">Could not load the subjects: {subjects.error}</p>
+              ) : subjects.items.length === 0 ? (
+                <p className="px-3.5 py-2.5 text-sm text-slate-400">No subjects are set up for this programme and semester.</p>
+              ) : (
+                <>
+                  <label className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3.5 py-2.5 text-sm font-semibold text-[#14234b]">
+                    <input type="checkbox" className="h-4 w-4 accent-[#8f0014]" checked={allTicked} onChange={toggleAll} />
+                    Select all
+                  </label>
+                  {subjects.items.map((subject) => (
+                    <label key={subject._id} className="flex cursor-pointer items-center gap-3 px-3.5 py-2 text-sm text-slate-800">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#8f0014]"
+                        checked={ticked.has(String(subject._id))}
+                        onChange={() => toggleSubject(String(subject._id))}
+                      />
+                      <span className="flex-1">{subject.code} · {subject.name}</span>
+                      <span className="text-xs text-slate-400">{subject.category}</span>
+                    </label>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#14234b]">
@@ -487,7 +642,8 @@ function SessionForm({ initial, reference, onSave, onClose }) {
         <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
           Saved to the college database. Students can fill the exam form only
           while the session is Active and today is between the exam form dates.
-          Add each paper's date and time on the Exam Timetables page.
+          The ticked subjects are added to the Exam Timetable one per day from
+          Papers start (10:00–13:00); change dates, times and rooms there.
         </p>
 
         <div className="flex justify-end gap-3 pt-1">
@@ -711,6 +867,8 @@ export default function ExamSessions() {
       formClosesAt: dayEnd(data.endDate),
       examStartsAt: data.papersStart || null,
       examEndsAt: data.papersEnd || null,
+      // The papers of the ticked subjects (left out when the timetable does not change).
+      ...(data.schedule ? { schedule: data.schedule } : {}),
     };
     const status = toServerStatus(data.status);
 
@@ -1457,6 +1615,7 @@ export default function ExamSessions() {
                     papersStart: modal.session.papersStart || "",
                     papersEnd: modal.session.papersEnd || "",
                     status: modal.session.status || "Draft",
+                    schedule: modal.session.schedule || [],
                   }
                 : null
             }

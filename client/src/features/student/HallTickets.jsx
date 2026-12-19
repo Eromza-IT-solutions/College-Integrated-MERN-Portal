@@ -3,7 +3,7 @@ import UiCard from "../../components/ui/Card";
 import UiErrorState from "../../components/ui/ErrorState";
 import UiLoader from "../../components/ui/Loader";
 import { useApiData } from "../../hooks/useApiData";
-import { downloadHallTicketPdf, fetchHallTickets, fetchStudentOverview } from "../../services/studentApi";
+import { downloadHallTicketPdf, openHallTicketPdf, fetchHallTickets, fetchStudentOverview } from "../../services/studentApi";
 import {
   AlertCircle,
   ArrowRight,
@@ -137,6 +137,7 @@ function StudentHallTicketsView({
   sessions = sampleSessions,
   logo = "/logo.png",
   onDownload = () => new Promise((r) => setTimeout(r, 1200)),
+  onPrint = () => Promise.resolve(),
   onNavigate = () => {},
 }) {
   const [selectedId, setSelectedId] = useState(
@@ -386,7 +387,7 @@ function StudentHallTicketsView({
                 )}
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => onPrint(session.id).catch(() => setDl("error"))}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-3 text-sm font-medium transition-colors hover:bg-slate-50"
               >
                 <Printer size={17} />
@@ -792,5 +793,6 @@ export default function StudentHallTickets() {
     );
   }
   const download = (sessionId) => downloadHallTicketPdf(data.tickets.find((t) => t._id === sessionId));
-  return <StudentHallTicketsView student={data.student} sessions={data.sessions} onDownload={download} />;
+  const print = (sessionId) => openHallTicketPdf(data.tickets.find((t) => t._id === sessionId));
+  return <StudentHallTicketsView student={data.student} sessions={data.sessions} onDownload={download} onPrint={print} />;
 }

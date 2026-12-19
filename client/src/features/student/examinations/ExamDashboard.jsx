@@ -35,7 +35,7 @@ function DashboardSection() {
                   <span className="dot">{s.done ? <CheckCircle2 size={18} /> : s.locked ? <Lock size={15} /> : <Circle size={18} />}</span>
                   <div>
                     <b>{i + 1}. {s.label}</b>
-                    <small>{s.done ? s.doneText : s.locked ? "Unlocks when the steps above are complete" : s.todoText}</small>
+                    <small>{s.done ? s.doneText : s.locked ? (s.lockedText || "Unlocks when the steps above are complete") : s.todoText}</small>
                   </div>
                   {s.go && !s.done && !s.locked && (
                     <button type="button" className="link" onClick={() => go(s.go)}>Start <ArrowRight size={14} /></button>

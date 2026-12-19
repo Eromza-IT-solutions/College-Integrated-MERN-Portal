@@ -143,6 +143,8 @@ export function PaymentsProvider({
     const paid = await onPay({ type, items, total, method, paidIds });
     const stamp = Date.now().toString();
     const receipt = {
+      id: paid?.paymentId,
+      paymentIds: paid?.paymentIds || (paid?.paymentId ? [paid.paymentId] : []),
       no: paid?.receiptNumber || `PAY-${String(paid?._id || stamp).slice(-6).toUpperCase()}`,
       date: paid?.paidAt || new Date().toISOString(),
       title: title || TITLES[type],

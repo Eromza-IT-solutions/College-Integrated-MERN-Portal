@@ -24,6 +24,15 @@ export const deactivateProgram = async (id) => asOne(await http.delete(`/admin/p
 
 // ---- toppers  (/api/v1/admin/toppers) ----
 export const listToppers = async (params = {}) => asPage(await http.get("/admin/toppers", { params: { limit: 100, ...params } }));
+// Every topper that is live on the website (the server sends at most 100 per page).
+export const listLiveToppers = async () => {
+  const rows = [];
+  for (let page = 1; ; page += 1) {
+    const result = await listToppers({ isActive: true, page });
+    rows.push(...result.rows);
+    if (!result.rows.length || rows.length >= (result.meta?.total ?? 0)) return rows;
+  }
+};
 export const createTopper = async (body) => asOne(await http.post("/admin/toppers", body));
 export const updateTopper = async (id, body) => asOne(await http.patch(`/admin/toppers/${id}`, body));
 export const deactivateTopper = async (id) => asOne(await http.delete(`/admin/toppers/${id}`));

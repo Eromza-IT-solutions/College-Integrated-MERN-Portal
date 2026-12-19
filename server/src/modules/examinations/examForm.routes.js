@@ -4,9 +4,10 @@ import { requirePermission } from '../../middleware/requirePermission.js';
 import { ok, paged } from '../academics/academics.helpers.js';
 import { formQuery, subjectSelectionBody, decisionBody, hallTicketUpdateBody, idParam, parse } from './examinations.validation.js';
 import { listForms, getForm, selectSubjects, continueForm, decideForm } from './examinations.service.js';
-import { myTickets, updateTicket, getTicketForPdf } from './hallTickets.service.js';
+import { myTickets, updateTicket, getTicketForPdf, hallTicketPdfContext } from './hallTickets.service.js';
 import { sendPdf, pdfFilename } from '../../utils/pdf.js';
-import { examFormPdf, hallTicketPdf } from '../../utils/pdfDocuments.js';
+import { examFormPdf } from '../../utils/pdfDocuments.js';
+import { hallTicketPdf } from '../../utils/hallTicketPdf.js';
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ router.patch('/hall-tickets/:id', requirePermission('examForms', 'approve'), asy
 
 router.get('/hall-tickets/:id/pdf', requirePermission('examForms', 'view'), asyncHandler(async (req, res) => {
   const ticket = await getTicketForPdf(req, parse(idParam, req.params.id));
-  sendPdf(res, hallTicketPdf(ticket), pdfFilename(`hall-ticket-${ticket.enrollmentNumber || ticket._id}`));
+  sendPdf(res, hallTicketPdf(ticket, await hallTicketPdfContext(ticket)), pdfFilename(`hall-ticket-${ticket.enrollmentNumber || ticket._id}`));
 }));
 
 router.get('/', requirePermission('examForms', 'view'), asyncHandler(async (req, res) => {

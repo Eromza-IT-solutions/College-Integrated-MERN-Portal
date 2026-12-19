@@ -15,6 +15,8 @@ import AcademicYear from '../../models/AcademicYear.js';
 import User from '../../models/User.js';
 import Refund from '../../models/Refund.js';
 import Program from '../../models/Program.js';
+import FeeStructure from '../../models/FeeStructure.js';
+import { STANDARD_EXAM_FEE_HEADS, examMonth, patternYear } from '../../utils/collegePrint.js';
 import {
   PAYMENT_PURPOSE, PAYMENT_STATUS, APPLICATION_STATUS, EXAM_FORM_STATUS, AUDIT_OUTCOME, PAYMENT_CONFIRMED_VIA, PAYMENT_METHODS, REFUND_STATUS,
 } from '../../utils/constants.js';
@@ -368,6 +370,66 @@ async function getReceipt(req, payment) {
   };
 }
 
+const sumOf = (heads) => heads.reduce((n, h) => n + h.amountPaise, 0);
+/** The lines of an exam fee. They are printed only when they add up to what was paid; otherwise one "Exam Fee" line. */
+function examFeeHeads(fee, amountPaise) {
+  const own = (fee?.heads || []).filter((h) => h.amountPaise > 0).map((h) => ({ label: h.label, amountPaise: h.amountPaise }));
+  const match = [own, STANDARD_EXAM_FEE_HEADS].find((heads) => heads.length && sumOf(heads) === amountPaise);
+  return match || [{ label: 'Exam Fee', amountPaise }];
+}
+
+/** What the printed receipt shows besides the receipt itself, from the admission or the exam form that was paid for. */
+async function getReceiptPrintDetails(payment) {
+  const common = {
+    gateway: payment.gateway, gatewayOrderId: payment.gatewayOrderId, status: payment.status, refundedPaise: payment.refundedPaise || 0,
+  };
+  const fee = await FeeStructure.findOne({ _id: payment.feeStructureId });
+
+  if (payment.purpose === PAYMENT_PURPOSE.EXAM) {
+    const form = await ExamForm.findById(payment.examFormId);
+    const [exam, student] = await Promise.all([
+      form ? Exam.findById(form.examId) : null,
+      form ? Student.findById(form.studentId) : null,
+    ]);
+    const [program, admissionYear, application] = await Promise.all([
+      exam ? Program.findById(exam.programId) : null,
+      student?.admissionYearId ? AcademicYear.findById(student.admissionYearId) : null,
+      student?.applicationId ? Application.findById(student.applicationId) : null,
+    ]);
+    return {
+      ...common,
+      formNumber: form?.formNumber,
+      examMonth: exam ? examMonth(exam) : null,
+      programName: program?.name,
+      pattern: patternYear(admissionYear?.label, student?.yearOfStudy),
+      enrollmentNumber: form?.details?.enrollmentNumber || student?.enrollmentNumber,
+      studentName: form?.details?.fullName,
+      motherName: application?.parent?.motherFirstName,
+      heads: examFeeHeads(fee, payment.amountPaise),
+    };
+  }
+
+  const application = await Application.findById(payment.applicationId);
+  const [program, student] = await Promise.all([
+    application ? Program.findById(application.programId) : null,
+    Student.findOne({ applicationId: payment.applicationId }),
+  ]);
+  return {
+    ...common,
+    formNumber: application?.applicationNumber,
+    studentName: application?.student?.fullName,
+    mobile: application?.student?.mobile,
+    feesCategory: application?.feesCategory,
+    divisionType: application?.divisionType,
+    level: program?.level,
+    className: fee?.classLabel || (program ? `${program.yearLabel(application.yearOfStudy || 1)} ${program.name}` : ''),
+    enrollmentNumber: student?.enrollmentNumber,
+    rollNumber: student?.rollNumber,
+    division: student?.division,
+    heads: [{ label: 'Admission Fee', amountPaise: payment.amountPaise }],
+  };
+}
+
 export {
-  createOrder, verifyPayment, settlePaid, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt, toClient, ADMISSION_PAYABLE,
+  createOrder, verifyPayment, settlePaid, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt, getReceiptPrintDetails, toClient, ADMISSION_PAYABLE,
 };
