@@ -3,11 +3,21 @@
 // Styled to match the Notices & Announcements page: gradient hero banner,
 // white stat cards, search + filter bar and a white list card with tinted
 // action buttons.
-// Frontend-only: sample data + local state. No API calls.
+// The rows come from the database (/enquiry-contacts/manage); every add, edit, (de)activate and delete is saved there.
+// The public Contact page shows the active rows.
 //
 // Render this inside the existing Website Admin layout (sidebar + topbar come from it).
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useApiData } from "../../../hooks/useApiData";
+import {
+  listManagedEnquiryContacts,
+  createEnquiryContact,
+  updateEnquiryContact,
+  deleteEnquiryContact,
+  apiErrorMessage,
+  apiFieldErrors,
+} from "../../../services/enquiryApi";
 import {
   Plus,
   Search,
@@ -24,25 +34,30 @@ import {
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
-/* Constants & sample data                                             */
+/* Constants & data mapping                                            */
 /* ------------------------------------------------------------------ */
 
 const SERIF = { fontFamily: "'Playfair Display', 'Libre Baskerville', Georgia, serif" };
 
 const LEVELS = ["Undergraduate", "Post Graduate"];
 
-// Post Graduate rows are from the live page. The Undergraduate rows are placeholders — replace them.
-const INITIAL_CONTACTS = [
-  { id: 1, course: "M.Com", level: "Post Graduate", order: 1, incharges: ["Dr Sadia Merchant", "Dr Aqueel Ahmed"], phones: ["9850814515", "8483977084"], active: true },
-  { id: 2, course: "M.Sc Maths", level: "Post Graduate", order: 2, incharges: ["Yashwant Madke"], phones: ["8830726741"], active: true },
-  { id: 3, course: "M.Sc Chemistry", level: "Post Graduate", order: 3, incharges: ["Siraj Shaikh"], phones: ["9922570014"], active: true },
-  { id: 4, course: "M.Sc Microbiology", level: "Post Graduate", order: 4, incharges: ["Ms Shilpa Tambe"], phones: ["8446128170"], active: true },
-  { id: 5, course: "M.Sc Comp Sc", level: "Post Graduate", order: 5, incharges: ["Saba Shaikh", "Soleha Sayyed"], phones: ["8329882257", "7768027958"], active: true },
-  { id: 6, course: "M.A English", level: "Post Graduate", order: 6, incharges: ["Dr Mukul Joshi"], phones: ["9822966161"], active: true },
-  { id: 7, course: "M.A Economics", level: "Post Graduate", order: 7, incharges: ["Dr. Aftab Alam"], phones: ["9011261591"], active: true },
-  { id: 8, course: "B.Com", level: "Undergraduate", order: 1, incharges: ["Sample In-charge"], phones: ["9000000001"], active: true },
-  { id: 9, course: "BCA", level: "Undergraduate", order: 2, incharges: ["Sample In-charge"], phones: ["9000000002"], active: false },
-];
+// The server stores the public tab as UG / PG; this page shows the level names.
+const LEVEL_OF = { UG: "Undergraduate", PG: "Post Graduate" };
+const SECTION_OF = { Undergraduate: "UG", "Post Graduate": "PG" };
+
+/** A database row (/enquiry-contacts/manage) in the shape this page works with. */
+const fromApi = (r) => ({
+  id: r.id,
+  course: r.courseName,
+  level: LEVEL_OF[r.section] ?? r.section,
+  order: r.displayOrder ?? 0,
+  incharges: r.inCharges ?? [],
+  phones: r.contacts ?? [],
+  active: Boolean(r.isActive),
+});
+
+// Server field names -> the form's field names, so a server message shows under the right field.
+const FORM_FIELD = { courseName: "course", section: "level", programId: "level", inCharges: "incharges", contacts: "phones", displayOrder: "order" };
 
 const EMPTY_FORM = { course: "", level: "Post Graduate", order: "", incharges: "", phones: "", active: true };
 
@@ -51,6 +66,9 @@ const splitLines = (s) =>
     .split("\n")
     .map((x) => x.trim())
     .filter(Boolean);
+
+// "98220 00000", "9822-000000" and "+91 9822000000" are all saved as 9822000000, as the server does.
+const cleanPhone = (p) => p.replace(/[\s-]/g, "").replace(/^(\+91|0091)/, "");
 
 /* ------------------------------------------------------------------ */
 /* Small pieces                                                        */
@@ -70,7 +88,8 @@ const StatCard = ({ label, value, icon: Icon, tint }) => (
   </div>
 );
 
-const ActionButton = ({ icon: Icon, label, onClick, tone, iconOnly }) => {
+// ariaLabel names the row for screen readers ("Edit M.Com"); the visible label stays short.
+const ActionButton = ({ icon: Icon, label, ariaLabel, onClick, tone, iconOnly }) => {
   const tones = {
     amber: "bg-orange-50 text-orange-600 hover:bg-orange-100",
     green: "bg-emerald-50 text-emerald-600 hover:bg-emerald-100",
@@ -80,7 +99,7 @@ const ActionButton = ({ icon: Icon, label, onClick, tone, iconOnly }) => {
     <button
       type="button"
       onClick={onClick}
-      aria-label={label}
+      aria-label={ariaLabel || label}
       title={label}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/40 ${tones[tone]}`}
     >
@@ -155,23 +174,39 @@ const Field = ({ label, hint, error, children }) => (
 /* Add / edit form                                                     */
 /* ------------------------------------------------------------------ */
 
-const ContactForm = ({ initial, onSave, onClose }) => {
+const ContactForm = ({ initial, onSave, onError, onClose }) => {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
+  const saving = useRef(false); // one save at a time, however often the button is clicked
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving.current) return;
     const incharges = splitLines(form.incharges);
-    const phones = splitLines(form.phones);
+    const phones = splitLines(form.phones).map(cleanPhone);
     const e = {};
     if (!form.course.trim()) e.course = "Enter the course name.";
     if (!(Number(form.order) > 0)) e.order = "Enter an order above 0.";
     if (incharges.length === 0) e.incharges = "Add at least one in-charge.";
     if (phones.length === 0) e.phones = "Add at least one phone number.";
-    else if (phones.some((p) => !/^\d{10}$/.test(p))) e.phones = "Each phone number must be 10 digits.";
+    else if (phones.some((p) => !/^[2-9]\d{9}$/.test(p))) e.phones = "Each phone number must be 10 digits.";
     setErrors(e);
-    if (Object.keys(e).length === 0) {
-      onSave({ ...form, course: form.course.trim(), order: Number(form.order), incharges, phones });
+    if (Object.keys(e).length > 0) return;
+
+    saving.current = true;
+    try {
+      // onSave saves to the server; on a refusal it throws and the server's messages go under their fields.
+      await onSave({ ...form, course: form.course.trim(), order: Number(form.order), incharges, phones });
+    } catch (err) {
+      const fields = {};
+      for (const [field, message] of Object.entries(apiFieldErrors(err))) {
+        const key = FORM_FIELD[field.split(".")[0]];
+        if (key && !fields[key]) fields[key] = message;
+      }
+      setErrors(fields);
+      if (Object.keys(fields).length === 0) onError(err); // nothing to show in the form: the page shows the message
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -226,7 +261,9 @@ const ContactForm = ({ initial, onSave, onClose }) => {
 /* ------------------------------------------------------------------ */
 
 export default function EnquiryContacts() {
-  const [contacts, setContacts] = useState(INITIAL_CONTACTS);
+  const list = useApiData(listManagedEnquiryContacts);
+  const contacts = useMemo(() => (list.data ?? []).map(fromApi), [list.data]);
+  const busy = useRef(new Set()); // rows with a change on its way, so a double click sends it once
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [level, setLevel] = useState("all");
@@ -251,26 +288,47 @@ export default function EnquiryContacts() {
       .sort((a, b) => a.level.localeCompare(b.level) * -1 || a.order - b.order); // Post Graduate first, then by order
   }, [contacts, query, status, level]);
 
-  const saveContact = (data) => {
-    if (data.id) {
-      setContacts((l) => l.map((c) => (c.id === data.id ? data : c)));
-      notify("Contact updated.");
-    } else {
-      setContacts((l) => [...l, { ...data, id: Math.max(0, ...l.map((c) => c.id)) + 1 }]);
-      notify("Contact added.");
-    }
+  // Throws when the server refuses; the form shows the server's messages.
+  const saveContact = async (data) => {
+    const body = {
+      courseName: data.course,
+      section: SECTION_OF[data.level],
+      inCharges: data.incharges,
+      contacts: data.phones,
+      displayOrder: data.order,
+      isActive: data.active,
+    };
+    if (data.id) await updateEnquiryContact(data.id, body);
+    else await createEnquiryContact(body);
+    notify(data.id ? "Contact updated." : "Contact added.");
     setForm(null);
+    list.refresh();
   };
 
-  const toggleActive = (c) => {
-    setContacts((l) => l.map((x) => (x.id === c.id ? { ...x, active: !x.active } : x)));
-    notify(c.active ? "Contact deactivated." : "Contact activated.");
+  const showError = (err) => notify(apiErrorMessage(err));
+
+  // Runs one change for a row and reloads the list; a second click while it runs does nothing.
+  const change = async (id, request, done) => {
+    if (busy.current.has(id)) return;
+    busy.current.add(id);
+    try {
+      await request();
+      notify(done);
+      list.refresh();
+    } catch (err) {
+      showError(err);
+    } finally {
+      busy.current.delete(id);
+    }
   };
+
+  const toggleActive = (c) =>
+    change(c.id, () => updateEnquiryContact(c.id, { isActive: !c.active }), c.active ? "Contact deactivated." : "Contact activated.");
 
   const confirmDelete = () => {
-    setContacts((l) => l.filter((c) => c.id !== deleting.id));
-    notify("Contact deleted.");
+    const { id } = deleting;
     setDeleting(null);
+    change(id, () => deleteEnquiryContact(id), "Contact deleted.");
   };
 
   const openEdit = (c) => setForm({ ...c, order: String(c.order), incharges: c.incharges.join("\n"), phones: c.phones.join("\n") });
@@ -373,8 +431,12 @@ export default function EnquiryContacts() {
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-14 text-center text-sm text-slate-500">
-                    No contacts match your search. Clear the filters or add a new contact.
+                  <td colSpan={5} className="px-6 py-14 text-center text-sm text-slate-500" role={list.error ? "alert" : undefined}>
+                    {list.loading
+                      ? "Loading contacts…"
+                      : list.error
+                        ? `Could not load the contacts: ${apiErrorMessage(list.error)}`
+                        : "No contacts match your search. Clear the filters or add a new contact."}
                   </td>
                 </tr>
               ) : (
@@ -405,14 +467,15 @@ export default function EnquiryContacts() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex justify-end gap-2">
-                        <ActionButton icon={Pencil} label="Edit" tone="amber" onClick={() => openEdit(c)} />
+                        <ActionButton icon={Pencil} label="Edit" ariaLabel={`Edit ${c.course}`} tone="amber" onClick={() => openEdit(c)} />
                         <ActionButton
                           icon={Power}
                           label={c.active ? "Deactivate" : "Activate"}
+                          ariaLabel={`${c.active ? "Deactivate" : "Activate"} ${c.course}`}
                           tone={c.active ? "red" : "green"}
                           onClick={() => toggleActive(c)}
                         />
-                        <ActionButton icon={Trash2} label="Delete" tone="red" iconOnly onClick={() => setDeleting(c)} />
+                        <ActionButton icon={Trash2} label="Delete" ariaLabel={`Delete ${c.course}`} tone="red" iconOnly onClick={() => setDeleting(c)} />
                       </div>
                     </td>
                   </tr>
@@ -424,7 +487,7 @@ export default function EnquiryContacts() {
       </section>
 
       {/* Modals */}
-      {form && <ContactForm initial={form} onSave={saveContact} onClose={() => setForm(null)} />}
+      {form && <ContactForm initial={form} onSave={saveContact} onError={showError} onClose={() => setForm(null)} />}
 
       {deleting && (
         <Modal

@@ -796,8 +796,8 @@ describe('admission API', () => {
   });
 
   test('overdue applications respect the applicant scope', async () => {
-    addApplication({ applicantUserId: applicantA, status: 'approved', feeDueAt: new Date('2020-01-01') });
-    addApplication({ applicantUserId: applicantB, status: 'approved', feeDueAt: new Date('2020-01-01') });
+    addApplication({ applicantUserId: applicantA, status: 'approved', feeDueAt: new Date('2020-01-01'), installmentRequestedAt: null });
+    addApplication({ applicantUserId: applicantB, status: 'approved', feeDueAt: new Date('2020-01-01'), installmentRequestedAt: null });
 
     const res = await as('applicant', applicantA).get('/admissions/applications/overdue');
 

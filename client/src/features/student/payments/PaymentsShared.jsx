@@ -124,6 +124,7 @@ export function PaymentsProvider({
   initialPayments = DEFAULT_PAYMENTS,
   collegeReceipts = DEFAULT_COLLEGE_RECEIPTS,
   onNavigate,
+  onRequestInstallments, // async ({ applicationId, installments, subject, message }) => void
   onPay, // async ({ type, items, total, method }) => void — call your payment gateway here
 }) {
   const [dues, setDues] = useState(initialDues);
@@ -143,6 +144,8 @@ export function PaymentsProvider({
     const paid = await onPay({ type, items, total, method, paidIds });
     const stamp = Date.now().toString();
     const receipt = {
+      id: paid?.paymentId,
+      paymentIds: paid?.paymentIds || (paid?.paymentId ? [paid.paymentId] : []),
       no: paid?.receiptNumber || `PAY-${String(paid?._id || stamp).slice(-6).toUpperCase()}`,
       date: paid?.paidAt || new Date().toISOString(),
       title: title || TITLES[type],
@@ -159,7 +162,7 @@ export function PaymentsProvider({
   };
 
   return (
-    <Ctx.Provider value={{ student, brochures, dues, admission, miscCatalogue, payments, collegeReceipts, pay, now, go }}>
+    <Ctx.Provider value={{ student, brochures, dues, admission, miscCatalogue, payments, collegeReceipts, pay, requestInstallments: onRequestInstallments, now, go }}>
       {children}
     </Ctx.Provider>
   );

@@ -178,31 +178,37 @@ describe('exam routes', () => {
     formId = started.body.data._id;
   });
 
-  test('the student ticks subjects and continues to payment', async () => {
+  test('the student ticks subjects and submits the form for approval (no payment yet)', async () => {
     const ticked = await request(student()).put(`/exam-forms/${formId}/subjects`).send({ subjectIds: [String(w.subject1._id)] });
     expect(ticked.status).toBe(200);
     expect(ticked.body.data.subjects).toHaveLength(1);
 
     const continued = await request(student()).post(`/exam-forms/${formId}/continue`);
     expect(continued.status).toBe(200);
-    expect(continued.body.data).toMatchObject({ status: 'pendingPayment', feeAmountPaise: 80000 });
+    expect(continued.body.data).toMatchObject({ status: 'submitted', feeAmountPaise: 80000 });
+    expect(continued.body.data.paymentId).toBeUndefined();
+
+    // With the exam office now: the student cannot change it.
+    expect((await request(student()).put(`/exam-forms/${formId}/subjects`).send({ subjectIds: [String(w.subject2._id)] })).status).toBe(409);
   });
 
-  test('an exam admin can list forms and decide a submitted form', async () => {
+  test('an exam admin can list forms and approve a submitted one; the student is then told to pay', async () => {
     const list = await request(examAdmin()).get(`/exams/${examId}/forms`);
     expect(list.status).toBe(200);
     expect(list.body.meta.total).toBe(1);
     expect(list.body.data[0].subjects).toHaveLength(1);
 
-    expect((await request(examAdmin()).post(`/exam-forms/${formId}/decision`).send({ approve: true })).status).toBe(409);
-
-    await ExamForm.updateOne({ _id: formId }, { $set: { status: 'submitted' } });
     const rejected = await request(examAdmin()).post(`/exam-forms/${formId}/decision`).send({ approve: false });
     expect(rejected.status).toBe(400);
 
     const approved = await request(examAdmin()).post(`/exam-forms/${formId}/decision`).send({ approve: true });
     expect(approved.status).toBe(200);
-    expect(approved.body.data.status).toBe('approved');
+    expect(approved.body.data.status).toBe('pendingPayment');
+    const note = await mongoose.connection.collection('notifications').findOne({ title: 'Exam form approved' }, { sort: { _id: -1 } });
+    expect(note.message).toMatch(/^Your examination form was approved\. Pay the examination fee of ₹800 by .+ to complete it\.$/);
+
+    // Approved once: it cannot be decided again.
+    expect((await request(examAdmin()).post(`/exam-forms/${formId}/decision`).send({ approve: false, note: 'x' })).status).toBe(409);
   });
 
   test('an approved form cannot be changed', async () => {
@@ -210,7 +216,7 @@ describe('exam routes', () => {
     expect(res.status).toBe(409);
   });
 
-  test('a rejected form whose fee was paid is corrected and sent back without paying again', async () => {
+  test('a rejected form whose fee was paid (under the old pay-first order) is corrected and sent back without paying again', async () => {
     const paymentId = new mongoose.Types.ObjectId();
     await ExamForm.updateOne({ _id: formId }, {
       $set: { status: 'rejected', paymentId, decisionNote: 'Tick Mathematics too', decidedAt: new Date(), decidedByUserId: w.examAdmin._id },
@@ -236,11 +242,11 @@ describe('exam routes', () => {
     expect(approved.body.data.status).toBe('approved');
   });
 
-  test('a rejected form with no fee paid goes back to payment', async () => {
+  test('a rejected form with no fee paid goes back to the exam office for approval', async () => {
     await ExamForm.updateOne({ _id: formId }, { $set: { status: 'rejected', decisionNote: 'Wrong subjects' }, $unset: { paymentId: 1 } });
     const resent = await request(student()).post(`/exam-forms/${formId}/continue`);
     expect(resent.status).toBe(200);
-    expect(resent.body.data.status).toBe('pendingPayment');
+    expect(resent.body.data.status).toBe('submitted');
   });
 
   test('once the form window has closed, a rejected form can no longer be corrected', async () => {

@@ -20,7 +20,7 @@ import { STAFF_SECTION } from '../../utils/constants.js';
 //   GET  /enquiry-contacts/manage   Website Admin / Super Admin: every row, with the linked programme
 //   POST /enquiry-contacts          add a row
 //   PATCH /enquiry-contacts/:id     edit a row, or set isActive to hide / show it
-// There is no delete: a row is deactivated instead, so its details are kept.
+//   DELETE /enquiry-contacts/:id    remove a row for good (deactivating keeps it; the audit log keeps what was deleted)
 const router = express.Router();
 
 const objectId = (field) => z.string().trim().refine((v) => mongoose.isValidObjectId(v), `Invalid ${field}`);
@@ -138,6 +138,14 @@ router.patch('/:id', ...auth, requirePermission('enquiryContacts', 'update'), as
   }
   await auditSafe(req, { action: 'enquiryContactUpdated', entityType: 'enquiryContact', entityId: row._id, details: { fields: Object.keys(raw), isActive: row.isActive } });
   ok(req, res, { ...publicView(row), isActive: row.isActive });
+}));
+
+router.delete('/:id', ...auth, requirePermission('enquiryContacts', 'delete'), asyncHandler(async (req, res) => {
+  const row = mongoose.isValidObjectId(req.params.id) ? await EnquiryContact.findByIdAndDelete(req.params.id).lean() : null;
+  if (!row) throw new AppError('Contact not found', 404, undefined, 'NOT_FOUND');
+  // The public row is kept in the log, so a deletion can be traced and the row typed in again if needed.
+  await auditSafe(req, { action: 'enquiryContactDeleted', entityType: 'enquiryContact', entityId: row._id, details: { ...publicView(row), isActive: row.isActive } });
+  ok(req, res, { id: String(row._id) });
 }));
 
 export default router;

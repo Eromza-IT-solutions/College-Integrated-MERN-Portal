@@ -38,7 +38,7 @@ const EXAM_MENU = [
   },
   {
     id: "subjects",
-    label: "Subjects & Exam Forms",
+    label: "Exam Forms",
     icon: BookOpen,
     path: "/subjects",
   },
@@ -72,7 +72,7 @@ const PAGE_TITLES = {
   dashboard: "Examination Dashboard",
   sessions: "Exam Sessions",
   timetables: "Exam Timetables",
-  subjects: "Subjects & Exam Forms",
+  subjects: "Exam Forms",
   "hall-tickets": "Hall Tickets",
   marks: "Marks & Results",
   revaluation: "Revaluation",

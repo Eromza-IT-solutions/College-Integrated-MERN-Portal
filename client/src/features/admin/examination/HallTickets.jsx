@@ -55,7 +55,7 @@ function StatusBadge({ status }) {
 function Modal({ title, onClose, children, wide = false }) {
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" className="fade absolute inset-0 cursor-default bg-[#14234b]/60 backdrop-blur-sm" onClick={onClose} aria-label="Close modal" />
+      <button type="button" className="fade fixed inset-0 cursor-default bg-[#14234b]/60 backdrop-blur-sm" onClick={onClose} aria-label="Close modal" />
       <div className={`pop relative my-auto w-full ${wide ? "max-w-xl" : "max-w-md"} overflow-hidden rounded-3xl bg-white shadow-2xl`}>
         <div className="h-1.5 bg-gradient-to-r from-[#8f0014] via-[#f2c200] to-[#8f0014]" />
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">

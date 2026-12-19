@@ -25,6 +25,7 @@ const STATUS_VARIANTS = {
   processing: "warning",
   "refund requested": "warning",
   submitted: "info",
+  "awaiting approval": "info",
   new: "info",
   pendingpayment: "warning",
   fail: "error",

@@ -46,6 +46,7 @@ const departmentView = (d) => ({
 const topperView = (t) => ({
   id: String(t._id),
   name: t.name,
+  subName: t.subName || '',
   course: t.course || '',
   stream: t.stream || null,
   departmentId: t.departmentId ? String(t.departmentId) : null,

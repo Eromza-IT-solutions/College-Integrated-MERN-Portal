@@ -18,15 +18,16 @@ jest.setTimeout(60000);
 let mongod;
 let w;
 let program;
-const send = (role, body) => {
+const send = (role, body, path = '/admissions/fees/summary') => {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.user = { id: String(w[role]._id), role: w[role].role, departmentId: null }; next(); });
   app.use('/admissions', admissionRoutes);
   app.use(errorHandler);
   const agent = request(app);
-  return body ? agent.post('/admissions/fees/structures').send(body) : agent.get('/admissions/fees/summary');
+  return body ? agent.post('/admissions/fees/structures').send(body) : agent.get(path);
 };
+const list = (role) => send(role, null, `/admissions/fees/subjects?programId=${program._id}&yearOfStudy=1`);
 const subject = (over = {}) => ({ code: 'mar101', name: 'Marathi Literature', semester: 1, category: 'major', ...over });
 const body = (over = {}) => ({
   academicYearId: String(w.year._id), programId: String(program._id), yearOfStudy: 1, divisionType: 'P.N.G.', feesCategory: 'PAYING',
@@ -56,7 +57,14 @@ describe('POST /admissions/fees/structures', () => {
     expect(res.body.data.fee).toMatchObject({ purpose: 'admission', amountPaise: 550000, feesCategory: 'PAYING' });
     expect(await Subject.findOne({ programId: program._id }).lean()).toMatchObject({ code: 'MAR101', semester: 1, category: 'major', isActive: true });
     const summary = await send('admissionAdmin');
-    expect(summary.body.data.programs).toEqual([expect.objectContaining({ name: 'B.A. Marathi', subjects: ['Marathi Literature'], feeFromPaise: 550000 })]);
+    const row = (name) => summary.body.data.programs.find((p) => p.name === name);
+    expect(row('B.A. Marathi')).toMatchObject({
+      subjects: [{ code: 'MAR101', name: 'Marathi Literature' }], feeFromPaise: 550000,
+      yearFees: [{ yearOfStudy: 1, amountPaise: 550000 }, { yearOfStudy: 2, amountPaise: null }, { yearOfStudy: 3, amountPaise: null }],
+    });
+    // A course with no fee at all is listed too, so the office sees that it is missing.
+    expect(row(w.progA.name)).toMatchObject({ feeFromPaise: null });
+    expect(row(w.progA.name).yearFees.every((y) => y.amountPaise === null)).toBe(true);
     expect(await AuditLog.countDocuments({ action: 'feeStructureCreated', entityId: res.body.data.fee._id })).toBe(1);
   });
 
@@ -90,6 +98,28 @@ describe('POST /admissions/fees/structures', () => {
     expect((await send('admissionAdmin', body({ yearOfStudy: 4, subjects: [subject({ semester: 7 })] }))).status).toBe(400);
     expect((await send('admissionAdmin', body({ amountPaise: 0 }))).status).toBe(400);
     expect(await Subject.countDocuments({ programId: program._id })).toBe(0);
+  });
+
+  test('only the subjects of the course and year are offered, and the ticked ones are saved with the fee', async () => {
+    const make = (over) => Subject.create({ ...subject(over), programId: program._id });
+    const major = await make({ code: 'MAR101', name: 'Marathi Literature' });
+    const minor = await make({ code: 'MAR201', name: 'Modern Poetry', semester: 2, category: 'minor' });
+    const nextYear = await make({ code: 'MAR301', name: 'Drama', semester: 3 });
+    await make({ code: 'MAR102', name: 'Switched off', isActive: false });
+    expect((await list('admissionAdmin')).body.data).toEqual([
+      { id: String(major._id), code: 'MAR101', name: 'Marathi Literature', semester: 1, category: 'major' },
+      { id: String(minor._id), code: 'MAR201', name: 'Modern Poetry', semester: 2, category: 'minor' },
+    ]);
+    // Another course's subject or another year's is refused.
+    for (const id of [w.subject1._id, nextYear._id]) expect((await send('admissionAdmin', body({ subjects: [], subjectIds: [String(id)] }))).status).toBe(400);
+
+    const saved = await send('admissionAdmin', body({ subjects: [subject({ code: 'MAR103', name: 'Grammar' })], subjectIds: [String(major._id)] }));
+    expect(saved.status).toBe(201);
+    expect(saved.body.data.fee.unlistedSubjectIds).toEqual([String(minor._id)]);
+    const names = async () => (await send('admissionAdmin')).body.data.programs.find((p) => p.code === 'BAMAR').subjects.map((s) => s.name);
+    expect(await names()).toEqual(['Marathi Literature', 'Grammar', 'Drama']); // the unticked one is not listed under the fee
+    expect((await Subject.findById(minor._id)).isActive).toBe(true); // but it stays a subject of the course
+    expect((await list('teacher1')).status).toBe(403);
   });
 
   test('other roles cannot add a fee', async () => {

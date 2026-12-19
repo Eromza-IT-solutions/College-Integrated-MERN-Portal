@@ -30,6 +30,7 @@ import {
   REFUND_STATUS,
   SUBJECT_CATEGORIES,
   AUDIT_OUTCOME,
+  DEFAULT_DIVISION,
 } from '../../utils/constants.js';
 import { documentChecklist, documentDetailsOf } from '../../utils/documentRules.js';
 import Subject from '../../models/Subject.js';
@@ -37,6 +38,7 @@ import User from '../../models/User.js';
 import { paged, skipOf, both, clean, summary, detail, documentView } from './admission.helpers.js';
 import { notifyApplicant } from '../../services/admissionNotifications.js';
 import { notify } from '../../services/notificationService.js';
+import { closeOpenRequest } from './installments.service.js';
 
 const FORM_ROOTS = [
   'admissionType',
@@ -462,7 +464,8 @@ function castMatch(match) {
 /**
  * Admission fee money per program, worked out on the server: the fee sheet (FeeStructure) gives the fee a class starts
  * from, the approved applications give the fees that were fixed, and the paid payments give what was really collected.
- * Nothing here comes from the browser.
+ * Nothing here comes from the browser. Every active course is listed, with its regular fee (P.N.G., PAYING) for each year of
+ * study, so the office sees which fees are still missing: an application cannot be approved without one.
  */
 async function feeSummary(req, query = {}) {
   assertOfficeScope(req);
@@ -474,15 +477,29 @@ async function feeSummary(req, query = {}) {
     ? [query.academicYearId]
     : await AcademicYear.distinct('_id', { status: { $in: [ACADEMIC_YEAR_STATUS.CURRENT, ACADEMIC_YEAR_STATUS.UPCOMING] } });
 
-  const [expected, collected, refunded, sheet, payments] = await Promise.all([
+  // Still to be paid: the whole fee of an approved application, or what is left of an installment plan.
+  const duePaise = {
+    $cond: [
+      { $ifNull: ['$installmentPlan.count', false] },
+      { $max: [0, { $subtract: ['$feeAmountPaise', { $ifNull: ['$installmentPlan.paidPaise', 0] }] }] },
+      { $cond: [{ $eq: ['$status', S.APPROVED] }, '$feeAmountPaise', 0] },
+    ],
+  };
+
+  // A fee belongs to one academic year, so the per-year list is for one: the year asked for, else the current one.
+  const sheetYearId = query.academicYearId
+    || (await AcademicYear.findOne({ status: ACADEMIC_YEAR_STATUS.CURRENT }).select('_id').lean())?._id
+    || years[0];
+
+  const [expected, collected, refunded, sheet, payments, regularFees, activePrograms] = await Promise.all([
     Application.aggregate([
       { $match: { ...yearFilter, status: { $in: feeFixed }, feeAmountPaise: { $gt: 0 } } },
       {
         $group: {
           _id: '$programId',
           expectedPaise: { $sum: '$feeAmountPaise' },
-          duePaise: { $sum: { $cond: [{ $eq: ['$status', S.APPROVED] }, '$feeAmountPaise', 0] } },
-          dueCount: { $sum: { $cond: [{ $eq: ['$status', S.APPROVED] }, 1, 0] } },
+          duePaise: { $sum: duePaise },
+          dueCount: { $sum: { $cond: [{ $gt: [duePaise, 0] }, 1, 0] } },
         },
       },
     ]),
@@ -511,21 +528,31 @@ async function feeSummary(req, query = {}) {
       { $match: { ...yearFilter, purpose: PAYMENT_PURPOSE.ADMISSION } },
       { $group: { _id: '$status', n: { $sum: 1 }, paise: { $sum: '$amountPaise' } } },
     ]),
+    sheetYearId
+      ? FeeStructure.find({
+        purpose: PAYMENT_PURPOSE.ADMISSION, isActive: true, academicYearId: sheetYearId, divisionType: DEFAULT_DIVISION, feesCategory: 'PAYING',
+      }).select('programId yearOfStudy amountPaise unlistedSubjectIds').lean()
+      : [],
+    Program.find({ isActive: true }).select('_id').lean(),
   ]);
+  const regularFeeOf = new Map(regularFees.map((f) => [`${f.programId}:${f.yearOfStudy}`, f.amountPaise]));
+  const unlisted = new Set(regularFees.flatMap((f) => (f.unlistedSubjectIds || []).map(String)));
 
-  const programIds = [...new Set([...expected, ...collected, ...sheet].map((r) => String(r._id)).filter((v) => v && v !== 'null'))];
+  const programIds = [...new Set([...expected, ...collected, ...sheet, ...activePrograms].map((r) => String(r._id)).filter((v) => v && v !== 'null'))];
   const [programs, subjects] = await Promise.all([
-    Program.find({ _id: { $in: programIds } }).select('name code').sort({ name: 1 }).lean(),
-    Subject.find({ programId: { $in: programIds }, isActive: true }).select('name programId category').sort({ semester: 1, code: 1 }).lean(),
+    Program.find({ _id: { $in: programIds } }).select('name code durationYears').sort({ name: 1 }).lean(),
+    Subject.find({ programId: { $in: programIds }, isActive: true }).select('code name programId category').sort({ semester: 1, code: 1 }).lean(),
   ]);
   // The subject names of each class: its major subjects first (the others are mostly shared between classes), each in
   // semester order. A name taught in more than one semester is listed once.
   subjects.sort((a, b) => Number(b.category === 'major') - Number(a.category === 'major'));
   const subjectsOf = new Map();
   for (const subject of subjects) {
+    if (unlisted.has(String(subject._id))) continue; // left unticked when the fee was added
     const key = String(subject.programId);
-    if (!subjectsOf.has(key)) subjectsOf.set(key, new Set());
-    subjectsOf.get(key).add(subject.name);
+    if (!subjectsOf.has(key)) subjectsOf.set(key, new Map());
+    const names = subjectsOf.get(key);
+    if (!names.has(subject.name)) names.set(subject.name, { code: subject.code, name: subject.name });
   }
   const byId = (list) => new Map(list.map((r) => [String(r._id), r]));
   const expectedOf = byId(expected);
@@ -541,9 +568,11 @@ async function feeSummary(req, query = {}) {
       programId: p._id,
       name: p.name,
       code: p.code,
-      subjects: [...(subjectsOf.get(key) || [])],
+      subjects: [...(subjectsOf.get(key)?.values() || [])],
       feeFromPaise: f.minPaise ?? null,
       feeToPaise: f.maxPaise ?? null,
+      // null = not set yet
+      yearFees: Array.from({ length: p.durationYears || 1 }, (_, i) => ({ yearOfStudy: i + 1, amountPaise: regularFeeOf.get(`${key}:${i + 1}`) ?? null })),
       expectedPaise: e.expectedPaise || 0,
       collectedPaise: c.collectedPaise || 0,
       duePaise: e.duePaise || 0,
@@ -575,6 +604,15 @@ async function feeSummary(req, query = {}) {
   };
 }
 
+const semestersOf = (yearOfStudy) => [yearOfStudy * 2 - 1, yearOfStudy * 2];
+
+/** The subjects to tick when a fee is added: the active subjects of this class in the two semesters of the year. */
+async function feeSubjects({ programId, yearOfStudy }) {
+  const subjects = await Subject.find({ programId, semester: { $in: semestersOf(yearOfStudy) }, isActive: true })
+    .select('code name semester category').sort({ semester: 1, code: 1 }).lean();
+  return subjects.map(({ _id, ...subject }) => ({ id: String(_id), ...subject }));
+}
+
 /**
  * Add the admission fee of a class (Fees & Payments, "+"). The new subjects of the class are added first; a class that
  * has no subjects at all cannot get a fee. Subjects and fee are saved together or not at all.
@@ -588,10 +626,15 @@ async function addFeeStructure(req, body) {
   if (!program || !program.isActive) throw new AppError('Course not found', 404);
   if (!program.hasYear(body.yearOfStudy)) throw new AppError(`Year ${body.yearOfStudy} is not offered for this course`, 400);
 
-  const { subjects: newSubjects, programId, ...feeFields } = body;
+  const { subjects: typedSubjects, subjectIds, programId, ...feeFields } = body;
+  const semesters = semestersOf(body.yearOfStudy);
+  const ids = [...new Set(subjectIds)];
+  if (ids.length && (await Subject.countDocuments({ _id: { $in: ids }, programId, isActive: true, semester: { $in: semesters } })) !== ids.length) {
+    throw new AppError('Some of the chosen subjects do not belong to this course and year. Choose them again.', 400);
+  }
   return withTransaction(async ({ session }) => {
     const subjects = [];
-    for (const fields of newSubjects) {
+    for (const fields of typedSubjects) {
       try {
         const [subject] = await Subject.create([{ ...fields, programId }], { session });
         subjects.push(subject);
@@ -600,14 +643,19 @@ async function addFeeStructure(req, body) {
         throw new AppError(`The subject code ${fields.code} is already used in semester ${fields.semester} of this course`, 409, undefined, 'SUBJECT_EXISTS');
       }
     }
-    const semesters = [body.yearOfStudy * 2 - 1, body.yearOfStudy * 2];
     if (!(await Subject.exists({ programId, semester: { $in: semesters }, isActive: true }).session(session))) {
       throw new AppError('Add at least one subject to this course before its fee', 409, undefined, 'SUBJECT_REQUIRED');
     }
 
+    // The course keeps its unticked subjects; they are only not listed under this fee.
+    const listed = [...ids, ...subjects.map((s) => s._id)];
+    const unlistedSubjectIds = listed.length
+      ? await Subject.find({ programId, semester: { $in: semesters }, isActive: true, _id: { $nin: listed } }).session(session).distinct('_id')
+      : [];
+
     let fee;
     try {
-      [fee] = await FeeStructure.create([{ ...feeFields, programId, purpose: PAYMENT_PURPOSE.ADMISSION }], { session });
+      [fee] = await FeeStructure.create([{ ...feeFields, programId, unlistedSubjectIds, purpose: PAYMENT_PURPOSE.ADMISSION }], { session });
     } catch (err) {
       if (err.code !== 11000) throw err;
       throw new AppError('This course already has a fee for that year, division and fees category', 409, undefined, 'FEE_EXISTS');
@@ -1064,6 +1112,7 @@ async function cancelApplication(req, id, body) {
     entityId: updated._id,
     details: { reason: body.reason },
   });
+  await closeOpenRequest(updated._id);
   await notifyApplicant(updated, { title: 'Application cancelled', message: body.reason || 'Your application was cancelled.', category: 'admission', link: '/student/dashboard' });
   return detail(updated);
 }
@@ -1138,7 +1187,7 @@ async function overdue(req) {
   const now = new Date();
   const scope = scopeFilter(req, { ownerField: 'applicantUserId' });
   const [fee, hardCopy] = await Promise.all([
-    Application.find({ ...scope, status: APPLICATION_STATUS.APPROVED, feeDueAt: { $lt: now } })
+    Application.find({ ...scope, status: APPLICATION_STATUS.APPROVED, feeDueAt: { $lt: now }, installmentRequestedAt: null })
       .select('applicationNumber feeDueAt programId academicYearId student.fullName')
       .lean(),
     Application.find({ ...scope, status: APPLICATION_STATUS.FEE_PAID, hardCopyDueAt: { $lt: now } })
@@ -1209,6 +1258,7 @@ export {
   listApplications,
   stats,
   feeSummary,
+  feeSubjects,
   addFeeStructure,
   getApplication,
   applicationPdfData,

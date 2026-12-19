@@ -91,11 +91,10 @@ describe("Exam Admin exam-form decision", () => {
     const adminApi = await import("../services/adminApi");
     const { default: SubjectsAndExamForms } = await import("./admin/examination/SubjectsAndExamForms");
     render(<MemoryRouter><SubjectsAndExamForms /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole("button", { name: /Exam Forms/i }));
     expect(await screen.findByText("Fatima Khan")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByTitle("Edit")[0]);
+    fireEvent.click(screen.getAllByTitle("Approve or reject")[0]);
     const dialog = screen.getByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: /save changes/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /save decision/i }));
     await waitFor(() => expect(adminApi.decideExamForm).toHaveBeenCalledWith("form-1", { approve: true, note: "" }));
     vi.doUnmock("../services/adminApi");
   });

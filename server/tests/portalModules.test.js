@@ -18,6 +18,7 @@ import Revaluation from '../src/models/Revaluation.js';
 import Result from '../src/models/Result.js';
 import Notification from '../src/models/Notification.js';
 import Student from '../src/models/Student.js';
+import Application from '../src/models/Application.js';
 
 jest.setTimeout(60000);
 
@@ -91,6 +92,27 @@ describe('student self-service', () => {
     const res = await request(student()).patch('/students/me/abc-id').send({ abcId: '123456789012' });
     expect(res.status).toBe(200);
     expect((await Student.findById(w.stu1._id).lean()).abcId).toBe('123456789012');
+  });
+
+  test('an ABC ID is saved once: a different one is refused, the same one again is fine', async () => {
+    await Student.updateOne({ _id: w.stu1._id }, { $set: { abcId: '123456789012' } });
+    const change = await request(student()).patch('/students/me/abc-id').send({ abcId: '999988887777' });
+    expect(change.status).toBe(409);
+    expect(change.body.error.message).toMatch(/cannot be changed/);
+    expect((await Student.findById(w.stu1._id).lean()).abcId).toBe('123456789012');
+    expect((await request(student()).patch('/students/me/abc-id').send({ abcId: '1234 5678 9012'.replace(/ /g, '') })).status).toBe(200);
+  });
+
+  test('the ABC ID given on the admission application counts as already saved', async () => {
+    const stu2 = () => appFor({ id: w.stu2User._id, role: 'student' });
+    await Student.updateOne({ _id: w.stu2._id }, { $unset: { abcId: 1 } });
+    await Application.collection.insertOne({ _id: w.stu2.applicationId, abcId: '111122223333' });
+    try {
+      expect((await request(stu2()).patch('/students/me/abc-id').send({ abcId: '999988887777' })).status).toBe(409);
+      expect((await Student.findById(w.stu2._id).lean()).abcId).toBeFalsy();
+    } finally {
+      await Application.collection.deleteOne({ _id: w.stu2.applicationId });
+    }
   });
 
   test('staff cannot use the student-only self-service routes', async () => {

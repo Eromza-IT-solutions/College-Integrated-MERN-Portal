@@ -5,8 +5,8 @@ import {
   LayoutDashboard,
   FileText,
   Wallet,
+  CalendarClock,
   X,
-  RotateCcw,
 } from "lucide-react";
 
 import SidebarFrame, { sidebarLink } from "./SidebarFrame";
@@ -22,7 +22,7 @@ export default function ASidebar({
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard, end: true },
     { label: "Manage Applications", to: "/admission-admin/applications", icon: FileText },
     { label: "Fees & Payments", to: "/admission-admin/fees", icon: Wallet },
-    { label: "Refunds", to: "/admission-admin/refunds", icon: RotateCcw },
+    { label: "Installment Approval", to: "/admission-admin/installments", icon: CalendarClock },
   ];
 
   const handleLogout = async () => {

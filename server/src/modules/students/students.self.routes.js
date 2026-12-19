@@ -65,11 +65,17 @@ router.get('/me/profile', own, studentOnly, asyncHandler(async (req, res) => {
   });
 }));
 
-// PATCH /students/me/abc-id { abcId } — 12-digit Academic Bank of Credits ID.
+// PATCH /students/me/abc-id { abcId } — 12-digit Academic Bank of Credits ID. Given once: after that it is read-only
+// for the student (the one on their admission application counts too). Sending the same ID again is harmless.
 const abcBody = z.object({ abcId: z.string().trim().regex(/^\d{12}$/, 'ABC ID must be exactly 12 digits') }).strict();
 router.patch('/me/abc-id', ownUpdate, studentOnly, asyncHandler(async (req, res) => {
   const { abcId } = parse(abcBody, req.body);
   const student = await ownStudent(req);
+  const saved = student.abcId || (await Application.findById(student.applicationId).select('abcId').lean())?.abcId || null;
+  if (saved && saved !== abcId) {
+    throw new AppError('Your ABC ID is already saved and cannot be changed. Contact the college office if it is wrong.', 409);
+  }
+  if (saved === abcId) return ok(req, res, { abcId });
   student.abcId = abcId;
   await student.save();
   await auditSafe(req, { action: 'studentAbcIdUpdated', entityType: 'student', entityId: student._id });

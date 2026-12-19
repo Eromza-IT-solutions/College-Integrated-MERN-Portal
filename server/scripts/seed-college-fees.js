@@ -7,6 +7,7 @@ import FeeStructure from '../src/models/FeeStructure.js';
 import AcademicYear from '../src/models/AcademicYear.js';
 const data = JSON.parse(readFileSync(new URL('./data/college-fees-2026-27.json', import.meta.url), 'utf8'));
 import { checkData, buildRows, buildSummaryRows, toPaise } from '../src/utils/feeSheets.js';
+import { STANDARD_EXAM_FEE_HEADS } from '../src/utils/collegePrint.js';
 
 // Loads the college admission fee sheets for A.Y. 2026-27 (UG P.N.G., UG Grantable, UG Professional, PG, Ph.D.).
 // Each sheet column becomes fee rows for the programs it applies to ("programCodes" in scripts/data/college-fees-2026-27.json),
@@ -68,7 +69,7 @@ async function seedFees() {
     examOps.push({
       updateOne: {
         filter: { purpose: 'exam', academicYearId: year._id, programId: r.programId, yearOfStudy: r.yearOfStudy, divisionType: 'P.N.G.', feesCategory: 'PAYING' },
-        update: { $setOnInsert: { amountPaise: toPaise(EXAM_FEE_RUPEES), label: 'Form Fee + CAP + Marks + Exam + CIE', isActive: true } },
+        update: { $setOnInsert: { amountPaise: toPaise(EXAM_FEE_RUPEES), heads: STANDARD_EXAM_FEE_HEADS, label: 'Form Fee + CAP + Marks + Exam + CIE', isActive: true } },
         upsert: true,
       },
     });

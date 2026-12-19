@@ -91,7 +91,6 @@ const AdminPanels = lazy(
 );
 const Reports = lazy(() => import("../features/admin/super/ReportsAnalytics"));
 const AuditLogs = lazy(() => import("../features/admin/super/AuditLogs"));
-const AdmissionRefunds = lazy(() => import("../features/admin/admission/Refunds"));
 const ExamRefunds = lazy(() => import("../features/admin/examination/Refunds"));
 const HodTimetable = lazy(() => import("../features/hod/ManageTimetable"));
 const AcademicData = lazy(() => import("../features/admin/super/AcademicData"));
@@ -130,9 +129,13 @@ const NoticesAndAnnouncements = lazy(
   () => import("../features/admin/website/NoticesAndAnnouncements"),
 );
 
+const AcademicRecords = lazy(() => import("../features/admin/website/AcademicRecords"));
 const Toppers = lazy(() => import("../features/admin/website/Toppers"));
 const Applications = lazy(
   () => import("../features/admin/admission/ManageApplications"),
+);
+const InstallmentApproval = lazy(
+  () => import("../features/admin/admission/InstallmentApproval"),
 );
 const FeesAndPayments = lazy(
   () => import("../features/admin/admission/FeesPayments"),
@@ -266,7 +269,7 @@ const ROLE_PAGES = {
   },
   websiteAdmin: {
     content: ManageContent,
-    academic: AcademicData,
+    academic: AcademicRecords,
     departments: DepartmentsAndCourses,
     faculty: FacultyProfiles,
     gallery: GalleryAndDocuments,
@@ -278,7 +281,7 @@ const ROLE_PAGES = {
   admissionAdmin: {
     applications: Applications,
     fees: FeesAndPayments,
-    refunds: AdmissionRefunds,
+    installments: InstallmentApproval,
   },
   examAdmin: {
     sessions: ExamSessions,
@@ -507,6 +510,8 @@ export default function AppRoutes() {
                   <Route path="status" element={<Navigate to="/admission-admin/applications" replace />} />
                 </>
               )}
+              {/* StudentLayout picks the page from the address. Emails link straight to the payment pages. */}
+              {role === "student" && <Route path="payments/*" element={null} />}
               {role === "teacher" && (
                 <Route
                   path="attendance/daily"

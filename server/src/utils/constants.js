@@ -217,6 +217,11 @@ export const RAZORPAY = Object.freeze({
 });
 export const REFUND_STATUS = Object.freeze({"REQUESTED": "requested", "APPROVED": "approved", "REJECTED": "rejected"});
 export const REFUND_STATUS_VALUES = Object.values(REFUND_STATUS);
+// How many installments a student may ask for (our choice, not part of the college procedure).
+export const INSTALLMENT_RULES = Object.freeze({ min: 2, max: 6 });
+// A request to pay the admission fee in installments. closed = nothing left to decide (fee paid in full, or application cancelled).
+export const INSTALLMENT_REQUEST_STATUS = Object.freeze({ REQUESTED: 'requested', APPROVED: 'approved', REJECTED: 'rejected', CLOSED: 'closed' });
+export const INSTALLMENT_REQUEST_STATUS_VALUES = Object.values(INSTALLMENT_REQUEST_STATUS);
 
 // ---- Students and subjects ----
 export const SUBJECT_CATEGORIES = Object.freeze(["major", "minor", "openElective", "vsc", "sec", "aec", "iks", "vec", "ccProject"]);

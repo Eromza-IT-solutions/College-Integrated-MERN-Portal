@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Search, Download, Printer, Receipt } from "lucide-react";
-// import { Card, Pill, Stat, inr, fmt, receiptsHtml, receiptBlock, saveHtml, printHtml, usePayments } from "./PaymentsShared";
+import { downloadReceiptPdf, openReceiptPdf } from "../../../services/paymentsService";
 import { Card, Pill, Stat, inr, fmt, receiptsHtml, saveHtml, printHtml, usePayments } from "./PaymentsShared";
 
 /** source: "online" (payments made on the portal) or "college" (receipts issued at the college office) */
@@ -27,8 +27,17 @@ export default function ReceiptsList({ source }) {
   const total = list.reduce((a, r) => a + r.total, 0);
   const latest = all.length ? [...all].sort((a, b) => new Date(b.date) - new Date(a.date))[0] : null;
 
-  const download = (r) => saveHtml(`Receipt-${r.no}.html`, receiptsHtml([r], student));
+  // An online payment has the college's printed receipt (PDF) on the server; office receipts do not.
+  const run = (task) => task().catch((error) => alert(error?.message || "The receipt could not be opened."));
+  const download = (r) => (r.id ? run(() => downloadReceiptPdf(r.id, r.no)) : saveHtml(`Receipt-${r.no}.html`, receiptsHtml([r], student)));
+  const downloadAll = () => (source === "online"
+    ? run(async () => { for (const r of list) await downloadReceiptPdf(r.id, r.no); })
+    : saveHtml(`${source}-receipts.html`, receiptsHtml(list, student)));
   const print = (r) => {
+    if (r.id) {
+      run(() => openReceiptPdf(r.id));
+      return;
+    }
     if (!printHtml(receiptsHtml([r], student))) alert("Please allow pop-ups to print the receipt.");
   };
 
@@ -43,7 +52,7 @@ export default function ReceiptsList({ source }) {
       <Card
         title={source === "online" ? "Payment receipts" : "College office receipts"}
         action={list.length > 0 && (
-          <button type="button" className="mini" onClick={() => saveHtml(`${source}-receipts.html`, receiptsHtml(list, student))}>
+          <button type="button" className="mini" onClick={downloadAll}>
             <Download size={14} /> Download all ({list.length})
           </button>
         )}

@@ -110,6 +110,8 @@ function wireFakes() {
   ExamForm.find = (filter) => cursor(inIds(Object.values(forms), filter).map(copy));
   User.find = () => cursor([]);
   Program.find = () => cursor([]);
+  Program.findById = (pid) => q(Program.hydrate({ _id: pid, name: 'B.Com. Marketing Management', level: 'Undergraduate' }));
+  Student.findOne = (filter) => q(copy(Object.values(students).find((s) => matches(s, filter))));
   Refund.find = (filter) => cursor(Object.values(refunds).filter((r) => (filter.paymentId && filter.paymentId.$in
     ? filter.paymentId.$in.map(String).includes(String(r.paymentId))
     : matches(r, filter))).map(copy));
@@ -510,13 +512,13 @@ describe('POST /payments/:id/verify (browser says "I paid")', () => {
     expect(lastAudit('paymentVerified')).toMatchObject({ outcome: 'failed' });
   });
 
-  test('exam payment: the exam form becomes "submitted" and remembers the payment', async () => {
+  test('exam payment: the approved exam form becomes "approved" (complete) and remembers the payment', async () => {
     const { form } = addExamSetup({ feeAmountPaise: 80000 });
     const app = as('student', studentUser);
     const o = (await request(app).post('/payments/orders').send({ purpose: 'exam', examFormId: String(form._id) })).body.data;
     const res = await verify(app, o.paymentId, goodBody(o));
     expect(res.status).toBe(200);
-    expect(forms[form._id]).toMatchObject({ status: 'submitted', paymentId: expect.anything() });
+    expect(forms[form._id]).toMatchObject({ status: 'approved', paymentId: expect.anything() });
     expect(String(forms[form._id].paymentId)).toBe(String(o.paymentId));
   });
 
@@ -557,13 +559,36 @@ describe('viewing payments and receipts', () => {
     expect(res.body.data).toMatchObject({ receiptNumber: 'RCT-2026-27-000007', amountPaise: 1200000, currency: 'INR', academicYear: '2026-27', payerName: 'Riya Patil', purpose: 'admission' });
   });
 
-  test('receipt: format=pdf returns a downloadable sample receipt', async () => {
+  test('receipt: format=pdf returns the admission slip', async () => {
     const paid = paidPayment({ receiptNumber: 'RCT-2026-27-000008' });
     const res = await request(as('applicant', applicantA)).get(`/payments/${paid._id}/receipt?format=pdf`);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/application\/pdf/);
     expect(res.headers['content-disposition']).toMatch(/receipt-RCT-2026-27-000008-\d{4}-\d{2}-\d{2}\.pdf/);
-    expect(res.body.toString('latin1')).toContain('RCT-2026-27-000008');
+    const text = res.body.toString('latin1');
+    expect(text).toContain('Receipt No : RCT-2026-27-000008');
+    expect(text).toContain('F.Y. B.Com. Marketing Management');
+    expect(text.match(/\(12000\.00\/-\) Tj/g)).toHaveLength(4); // the fee line and the total, on both copies
+    expect(text).toContain('TEST PAYMENT');
+  });
+
+  test('receipt: format=pdf of an exam fee lists the fee lines only when they add up to the amount paid', async () => {
+    const pdfOf = async (feeAmountPaise) => {
+      const { student, form } = addExamSetup({ formStatus: 'approved', feeAmountPaise });
+      Object.assign(form, { formNumber: 'EXF-000007', details: { enrollmentNumber: 'ENR-1', fullName: 'Riya Patil' } });
+      Object.assign(student, { admissionYearId: YEAR, yearOfStudy: 1 });
+      const paid = paidPayment({ purpose: 'exam', payerUserId: studentUser, applicationId: undefined, examFormId: form._id, feeStructureId: form.feeStructureId, amountPaise: feeAmountPaise });
+      const res = await request(as('student', studentUser)).get(`/payments/${paid._id}/receipt?format=pdf`);
+      expect(res.status).toBe(200);
+      return res.body.toString('latin1');
+    };
+    const standard = await pdfOf(228500);
+    for (const part of ['Receipt for Examination Form Fee', 'Form No : EXF-000007', 'RIYA PATIL', 'Statement of Marks Fee', '1,620.00', '2,285.00', '2026 NEP Pattern', 'Two Thousand Two Hundred Eighty Five Only']) {
+      expect(standard).toContain(part);
+    }
+    const other = await pdfOf(80000);
+    expect(other).not.toContain('Statement of Marks Fee');
+    expect(other).toContain('(800.00) Tj');
   });
 
   test('receipt: a paid payment that has no number yet gets one (repair)', async () => {
@@ -644,12 +669,12 @@ describe('POST /payments/webhook (the gateway calls us)', () => {
     expect(apps[a._id].status).toBe('feePaid');
   });
 
-  test('the "order.paid" event works too, and an exam payment submits the exam form', async () => {
+  test('the "order.paid" event works too, and an exam payment completes the approved exam form', async () => {
     const { form } = addExamSetup({ feeAmountPaise: 80000 });
     const o = (await request(as('student', studentUser)).post('/payments/orders').send({ purpose: 'exam', examFormId: String(form._id) })).body.data;
     const res = await hook(eventFor({ gatewayOrderId: o.gatewayOrderId, amountPaise: 80000 }, {}, 'order.paid'));
     expect(res.status).toBe(200);
-    expect(forms[form._id].status).toBe('submitted');
+    expect(forms[form._id].status).toBe('approved');
   });
 
   test('an amount that does not match the order is refused and nothing is paid', async () => {

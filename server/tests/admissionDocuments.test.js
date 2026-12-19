@@ -103,7 +103,7 @@ describe('one set of document rules', () => {
   test('OPEN / PAYING / no gap: only the seven documents everyone needs are required', () => {
     expect(types({ casteCategory: 'OPEN', feesCategory: 'PAYING', hasGap: false }).sort()).toEqual(['aadhaar', 'addressProof', 'marksheet10', 'marksheet12', 'originalLc', 'photo', 'signature']);
     const optional = documentChecklist({ casteCategory: 'OPEN', feesCategory: 'PAYING' }).filter((d) => !d.required).map((d) => d.type);
-    expect(optional).toEqual(expect.arrayContaining(['eligibilityForm', 'antiRagingForm', 'undertakingForm']));
+    expect(optional).toEqual(['eligibilityForm']); // anti-ragging and undertaking forms go in with the hard copy, on paper
     expect(optional).not.toContain('addressProof'); // the local address proof is required from everyone
     expect(optional).not.toContain('signature'); // the scanned signature is required from everyone
     expect(optional).not.toContain('casteCertificate');

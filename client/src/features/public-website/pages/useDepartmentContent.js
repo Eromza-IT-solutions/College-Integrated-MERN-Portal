@@ -50,6 +50,7 @@ const toEvent = (event) => ({
 const toTopper = (topper) => ({
   id: topper.id,
   name: topper.name,
+  subName: topper.subName || "",
   course: topper.course || "",
   rank: topper.rank || "",
   marks: topper.marks || "",

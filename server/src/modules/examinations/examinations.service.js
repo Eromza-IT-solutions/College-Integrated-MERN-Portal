@@ -1,4 +1,5 @@
 import AppError from '../../utils/AppError.js';
+import Application from '../../models/Application.js';
 import Exam from '../../models/Exam.js';
 import ExamForm from '../../models/ExamForm.js';
 import Program from '../../models/Program.js';
@@ -14,6 +15,7 @@ import { auditSafe } from '../../services/auditService.js';
 import { EXAM_FORM_STATUS, EXAM_STATUS } from '../../utils/constants.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from '../academics/academics.helpers.js';
 import { checkEligibility } from './eligibility.js';
+import { examFeeBlock } from '../../utils/installments.js';
 import { notify } from '../../services/notificationService.js';
 import { announceExam, examNoticeKind } from '../../services/examNotices.js';
 import Student from '../../models/Student.js';
@@ -209,6 +211,9 @@ async function examEligibility(req) {
   const offered = exams.length
     ? await ExamForm.offeredFor({ studentId: student._id, programId: student.programId, semester: student.currentSemester })
     : [];
+  const application = exams.length
+    ? await Application.findById(student.applicationId).select('feeAmountPaise installmentPlan yearOfStudy').lean()
+    : null;
 
   return {
     student: {
@@ -224,7 +229,7 @@ async function examEligibility(req) {
       formOpensAt: exam.formOpensAt,
       formClosesAt: exam.formClosesAt,
       schedule: exam.schedule || [], // paper dates/rooms, shown on the student's examination pages
-      ...checkEligibility(student, exam, now),
+      ...checkEligibility(student, exam, now, byExam.has(String(exam._id)) ? null : examFeeBlock(application, exam.semester)),
       offered,
       form: byExam.get(String(exam._id)) || null,
     })),
@@ -324,6 +329,16 @@ async function continueForm(req, id) {
   return updated;
 }
 
+/** What the student is told about the decision. An approved form with a fee due says what to pay, and by when. */
+async function decisionMessage(form, body) {
+  if (!body.approve) return `Your examination form was rejected${body.note ? `: ${body.note}` : '.'}`;
+  if (form.status !== EXAM_FORM_STATUS.PENDING_PAYMENT) return 'Your examination form was approved. Your hall ticket will be issued by the exam office.';
+  const exam = await Exam.findById(form.examId).select('formClosesAt').lean();
+  const amount = `₹${(form.feeAmountPaise / 100).toLocaleString('en-IN')}`;
+  const by = exam?.formClosesAt ? ` by ${new Date(exam.formClosesAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}` : '';
+  return `Your examination form was approved. Pay the examination fee of ${amount}${by} to complete it.`;
+}
+
 async function decideForm(req, id, body) {
   const form = await loadForm(req, id);
   const updated = await ExamForm.decide(id, {
@@ -335,12 +350,12 @@ async function decideForm(req, id, body) {
     action: body.approve ? 'examFormApproved' : 'examFormRejected',
     entityType: 'examForm',
     entityId: updated._id,
-    details: { note: body.note, previousStatus: form.status },
+    details: { note: body.note, previousStatus: form.status, status: updated.status },
   });
   const owner = await Student.findById(updated.studentId).select('userId').lean();
   await notify(owner?.userId, {
     title: `Exam form ${body.approve ? 'approved' : 'rejected'}`,
-    message: body.approve ? 'Your examination form was approved. Your hall ticket will be issued by the exam office.' : `Your examination form was rejected${body.note ? `: ${body.note}` : '.'}`,
+    message: await decisionMessage(updated, body),
     category: 'exam', link: '/student/examinations',
   });
   return updated;

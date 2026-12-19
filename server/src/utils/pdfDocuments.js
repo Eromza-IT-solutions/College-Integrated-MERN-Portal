@@ -9,38 +9,12 @@ const dateTime = (value) => {
   if (Number.isNaN(date.getTime())) return dash(value);
   return `${date.toISOString().slice(0, 10)} ${date.toISOString().slice(11, 19)} UTC`;
 };
-const dateOnly = (value) => {
-  if (!value) return '-';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? dash(value) : date.toISOString().slice(0, 10);
-};
 const readable = (value) => {
   if (value == null || value === '') return '-';
   if (Array.isArray(value)) return value.map(readable).join(', ');
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 };
-function receiptPdf(receipt) {
-  return buildPdf({
-    title: 'Payment receipt',
-    subtitle: 'SAMPLE / NOT AN OFFICIAL COLLEGE DOCUMENT - PAYMENT RECEIPT',
-    lines: [
-      `Receipt number: ${dash(receipt.receiptNumber)}`,
-      `Payment date: ${dateTime(receipt.paidAt)}`,
-      `Payer: ${dash(receipt.payerName)}`,
-      `Purpose: ${dash(receipt.purpose)}`,
-      `Academic year: ${dash(receipt.academicYear)}`,
-      `Amount: ${money(receipt.amountPaise)}`,
-      `Currency: ${dash(receipt.currency)}`,
-      `Gateway payment ID: ${dash(receipt.gatewayPaymentId)}`,
-      `Payment ID: ${dash(receipt.paymentId)}`,
-      `Test mode: ${receipt.isTestMode ? 'Yes' : 'No'}`,
-      '',
-      'This is a sample receipt for demonstration purposes.',
-    ],
-  });
-}
-
 function examFormPdf(form) {
   const details = form.details || {};
   const subjects = form.subjects || [];
@@ -71,32 +45,8 @@ function examFormPdf(form) {
   });
 }
 
-function hallTicketPdf(ticket) {
-  const schedule = ticket.schedule || [];
-  return buildPdf({
-    title: 'Hall ticket',
-    subtitle: 'SAMPLE / NOT AN OFFICIAL COLLEGE DOCUMENT - HALL TICKET',
-    lines: [
-      `Exam: ${dash(ticket.examName)}`,
-      `Enrollment number: ${dash(ticket.enrollmentNumber)}`,
-      `Student name: ${dash(ticket.fullName)}`,
-      `Program: ${dash(ticket.programName)}`,
-      `Semester: ${dash(ticket.semester)}`,
-      `Seat number: ${dash(ticket.seatNumber)}`,
-      `Room: ${dash(ticket.room)}`,
-      `Status: ${dash(ticket.status)}`,
-      `Issued at: ${dateTime(ticket.issuedAt)}`,
-      '',
-      'Paper schedule:',
-      ...(schedule.length
-        ? schedule.map((item) => `${dateOnly(item.date)}  ${dash(item.startTime)}-${dash(item.endTime)}  ${dash(item.code)} ${dash(item.name)}  Room ${dash(item.room)}`)
-        : ['No papers scheduled.']),
-      '',
-      'Carry this ticket and a photo identity card to every paper.',
-      'This is a sample hall ticket for demonstration purposes.',
-    ],
-  });
-}
+// The hall ticket and the fee receipts are drawn in the college's printed formats by utils/hallTicketPdf.js and
+// utils/feeReceiptPdf.js.
 
 function resultPdf(result) {
   const lines = result.lines || [];
@@ -149,4 +99,4 @@ function reportPdf(report) {
   });
 }
 
-export { receiptPdf, examFormPdf, hallTicketPdf, resultPdf, applicationPdf, reportPdf };
+export { examFormPdf, resultPdf, applicationPdf, reportPdf };

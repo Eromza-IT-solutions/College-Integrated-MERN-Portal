@@ -13,8 +13,9 @@ import {
 import { formatPaise } from "../../utils/format";
 import { formatStatus, getStatusVariant } from "../../utils/status";
 
-// Subjects can be changed while the form is a draft, waiting for payment, or rejected (correct it and send it again).
-const EDITABLE = ["draft", "pendingPayment", "rejected"];
+// Subjects can be changed while the form is a draft, or rejected (correct it and send it again). Once submitted it is
+// with the exam office, and once approved the subjects are fixed.
+const EDITABLE = ["draft", "rejected"];
 
 // Show the server's field-by-field errors when there are any.
 const describe = (err) => {
@@ -25,7 +26,7 @@ const describe = (err) => {
 };
 
 /**
- * The student's exam form for one exam: start it, tick subjects, continue to payment.
+ * The student's exam form for one exam: start it, tick subjects, submit it to the exam office. The fee is paid after approval.
  * exam = a row from GET /exams/eligibility ({ _id, name, form: { _id, status } | null })
  */
 export default function ExamFormModal({ exam, onClose, onChanged }) {
@@ -176,18 +177,20 @@ export default function ExamFormModal({ exam, onClose, onChanged }) {
 
           {form.status === "pendingPayment" ? (
             <p className="text-xs text-amber-700" role="status">
-              Subjects saved. Pay the exam fee on the{" "}
+              Approved by the exam office. Pay the exam fee on the{" "}
               <Link className="underline" to="/student/fees" onClick={onClose}>Fees page</Link>{" "}
-              to submit your form.
+              to complete your form.
             </p>
           ) : null}
           {form.status === "submitted" ? (
             <p className="text-xs text-emerald-700" role="status">
-              Your form is submitted. The exam office will approve it.
+              {form.paymentId
+                ? "Your form is submitted. The exam office will approve it."
+                : "Your form is submitted to the exam office for approval. You can pay the exam fee once it is approved."}
             </p>
           ) : null}
           {form.status === "approved" ? (
-            <p className="text-xs text-emerald-700" role="status">Your form is approved.</p>
+            <p className="text-xs text-emerald-700" role="status">Your form is approved and the fee is paid.</p>
           ) : null}
           {form.status === "rejected" ? (
             <p className="text-xs text-eromza-error" role="status">

@@ -363,7 +363,7 @@ function ManageApplications() {
       }
       case "cancel": {
         const reason = askReason(
-          "Reason for cancelling this admission (required). Any refund is requested separately on Fees & Payments.",
+          "Reason for cancelling this admission (required).",
         );
         if (!reason) return;
         run("Admission cancelled.", () => cancelApplication(id, reason));

@@ -93,7 +93,7 @@ function Toppers({ toppers = [] }) {
   if (!n) return null;
   const t = toppers[Math.min(i, n - 1)];
   const rows = [
-    ["NAME", t.name], ["COURSE & SUBJECT", t.course], ["RANK", t.rank],
+    ["NAME", [t.name, t.subName].filter(Boolean).join(", ")], ["COURSE & SUBJECT", t.course], ["RANK", t.rank],
     ["MARKS OBTAIN", t.marks], ["YEAR OF PASSING", t.year], ["AWARD OF IF ANY", t.award],
   ];
 
@@ -439,7 +439,7 @@ function DepartmentDetail({ dept, details, onBack, facultyTitle = "Faculty", bas
                       </div>
                       <div className="dept-topper-body">
                         {period && <span className="eyebrow">{period}</span>}
-                        <h3>{topper.name}</h3>
+                        <h3>{[topper.name, topper.subName].filter(Boolean).join(", ")}</h3>
                         {topper.course && <p className="dept-topper-course">{topper.course}</p>}
                         <div className="fame-badges">
                           {topper.rank && <span className="award-badge"><Award size={13} /> {topper.rank}</span>}

@@ -136,6 +136,7 @@ const topperListQuery = z.object({
 }).strict();
 const topperBody = z.object({
   name: z.string().trim().min(1).max(160),
+  subName: z.string().trim().max(160).optional().or(z.literal('')),
   course: z.string().trim().max(160).optional().or(z.literal('')),
   stream: z.enum(DEPARTMENT_STREAMS).nullable().optional(),
   departmentId: objectId('departmentId').nullable().optional(),

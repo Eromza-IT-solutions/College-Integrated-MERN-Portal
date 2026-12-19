@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Smartphone, CreditCard, Landmark, ShieldCheck, Loader2, CheckCircle2, Download, ArrowLeft, Receipt } from "lucide-react";
-import { Card, Notice, inr, fmt, receiptsHtml, saveHtml, usePayments } from "./PaymentsShared";
+import { Card, Notice, inr, fmt, usePayments } from "./PaymentsShared";
+import { downloadReceiptPdf } from "../../../services/paymentsService";
 
 const BANKS = ["State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "Bank of Maharashtra", "Union Bank of India", "Canara Bank", "Other bank"];
 const METHODS = [["upi", "UPI", Smartphone], ["card", "Card", CreditCard], ["net", "Net banking", Landmark]];
@@ -21,7 +22,7 @@ const luhn = (num) => {
  * items: [{ id, label, amount, sub?, late? }]   type: "admission" | "pending" | "misc"
  */
 export default function Checkout({ type, title, items, paidIds = [], onBack, backLabel = "Back" }) {
-  const { pay, go, student } = usePayments();
+  const { pay, go } = usePayments();
   const total = items.reduce((a, i) => a + i.amount, 0);
 
   const [method, setMethod] = useState("upi");
@@ -53,6 +54,16 @@ export default function Checkout({ type, title, items, paidIds = [], onBack, bac
     return e;
   };
 
+  // The college's printed receipt (PDF), one for each payment made.
+  const downloadReceipts = async () => {
+    setFailed("");
+    try {
+      for (const id of receipt.paymentIds) await downloadReceiptPdf(id, receipt.paymentIds.length === 1 ? receipt.no : id);
+    } catch (error) {
+      setFailed(error?.message || "The receipt could not be downloaded.");
+    }
+  };
+
   const submit = async () => {
     const e = validate();
     setErr(e);
@@ -82,9 +93,10 @@ export default function Checkout({ type, title, items, paidIds = [], onBack, bac
             <dt>Mode</dt><dd>{receipt.mode}</dd>
           </dl>
           <div className="btns">
-            <button type="button" className="btn" onClick={() => saveHtml(`Receipt-${receipt.no}.html`, receiptsHtml([receipt], student))}><Download size={16} /> Download receipt</button>
+            <button type="button" className="btn" onClick={downloadReceipts}><Download size={16} /> Download receipt</button>
             <button type="button" className="btn ghost" onClick={() => go("receipts")}><Receipt size={16} /> All payment receipts</button>
           </div>
+          {failed && <Notice tone="warn">{failed}</Notice>}
         </div>
       </Card>
     );

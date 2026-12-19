@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
 import { useApiData } from "../../../hooks/useApiData";
 import { addAdmissionFeeStructure, fetchAdmissionOptions, fetchCourseSubjects } from "../../../services/admissionAdminApi";
 
 /*
  * Fees & Payments > "+": add the admission fee of a course in two steps. First the subjects of the course (it needs at
- * least one), then the fee amount. Nothing is saved until the last button; the server saves subjects and fee together.
+ * least one; its own subjects are listed with the Major ones ticked, and a missing one can be typed), then the fee amount. Nothing is saved until the last button; the server saves subjects and fee together.
  */
 
 // The same lists as server/src/utils/constants.js (the server refuses any other value).
@@ -35,8 +35,13 @@ export default function AddFeeStructure({ onClose, onSaved }) {
   const [step, setStep] = useState(1);
   const [programId, setProgramId] = useState("");
   const [yearOfStudy, setYearOfStudy] = useState(1);
-  const [existing, setExisting] = useState(null); // subject names the course already has; null while not known
-  const [added, setAdded] = useState([]);
+  const [subjects, setSubjects] = useState(null); // the subjects of the course and year; null while not known
+  const [picked, setPicked] = useState([]); // ids ticked in the list
+  const [added, setAdded] = useState([]); // typed by hand
+  const [typing, setTyping] = useState(false);
+  const [semester, setSemester] = useState(1); // the semester whose list is shown
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState("");
   const [draft, setDraft] = useState({ code: "", name: "", semester: 1, category: "major" });
   const [fee, setFee] = useState({ academicYearId: "", divisionType: DIVISIONS[0], feesCategory: FEES_CATEGORIES[0], amount: "" });
   const [error, setError] = useState("");
@@ -47,13 +52,23 @@ export default function AddFeeStructure({ onClose, onSaved }) {
   const program = programs.find((p) => String(p._id) === programId);
   const academicYearId = fee.academicYearId || String((years.find((y) => y.status === "current") || years[0])?._id || "");
   const semesters = [yearOfStudy * 2 - 1, yearOfStudy * 2];
+  const chosen = [...(subjects || []).filter((s) => picked.includes(s.id)), ...added];
+  const inSemester = (subjects || []).filter((s) => s.semester === semester);
+  const query = search.trim().toLowerCase();
+  const shown = inSemester.filter((s) =>
+    (!type || s.category === type) && (!query || [s.code, s.name].some((text) => text.toLowerCase().includes(query))));
 
   useEffect(() => {
     if (!programId) return undefined;
     let live = true;
-    setExisting(null);
+    setSubjects(null);
     fetchCourseSubjects({ programId, yearOfStudy })
-      .then((names) => live && setExisting(names))
+      .then((list) => {
+        if (!live) return;
+        setSubjects(list);
+        setPicked(list.filter((s) => s.category === "major").map((s) => s.id));
+        setTyping(list.length === 0); // nothing to tick: the subjects have to be typed
+      })
       .catch((err) => live && setError(err.message));
     return () => { live = false; };
   }, [programId, yearOfStudy]);
@@ -63,15 +78,24 @@ export default function AddFeeStructure({ onClose, onSaved }) {
     setProgramId(nextProgram);
     setYearOfStudy(nextYear);
     setAdded([]);
+    setPicked([]);
+    setSemester(nextYear * 2 - 1);
+    setSearch("");
+    setType("");
     setDraft((d) => ({ ...d, semester: nextYear * 2 - 1 }));
     setError("");
+  };
+
+  const toggle = (id) => {
+    setError("");
+    setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   };
 
   const addSubject = () => {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
     if (!code || name.length < 2) return setError("Enter the subject code and name.");
-    if (added.some((s) => s.code === code && s.semester === draft.semester)) return setError(`${code} is already in the list for that semester.`);
+    if ([...subjects, ...added].some((s) => s.code === code && s.semester === draft.semester)) return setError(`${code} is already in the list for that semester.`);
     setAdded([...added, { ...draft, code, name }]);
     setDraft({ ...draft, code: "", name: "" });
     return setError("");
@@ -79,9 +103,9 @@ export default function AddFeeStructure({ onClose, onSaved }) {
 
   const next = () => {
     if (!programId) return setError("Choose a course.");
-    if (!existing) return undefined; // still loading
+    if (!subjects) return undefined; // still loading
     if (draft.code.trim() || draft.name.trim()) return setError('Press "Add subject" to add the subject you typed, or clear it.');
-    if (!existing.length && !added.length) return setError("Add at least one subject first. The fee is added after it.");
+    if (!chosen.length) return setError(subjects.length ? "Tick at least one subject." : "Add at least one subject first. The fee is added after it.");
     setError("");
     return setStep(2);
   };
@@ -94,7 +118,8 @@ export default function AddFeeStructure({ onClose, onSaved }) {
     setSaving(true);
     try {
       await addAdmissionFeeStructure({
-        academicYearId, programId, yearOfStudy, divisionType: fee.divisionType, feesCategory: fee.feesCategory, amountPaise, subjects: added,
+        academicYearId, programId, yearOfStudy, divisionType: fee.divisionType, feesCategory: fee.feesCategory, amountPaise,
+        subjectIds: picked, subjects: added,
       });
       onSaved(program.name);
     } catch (err) {
@@ -112,12 +137,13 @@ export default function AddFeeStructure({ onClose, onSaved }) {
     <Modal
       open
       onClose={onClose}
+      size="lg"
       title="Add fee structure"
       description={step === 1 ? "Step 1 of 2: the course and its subjects" : "Step 2 of 2: the fee amount"}
       footer={step === 1 ? (
         <>
           <button type="button" className={secondary} onClick={onClose}>Cancel</button>
-          <button type="button" className={primary} onClick={next} disabled={loading || (programId && !existing)}>Next: fee amount</button>
+          <button type="button" className={primary} onClick={next} disabled={loading || (programId && !subjects)}>Next: fee amount</button>
         </>
       ) : (
         <>
@@ -143,22 +169,77 @@ export default function AddFeeStructure({ onClose, onSaved }) {
               </Field>
             </div>
 
-            {programId && existing && (
-              <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
-                {existing.length ? (
-                  <>
-                    <p className="font-semibold text-slate-600">Semester {semesters[0]} subjects this course already has</p>
-                    <ul className="mt-1 max-h-28 list-disc overflow-y-auto pl-4">
-                      {existing.map((name) => <li key={name}>{name}</li>)}
-                    </ul>
-                  </>
+            {programId && !subjects && !error && <p className="text-sm text-slate-500">Loading subjects...</p>}
+
+            {programId && subjects && (
+              <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-[#172951]">Subjects of {program.name}, Year {yearOfStudy}</p>
+                  <div className="flex gap-1.5">
+                    {semesters.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        aria-pressed={semester === s}
+                        onClick={() => setSemester(s)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${semester === s ? "bg-[#172951] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                      >
+                        Semester {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input aria-label="Search subjects" className={`${inputClass} pl-9`} placeholder="Search by code or subject" value={search} onChange={(e) => setSearch(e.target.value)} />
+                  </div>
+                  <select aria-label="Filter by subject type" className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>
+                    <option value="">All subject types</option>
+                    {Object.entries(CATEGORIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </div>
+                {shown.length === 0 ? (
+                  <p className="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-500">
+                    {inSemester.length ? "No subject matches your search." : `This course has no subjects in semester ${semester} yet.`}
+                  </p>
                 ) : (
-                  <p>This course has no subjects for this year yet. Add at least one before the fee.</p>
+                  <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+                    {shown.map((s) => (
+                      <li key={s.id}>
+                        <label className="flex cursor-pointer items-start gap-3 px-3 py-2 text-sm hover:bg-slate-50">
+                          <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#8E0018]" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
+                          <span className="min-w-0">
+                            <span className="block text-slate-800"><span className="font-semibold text-[#172951]">{s.code}</span> - {s.name}</span>
+                            <span className="block text-xs text-slate-500">
+                              {CATEGORIES[s.category]}
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-xs text-slate-500">{semesters.map((s) => `Semester ${s}: ${chosen.filter((x) => x.semester === s).length} selected`).join(" · ")}. Major subjects are already ticked. Only ticked subjects are listed under this fee.</p>
+                {added.length > 0 && (
+                  <ul aria-label="Subjects added by hand" className="flex flex-wrap gap-1.5">
+                    {added.map((s) => (
+                      <li key={`${s.semester}-${s.code}`} className="inline-flex items-center gap-1 rounded-full bg-red-50 py-1 pl-3 pr-1 text-xs font-semibold text-[#8E0018]">
+                        {s.code} - {s.name} (Sem {s.semester})
+                        <button type="button" aria-label={`Remove ${s.name}`} onClick={() => setAdded(added.filter((x) => x !== s))} className="rounded-full p-1 hover:bg-red-100">
+                          <X size={12} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!typing && (
+                  <button type="button" onClick={() => setTyping(true)} className="text-xs font-semibold text-[#8E0018] underline">Subject not in the list? Add it by hand</button>
                 )}
               </div>
             )}
 
-            {programId && (
+            {programId && subjects && typing && (
               <div className="space-y-3 rounded-xl border border-slate-200 p-3">
                 <p className="text-sm font-bold text-[#172951]">New subject</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
@@ -179,22 +260,9 @@ export default function AddFeeStructure({ onClose, onSaved }) {
                     </select>
                   </Field>
                 </div>
-                <p className="text-xs text-slate-500">A Major subject is compulsory on the admission form of this course.</p>
                 <button type="button" onClick={addSubject} className="inline-flex items-center gap-1.5 rounded-lg border border-[#8E0018] px-3 py-2 text-xs font-semibold text-[#8E0018] hover:bg-red-50">
                   <Plus size={14} /> Add subject
                 </button>
-                {added.length > 0 && (
-                  <ul className="space-y-1 text-sm text-slate-700">
-                    {added.map((s) => (
-                      <li key={`${s.semester}-${s.code}`} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                        <span>{s.name} <span className="text-xs text-slate-500">({s.code}, semester {s.semester}, {CATEGORIES[s.category]})</span></span>
-                        <button type="button" aria-label={`Remove ${s.name}`} onClick={() => setAdded(added.filter((x) => x !== s))} className="rounded p-1 text-slate-400 hover:bg-slate-200">
-                          <X size={14} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
             )}
           </>
@@ -203,7 +271,7 @@ export default function AddFeeStructure({ onClose, onSaved }) {
             <div className="rounded-xl bg-slate-50 p-3 text-sm">
               <p className="font-bold text-[#172951]">{program.name}, Year {yearOfStudy}</p>
               <p className="mt-1 text-xs text-slate-500">
-                {added.length ? `New subjects: ${added.map((s) => s.name).join(", ")}` : "No new subjects"}
+                Subjects: {chosen.map((s) => `${s.code} - ${s.name}`).join(", ")}
               </p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

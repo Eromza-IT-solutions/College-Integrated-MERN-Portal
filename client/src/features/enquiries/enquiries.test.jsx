@@ -18,6 +18,7 @@ vi.mock("../../services/enquiryApi", async (orig) => ({
   listManagedEnquiryContacts: vi.fn(),
   createEnquiryContact: vi.fn(),
   updateEnquiryContact: vi.fn(),
+  deleteEnquiryContact: vi.fn(),
 }));
 
 const OPTIONS = {
@@ -157,50 +158,90 @@ describe("Website Admin: Enquiry Contacts", () => {
     api.listManagedEnquiryContacts.mockResolvedValue(MANAGED);
   });
 
-  it("lists every row with its status, and deactivates one", async () => {
+  const tableRow = (course) => screen.getByText(course).closest("tr");
+
+  it("lists the database rows (no sample rows) with their status, and deactivates one", async () => {
     api.updateEnquiryContact.mockResolvedValue({});
     render(<EnquiryContacts />);
     expect(await screen.findByText("B.Sc. CS")).toBeTruthy();
-    expect(screen.getByText("Inactive")).toBeTruthy();
+    expect(within(tableRow("B.Sc. CS")).getByText("Active")).toBeTruthy();
+    expect(within(tableRow("M.Com")).getByText("Inactive")).toBeTruthy();
+    expect(within(tableRow("M.Com")).getByText("Post Graduate · order 1")).toBeTruthy();
+    expect(screen.queryByText("M.Sc Maths")).toBeNull(); // the old hard-coded rows are gone
+    expect(screen.getByText("Total Contacts").nextElementSibling.textContent).toBe("2");
     fireEvent.click(screen.getByLabelText("Deactivate B.Sc. CS"));
     await waitFor(() => expect(api.updateEnquiryContact).toHaveBeenCalledWith("c1", { isActive: false }));
     await waitFor(() => expect(api.listManagedEnquiryContacts).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Contact deactivated.")).toBeTruthy();
   });
 
-  it("adds a contact linked to a programme (the level comes from the programme)", async () => {
+  it("says so when the list cannot be loaded, instead of showing any rows", async () => {
+    api.listManagedEnquiryContacts.mockRejectedValueOnce(apiError(500, "Server unavailable"));
+    render(<EnquiryContacts />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load the contacts: Server unavailable");
+  });
+
+  it("adds a contact: the level is the public tab and numbers are cleaned", async () => {
     api.createEnquiryContact.mockResolvedValue({ id: "c3" });
     render(<EnquiryContacts />);
     await screen.findByText("B.Sc. CS");
-    fireEvent.click(screen.getByRole("button", { name: /Add contact/ }));
-    const dialog = screen.getByRole("dialog", { name: "Add contact" });
+    fireEvent.click(screen.getByRole("button", { name: /Add Contact/ }));
+    const dialog = screen.getByRole("dialog", { name: "Add Contact" });
     fireEvent.change(within(dialog).getByLabelText(/Course name/), { target: { value: "M.Sc Comp Sc" } });
-    await within(dialog).findByRole("option", { name: "M.Sc. Computer Science" });
-    fireEvent.change(within(dialog).getByLabelText(/Linked programme/), { target: { value: "p-msc" } });
-    expect(within(dialog).getByLabelText(/Public tab/).value).toBe("PG");
+    expect(within(dialog).getByLabelText(/Display order/).value).toBe("2"); // after the highest order
     fireEvent.change(within(dialog).getByLabelText(/In-charge/), { target: { value: "Saba Shaikh\nSoleha Sayyed" } });
     fireEvent.change(within(dialog).getByLabelText(/Contact numbers/), { target: { value: "83298 82257\n+91 7768027958" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add contact" }));
     await waitFor(() => expect(api.createEnquiryContact).toHaveBeenCalledWith({
-      courseName: "M.Sc Comp Sc", inCharges: ["Saba Shaikh", "Soleha Sayyed"], contacts: ["8329882257", "7768027958"],
-      displayOrder: 0, isActive: true, programId: "p-msc",
+      courseName: "M.Sc Comp Sc", section: "PG", inCharges: ["Saba Shaikh", "Soleha Sayyed"], contacts: ["8329882257", "7768027958"],
+      displayOrder: 2, isActive: true,
     }));
     expect(await screen.findByText("Contact added.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.listManagedEnquiryContacts).toHaveBeenCalledTimes(2);
   });
 
-  it("refuses a bad number before sending and shows server errors", async () => {
+  it("refuses a bad number before sending and shows server errors under their fields", async () => {
     render(<EnquiryContacts />);
     await screen.findByText("B.Sc. CS");
     fireEvent.click(screen.getByLabelText("Edit B.Sc. CS"));
-    const dialog = screen.getByRole("dialog", { name: "Edit contact" });
+    const dialog = screen.getByRole("dialog", { name: "Edit Contact" });
     fireEvent.change(within(dialog).getByLabelText(/Contact numbers/), { target: { value: "12345" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-    expect(await within(dialog).findByText("Each number must have 10 digits.")).toBeTruthy();
+    expect(await within(dialog).findByText("Each phone number must be 10 digits.")).toBeTruthy();
     expect(api.updateEnquiryContact).not.toHaveBeenCalled();
 
     api.updateEnquiryContact.mockRejectedValueOnce(apiError(409, "This course is already in the contact list for that level.", [{ field: "courseName", message: "Already listed" }]));
     fireEvent.change(within(dialog).getByLabelText(/Contact numbers/), { target: { value: "9822000000" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     expect(await within(dialog).findByText("Already listed")).toBeTruthy();
+    expect(api.updateEnquiryContact).toHaveBeenCalledWith("c1", {
+      courseName: "B.Sc. CS", section: "UG", inCharges: ["Ms. Example"], contacts: ["9822000000"], displayOrder: 1, isActive: true,
+    });
+
+    // A refusal without a field (e.g. no permission) is shown on the page; the form stays open.
+    api.updateEnquiryContact.mockRejectedValueOnce(apiError(403, "You do not have permission to do this"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("You do not have permission to do this")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Edit Contact" })).toBeTruthy();
+  });
+
+  it("deletes a row on the server after the confirmation", async () => {
+    api.deleteEnquiryContact.mockResolvedValue({ id: "c2" });
+    render(<EnquiryContacts />);
+    await screen.findByText("M.Com");
+    fireEvent.click(screen.getByLabelText("Delete M.Com"));
+    const dialog = screen.getByRole("dialog", { name: "Delete contact?" });
+    expect(api.deleteEnquiryContact).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete contact" }));
+    await waitFor(() => expect(api.deleteEnquiryContact).toHaveBeenCalledWith("c2"));
+    expect(await screen.findByText("Contact deleted.")).toBeTruthy();
+    expect(api.listManagedEnquiryContacts).toHaveBeenCalledTimes(2);
+
+    api.deleteEnquiryContact.mockRejectedValueOnce(apiError(404, "Contact not found"));
+    fireEvent.click(screen.getByLabelText("Delete M.Com"));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Delete contact?" })).getByRole("button", { name: "Delete contact" }));
+    expect(await screen.findByText("Contact not found")).toBeTruthy();
   });
 });
 

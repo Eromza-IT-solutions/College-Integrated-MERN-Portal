@@ -2,10 +2,12 @@ import { z } from 'zod';
 import AppError from '../../utils/AppError.js';
 import {
   ADDRESS_PROOF_TYPES,
+  INSTALLMENT_RULES,
   APPLICATION_STATUS_VALUES,
   DIVISION_TYPES,
   DOCUMENT_TYPES_VALUES,
   FEES_CATEGORIES,
+  INSTALLMENT_REQUEST_STATUS_VALUES,
   SUBJECT_CATEGORIES,
 } from '../../utils/constants.js';
 
@@ -80,6 +82,8 @@ const feeStructureBody = z
       )
       .max(30)
       .default([]),
+    // The subjects of this class ticked for the fee (GET /admissions/fees/subjects).
+    subjectIds: z.array(objectId('subjectIds')).max(150).default([]),
   })
   .strict()
   .refine((b) => b.amountPaise > 0 || b.feesCategory === 'PM J&K SCH.', {
@@ -173,6 +177,31 @@ const cancelBody = z
   })
   .strict();
 
+// A request to pay the admission fee in installments, written by the applicant like an email.
+const installmentRequestBody = z
+  .object({
+    applicationId: objectId('applicationId'),
+    installments: z.number({ required_error: 'Choose the number of installments', invalid_type_error: 'installments must be a number' })
+      .int().min(INSTALLMENT_RULES.min).max(INSTALLMENT_RULES.max),
+    subject: z.string({ required_error: 'subject is required' }).trim().min(3, 'Write a subject').max(150)
+      .regex(/^[^\r\n]*$/, 'The subject must be one line'),
+    message: z.string({ required_error: 'message is required' }).trim().min(20, 'Write your request (at least 20 letters)').max(2000),
+  })
+  .strict();
+
+const installmentDecisionBody = z
+  .object({ approve: z.boolean(), note: z.string().trim().max(500).optional() })
+  .strict()
+  .superRefine((body, ctx) => {
+    if (!body.approve && !body.note) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Say why the request is rejected' });
+  });
+
+const installmentQuery = z.object({
+  status: z.enum(INSTALLMENT_REQUEST_STATUS_VALUES).optional(),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 const idParam = objectId('id');
 
 function parse(schema, input) {
@@ -199,6 +228,9 @@ export {
   waitlistBody,
   noteBody,
   cancelBody,
+  installmentRequestBody,
+  installmentDecisionBody,
+  installmentQuery,
   idParam,
   parse,
 };

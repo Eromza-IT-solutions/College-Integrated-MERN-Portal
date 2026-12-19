@@ -1579,6 +1579,18 @@
     },
     {
         "roleKey":  "websiteAdmin",
+        "resource":  "enquiryContacts",
+        "action":  "delete",
+        "scope":  "all"
+    },
+    {
+        "roleKey":  "superAdmin",
+        "resource":  "enquiryContacts",
+        "action":  "delete",
+        "scope":  "all"
+    },
+    {
+        "roleKey":  "websiteAdmin",
         "resource":  "publicPages",
         "action":  "view",
         "scope":  "all"

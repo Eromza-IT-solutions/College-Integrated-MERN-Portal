@@ -45,7 +45,7 @@ const navigation = [
         icon: CalendarClock,
       },
       {
-        name: "Subjects & Forms",
+        name: "Exam Forms",
         path: "/exam-admin/subjects",
         icon: BookOpenCheck,
       },
@@ -67,7 +67,7 @@ const pageNames = {
   "/exam-admin/dashboard": "Dashboard",
   "/exam-admin/sessions": "Exam Sessions",
   "/exam-admin/timetables": "Exam Timetables",
-  "/exam-admin/subjects": "Subjects & Forms",
+  "/exam-admin/subjects": "Exam Forms",
   "/exam-admin/hall-tickets": "Hall Tickets",
   "/exam-admin/marks": "Marks & Results",
 };

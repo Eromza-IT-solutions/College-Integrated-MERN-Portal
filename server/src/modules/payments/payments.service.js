@@ -15,12 +15,17 @@ import AcademicYear from '../../models/AcademicYear.js';
 import User from '../../models/User.js';
 import Refund from '../../models/Refund.js';
 import Program from '../../models/Program.js';
+import FeeStructure from '../../models/FeeStructure.js';
+import { closeOpenRequest } from '../admission/installments.service.js';
+import { STANDARD_EXAM_FEE_HEADS, examMonth, patternYear } from '../../utils/collegePrint.js';
 import {
   PAYMENT_PURPOSE, PAYMENT_STATUS, APPLICATION_STATUS, EXAM_FORM_STATUS, AUDIT_OUTCOME, PAYMENT_CONFIRMED_VIA, PAYMENT_METHODS, REFUND_STATUS,
 } from '../../utils/constants.js';
 
 // The admission fee is fixed when the form is approved. Nothing is collected before that.
 const ADMISSION_PAYABLE = [APPLICATION_STATUS.APPROVED];
+
+const SETTLED = [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED];
 
 const OWNER = { ownerField: 'payerUserId' };
 
@@ -33,19 +38,35 @@ async function admissionTarget(req, applicationId) {
   const application = await Application.findById(applicationId);
   // "Not yours" and "does not exist" look the same on purpose.
   if (!application || !isInScope(req, application, { ownerField: 'applicantUserId' })) throw new AppError('Application not found', 404);
-  if (!ADMISSION_PAYABLE.includes(application.status)) {
+  const plan = application.installmentPlan;
+  // With an installment plan the fee stays payable after the first installment has confirmed the admission.
+  const payable = plan ? [...ADMISSION_PAYABLE, APPLICATION_STATUS.FEE_PAID, APPLICATION_STATUS.ADMITTED] : ADMISSION_PAYABLE;
+  if (!payable.includes(application.status)) {
     throw new AppError(`The admission fee cannot be paid while the application is ${application.status}`, 409);
   }
   if (!application.feeStructureId || !Number.isInteger(application.feeAmountPaise) || application.feeAmountPaise < 0) {
     throw new AppError('This application has no admission fee to pay', 409);
   }
+  const installment = plan ? await nextInstallment(application) : {};
   return {
     fee: { _id: application.feeStructureId },
     amountPaise: application.feeAmountPaise,
+    ...installment,
     academicYearId: application.academicYearId,
     link: { applicationId: application._id },
     existingFilter: { applicationId: application._id, purpose: PAYMENT_PURPOSE.ADMISSION },
   };
+}
+
+/** The installment to pay now: the first one that is not paid yet. They are always paid in order. */
+async function nextInstallment(application) {
+  const { count, amountsPaise } = application.installmentPlan;
+  const settled = await Payment.find({ applicationId: application._id, purpose: PAYMENT_PURPOSE.ADMISSION, status: { $in: SETTLED } })
+    .select('installmentNumber amountPaise').lean();
+  const paid = new Set(settled.map((p) => p.installmentNumber));
+  const index = amountsPaise.findIndex((_, i) => !paid.has(i + 1));
+  if (index < 0 || settled.reduce((n, p) => n + p.amountPaise, 0) >= application.feeAmountPaise) throw new AppError('This fee is already paid', 409);
+  return { amountPaise: amountsPaise[index], installmentNumber: index + 1, installmentCount: count };
 }
 
 /** Exam: find the form, check it belongs to this student, and use the fee that was fixed when "Continue" was pressed. */
@@ -100,12 +121,14 @@ async function createOrder(req, { purpose, applicationId, examFormId }) {
 
   const earlier = await Payment.find(target.existingFilter);
   // A fully refunded payment still means this fee was settled once; a fresh order would pay it twice.
-  if (earlier.some((p) => [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED].includes(p.status))) {
+  // With installments only a payment of this same installment counts; the plan itself says what is left.
+  const sameInstallment = (p) => (p.installmentNumber || null) === (target.installmentNumber || null);
+  if (earlier.some((p) => SETTLED.includes(p.status) && (!target.installmentNumber || sameInstallment(p)))) {
     throw new AppError('This fee is already paid', 409);
   }
 
   for (const waiting of earlier.filter((p) => p.status === PAYMENT_STATUS.CREATED)) {
-    if (waiting.amountPaise === target.amountPaise && waiting.gateway === gateway.name && waiting.gatewayOrderId) {
+    if (sameInstallment(waiting) && waiting.amountPaise === target.amountPaise && waiting.gateway === gateway.name && waiting.gatewayOrderId) {
       return { payment: waiting, reused: true, gateway };
     }
     await Payment.markFailed(waiting._id, 'Replaced by a new order because the fee or gateway changed');
@@ -135,6 +158,7 @@ async function createOrder(req, { purpose, applicationId, examFormId }) {
     academicYearId: target.academicYearId,
     feeStructureId: target.fee._id,
     ...target.link,
+    ...(target.installmentNumber ? { installmentNumber: target.installmentNumber, installmentCount: target.installmentCount } : {}),
     amountPaise: target.amountPaise,
     gateway: gateway.name,
     gatewayOrderId: order.gatewayOrderId,
@@ -194,9 +218,11 @@ async function settlePaid(req, payment, gatewayPaymentId, { source, method } = {
     // Only after the money is safely recorded, and only the first time (a webhook repeat or a retry is silent).
     if (!settled.alreadyPaid && settled.payment.purpose === PAYMENT_PURPOSE.ADMISSION) {
       const paid = settled.payment;
+      const part = paid.installmentNumber ? `installment ${paid.installmentNumber} of ${paid.installmentCount}` : '';
+      await closeOpenRequest(paid.applicationId); // paid in full while a request was still waiting
       await notify(paid.payerUserId, {
-        title: 'Admission fee paid',
-        message: `Your admission fee of ₹${(paid.amountPaise / 100).toLocaleString('en-IN')} was received${paid.receiptNumber ? ` (receipt ${paid.receiptNumber})` : ''}.`,
+        title: part ? 'Admission fee installment paid' : 'Admission fee paid',
+        message: `Your admission fee${part ? ` (${part})` : ''} of ₹${(paid.amountPaise / 100).toLocaleString('en-IN')} was received${paid.receiptNumber ? ` (receipt ${paid.receiptNumber})` : ''}.`,
         category: 'payment', link: '/student/payments/download-payment-receipts', entityType: 'payment', entityId: paid._id,
         dedupeKey: `admissionFeePaid:${paid._id}`,
       });
@@ -248,6 +274,7 @@ function toClient(p) {
     failureReason: p.failureReason, applicationId: p.applicationId, examFormId: p.examFormId,
     payerUserId: p.payerUserId, isTestMode: p.isTestMode, createdAt: p.createdAt,
     gatewayMethod: p.gatewayMethod, confirmedVia: p.confirmedVia,
+    installmentNumber: p.installmentNumber || null, installmentCount: p.installmentCount || null,
   };
 }
 
@@ -368,6 +395,69 @@ async function getReceipt(req, payment) {
   };
 }
 
+const sumOf = (heads) => heads.reduce((n, h) => n + h.amountPaise, 0);
+/** The lines of an exam fee. They are printed only when they add up to what was paid; otherwise one "Exam Fee" line. */
+function examFeeHeads(fee, amountPaise) {
+  const own = (fee?.heads || []).filter((h) => h.amountPaise > 0).map((h) => ({ label: h.label, amountPaise: h.amountPaise }));
+  const match = [own, STANDARD_EXAM_FEE_HEADS].find((heads) => heads.length && sumOf(heads) === amountPaise);
+  return match || [{ label: 'Exam Fee', amountPaise }];
+}
+
+/** What the printed receipt shows besides the receipt itself, from the admission or the exam form that was paid for. */
+async function getReceiptPrintDetails(payment) {
+  const common = {
+    gateway: payment.gateway, gatewayOrderId: payment.gatewayOrderId, status: payment.status, refundedPaise: payment.refundedPaise || 0,
+  };
+  const fee = await FeeStructure.findOne({ _id: payment.feeStructureId });
+
+  if (payment.purpose === PAYMENT_PURPOSE.EXAM) {
+    const form = await ExamForm.findById(payment.examFormId);
+    const [exam, student] = await Promise.all([
+      form ? Exam.findById(form.examId) : null,
+      form ? Student.findById(form.studentId) : null,
+    ]);
+    const [program, admissionYear, application] = await Promise.all([
+      exam ? Program.findById(exam.programId) : null,
+      student?.admissionYearId ? AcademicYear.findById(student.admissionYearId) : null,
+      student?.applicationId ? Application.findById(student.applicationId) : null,
+    ]);
+    return {
+      ...common,
+      formNumber: form?.formNumber,
+      examMonth: exam ? examMonth(exam) : null,
+      programName: program?.name,
+      pattern: patternYear(admissionYear?.label, student?.yearOfStudy),
+      enrollmentNumber: form?.details?.enrollmentNumber || student?.enrollmentNumber,
+      studentName: form?.details?.fullName,
+      motherName: application?.parent?.motherFirstName,
+      heads: examFeeHeads(fee, payment.amountPaise),
+    };
+  }
+
+  const application = await Application.findById(payment.applicationId);
+  const [program, student] = await Promise.all([
+    application ? Program.findById(application.programId) : null,
+    Student.findOne({ applicationId: payment.applicationId }),
+  ]);
+  return {
+    ...common,
+    formNumber: application?.applicationNumber,
+    studentName: application?.student?.fullName,
+    mobile: application?.student?.mobile,
+    feesCategory: application?.feesCategory,
+    divisionType: application?.divisionType,
+    level: program?.level,
+    className: fee?.classLabel || (program ? `${program.yearLabel(application.yearOfStudy || 1)} ${program.name}` : ''),
+    enrollmentNumber: student?.enrollmentNumber,
+    rollNumber: student?.rollNumber,
+    division: student?.division,
+    heads: [{
+      label: `Admission Fee${payment.installmentNumber ? ` (Installment ${payment.installmentNumber} of ${payment.installmentCount})` : ''}`,
+      amountPaise: payment.amountPaise,
+    }],
+  };
+}
+
 export {
-  createOrder, verifyPayment, settlePaid, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt, toClient, ADMISSION_PAYABLE,
+  createOrder, verifyPayment, settlePaid, orderReply, getOwnPayment, listPayments, exportPayments, getReceipt, getReceiptPrintDetails, toClient, ADMISSION_PAYABLE,
 };

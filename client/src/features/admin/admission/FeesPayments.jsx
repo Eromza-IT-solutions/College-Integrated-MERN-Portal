@@ -26,7 +26,6 @@ import {
   fetchAdmissionFeeSummary,
   fetchAdmissionPayments,
   fetchAdmissionStats,
-  requestAdmissionRefund,
 } from "../../../services/admissionAdminApi";
 import AddFeeStructure from "./AddFeeStructure";
 import { academicYearLabel, formatDay, rupeesOf, studentName } from "./admissionData";
@@ -85,10 +84,24 @@ function CourseFeeRow({ course }) {
         onClick={() => setOpen((current) => !current)}
         className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5 text-left transition hover:bg-slate-50"
       >
-        <span className="min-w-[200px] flex-1 font-bold text-[#172951]">{course.name}</span>
+        <span className="min-w-[200px] flex-1">
+          <span className="block font-bold text-[#172951]">{course.name}</span>
+          {course.yearFees.length > 0 && (
+            <span className="mt-1.5 flex flex-wrap gap-1.5">
+              {course.yearFees.map(({ year, fee }) => (
+                <span
+                  key={year}
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${fee === null ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}
+                >
+                  Year {year}: {fee === null ? "Not set" : formatCurrency(fee)}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
         <span className="w-32">
           <span className="block text-xs text-slate-500">Annual Course Fee</span>
-          <span className="font-bold text-[#172951]">{formatCurrency(course.fee)}</span>
+          <span className="font-bold text-[#172951]">{course.fee === null ? "Not set" : formatCurrency(course.fee)}</span>
         </span>
         <span className="w-40">
           <span className="flex justify-between text-xs text-slate-500">
@@ -110,7 +123,7 @@ function CourseFeeRow({ course }) {
               <p className="text-xs font-semibold text-slate-500">Subjects ({course.subjects.length})</p>
               <ul className="mt-2 grid list-disc grid-cols-1 gap-x-8 gap-y-1 pl-4 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-3">
                 {course.subjects.map((subject) => (
-                  <li key={subject}>{subject}</li>
+                  <li key={subject.name}><span className="font-semibold text-[#172951]">{subject.code}</span> - {subject.name}</li>
                 ))}
               </ul>
             </>
@@ -127,7 +140,6 @@ function FeesPayments() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
   const [selectedPayment, setSelectedPayment] = useState(null);
-  const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
 
   const notify = (message) => {
@@ -135,7 +147,7 @@ function FeesPayments() {
     window.setTimeout(() => setToast(""), 3500);
   };
 
-  const { data: listData, loading, error, reload } = useApiData(() => fetchAdmissionPayments());
+  const { data: listData, loading, error } = useApiData(() => fetchAdmissionPayments());
   const { data: summary, reload: reloadSummary } = useApiData(() => fetchAdmissionFeeSummary());
   const { data: counts } = useApiData(() => fetchAdmissionStats());
   const yearLabel = academicYearLabel(counts);
@@ -155,7 +167,9 @@ function FeesPayments() {
     id: program.programId,
     name: program.name,
     subjects: program.subjects || [],
-    fee: rupeesOf(program.feeFromPaise),
+    fee: program.feeFromPaise == null ? null : rupeesOf(program.feeFromPaise),
+    // The regular fee (P.N.G., PAYING) of each year of study; null = not set yet, so that year cannot be approved.
+    yearFees: (program.yearFees || []).map((y) => ({ year: y.yearOfStudy, fee: y.amountPaise == null ? null : rupeesOf(y.amountPaise) })),
     collected: rupeesOf(program.collectedPaise),
     total: rupeesOf(program.expectedPaise),
   }));
@@ -177,40 +191,6 @@ function FeesPayments() {
 
     return matchesSearch && matchesStatus && matchesCourse;
   });
-
-  const refundable = (payment) =>
-    payment.raw.status === "paid" && payment.raw.amountPaise - (payment.raw.reservedRefundPaise || 0) > 0;
-
-  // The Admission Admin only REQUESTS a refund; the Super Admin approves or rejects it.
-  const requestRefund = async (payment) => {
-    if (busy) return;
-    const maxPaise = payment.raw.amountPaise - (payment.raw.reservedRefundPaise || 0);
-    const amountText = window.prompt(`Refund amount in rupees (up to ${formatCurrency(rupeesOf(maxPaise))}):`, String(rupeesOf(maxPaise)));
-    if (amountText === null) return;
-    const amountPaise = Math.round(Number(amountText) * 100);
-    if (!Number.isFinite(amountPaise) || amountPaise < 1 || amountPaise > maxPaise) {
-      notify("Enter an amount greater than zero and not more than the refundable amount.");
-      return;
-    }
-    const reason = window.prompt("Reason for the refund (at least 3 letters):");
-    if (reason === null) return;
-    if (reason.trim().length < 3) {
-      notify("Give a reason for the refund (at least 3 letters).");
-      return;
-    }
-    setBusy(true);
-    try {
-      await requestAdmissionRefund({ paymentId: payment.raw._id, amountPaise, reason: reason.trim() });
-      notify("Refund requested. It will be sent after the Super Admin approves it.");
-      setSelectedPayment(null);
-      reload();
-      reloadSummary();
-    } catch (err) {
-      notify(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const downloadReceipt = (payment) =>
     downloadAdmissionReceipt(payment.raw).catch((err) => notify(err.message));
@@ -440,12 +420,6 @@ function FeesPayments() {
                 {stats.transactions}
               </span>
             </div>
-            <div className="flex items-center justify-between border-b border-white/20 pb-3">
-              <span className="text-sm text-red-100">Refund Requests</span>
-              <span className="text-xl font-bold">
-                {totals.refundsRequested || 0}
-              </span>
-            </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-red-100">Pending Payments</span>
               <span className="text-xl font-bold">
@@ -467,7 +441,7 @@ function FeesPayments() {
               Course-wise Fee Overview
             </h3>
             <p className="text-sm text-slate-500">
-              Fee collection by academic programme
+              Fee collection by academic programme. Year-wise fees are for P.N.G., PAYING.
             </p>
           </div>
           <button
@@ -482,7 +456,7 @@ function FeesPayments() {
         </div>
 
         {courseFees.length === 0 ? (
-          <p className="text-sm text-slate-500">No admission fees are set up for the current academic year yet.</p>
+          <p className="text-sm text-slate-500">No courses are set up yet.</p>
         ) : (
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100">
             {courseFees.map((course) => (
@@ -689,6 +663,7 @@ function FeesPayments() {
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {selectedPayment.appId}
+                  {selectedPayment.raw.installmentNumber ? ` · Installment ${selectedPayment.raw.installmentNumber} of ${selectedPayment.raw.installmentCount}` : ""}
                 </p>
               </div>
 
@@ -745,21 +720,6 @@ function FeesPayments() {
                 </div>
               </div>
 
-              {(selectedPayment.raw.refunds || []).length > 0 && (
-                <div className="space-y-2 rounded-xl border border-slate-100 p-4">
-                  <p className="text-sm font-medium text-slate-600">Refund History</p>
-                  {selectedPayment.raw.refunds.map((refund) => (
-                    <div key={refund._id} className="flex items-center justify-between gap-3 text-xs text-slate-500">
-                      <span>
-                        {formatCurrency(rupeesOf(refund.amountPaise))} · {refund.reason}
-                        {refund.decisionNote ? ` · ${refund.decisionNote}` : ""}
-                      </span>
-                      <span className="font-semibold capitalize text-slate-700">{refund.status}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               <div className="flex items-center justify-between rounded-xl border border-slate-100 p-4">
                 <span className="text-sm font-medium text-slate-600">
                   Payment Status
@@ -774,17 +734,6 @@ function FeesPayments() {
               </div>
 
               <div className="flex flex-col gap-3 pt-1 sm:flex-row">
-                {refundable(selectedPayment) && (
-                  <button
-                    disabled={busy}
-                    onClick={() => requestRefund(selectedPayment)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#8E0018] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#700014] disabled:opacity-50"
-                  >
-                    <CheckCircle size={17} />
-                    Request Refund
-                  </button>
-                )}
-
                 {selectedPayment.raw.status === "paid" ? (
                   <button
                     onClick={() => downloadReceipt(selectedPayment)}

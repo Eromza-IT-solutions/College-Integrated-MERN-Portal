@@ -40,8 +40,8 @@ export function reminderStep(dueAt, now, daysBefore) {
 
 async function feeReminders({ now = new Date(), daysBefore = env.jobs.feeReminderDaysBefore } = {}) {
   const horizon = new Date(now.getTime() + Math.max(...daysBefore) * DAY_MS);
-  const due = await Application.find({ status: APPLICATION_STATUS.APPROVED, feeDueAt: { $gt: now, $lte: horizon } })
-    .select('applicantUserId applicationNumber feeAmountPaise feeDueAt').lean();
+  const due = await Application.find({ status: APPLICATION_STATUS.APPROVED, feeDueAt: { $gt: now, $lte: horizon }, installmentRequestedAt: null })
+    .select('applicantUserId applicationNumber feeAmountPaise feeDueAt installmentPlan').lean();
   if (!due.length) return { checked: 0, sent: 0, skippedPaid: 0 };
 
   // Latest payment information: anyone with a paid admission payment is left alone even if the application row lags.
@@ -54,12 +54,14 @@ async function feeReminders({ now = new Date(), daysBefore = env.jobs.feeReminde
     if (paid.has(String(app._id))) { skippedPaid += 1; continue; }
     const step = reminderStep(app.feeDueAt, now, daysBefore);
     if (step == null) continue;
+    const firstPart = app.installmentPlan?.amountsPaise?.[0];
+    const amount = firstPart ?? app.feeAmountPaise;
     items.push({
       userId: app.applicantUserId,
       title: 'Admission fee due soon',
-      message: `Your admission fee${app.feeAmountPaise != null ? ` of ${rupees(app.feeAmountPaise)}` : ''} for application ${app.applicationNumber || ''} is due by ${dueText(app.feeDueAt)}. Please pay it from the Payments page.`.replace(/\s+/g, ' '),
+      message: `Your ${firstPart ? 'first admission fee installment' : 'admission fee'}${amount != null ? ` of ${rupees(amount)}` : ''} for application ${app.applicationNumber || ''} is due by ${dueText(app.feeDueAt)}. Please pay it from the Payments page.`.replace(/\s+/g, ' '),
       category: 'payment', link: '/student/payments/pay-admission-fee', entityType: 'application', entityId: app._id,
-      dedupeKey: `feeReminder:${app._id}:${step}`,
+      dedupeKey: `feeReminder:${app._id}:${firstPart ? 'installment:' : ''}${step}`,
     });
   }
   return { checked: due.length, sent: await notifyEach(items), skippedPaid };

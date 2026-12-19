@@ -73,6 +73,25 @@ describe('hall tickets', () => {
     expect(other.status).toBe(404);
   });
 
+  test("the downloaded ticket carries the mother's name, the student's photo and each paper's type from the records", async () => {
+    const { default: Student } = await import('../src/models/Student.js');
+    const { default: Subject } = await import('../src/models/Subject.js');
+    const { saveStudentPhoto } = await import('../src/utils/fileStore.js');
+    const { jpegBuffer } = await import('./helpers/testImages.js');
+    await mongoose.connection.collection('applications').insertOne({ _id: w.stu1.applicationId, parent: { motherFirstName: 'Nazia' } });
+    const photoKey = await saveStudentPhoto({ studentId: w.stu1._id, buffer: jpegBuffer(90, 120) });
+    await Student.updateOne({ _id: w.stu1._id }, { $set: { photoKey } });
+    await Subject.updateOne({ _id: w.subject2._id }, { $set: { maxExternal: 0 } }); // internal assessment only
+
+    const res = await request(student1()).get(`/exam-forms/hall-tickets/${ticketId}/pdf`).buffer(true)
+      .parse((r, done) => { const parts = []; r.on('data', (c) => parts.push(c)); r.on('end', () => done(null, Buffer.concat(parts))); });
+    expect(res.status).toBe(200);
+    const pdf = res.body.toString('latin1');
+    const drawn = [...pdf.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((m) => m[1].replace(/\\([\\()])/g, '$1'));
+    expect(drawn).toEqual(expect.arrayContaining(["Mother's Name: NAZIA", 'Name of Candidate: STU1 NAME', 'CS101', 'CS102', 'CIE/ESE', 'CIE']));
+    expect(pdf).toMatch(/\/Width 90 \/Height 120 \/ColorSpace \/DeviceGray \/BitsPerComponent 8 \/Filter \/DCTDecode/);
+  });
+
   test('a blocked ticket cannot be downloaded', async () => {
     const blocked = await request(examAdmin()).patch(`/exam-forms/hall-tickets/${ticketId}`).send({ status: 'blocked' });
     expect(blocked.status).toBe(200);

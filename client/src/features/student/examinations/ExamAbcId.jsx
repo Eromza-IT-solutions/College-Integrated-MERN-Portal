@@ -7,11 +7,11 @@ function AbcSection() {
   const [err, setErr] = useState("");
   const clean = val.replace(/\s/g, "");
 
+  // The ABC ID is given once: after that it is read-only (the server refuses a different one).
   if (status.abc) {
     return (
       <Card title="ABC ID (Academic Bank of Credits)">
         <Notice tone="ok"><b>ABC ID linked</b> — {status.abc.replace(/(\d{4})(?=\d)/g, "$1 ")}</Notice>
-        <button type="button" className="btn ghost" onClick={() => setStatus((s) => ({ ...s, abc: null }))}>Change ABC ID</button>
       </Card>
     );
   }
@@ -21,7 +21,7 @@ function AbcSection() {
     if (!/^\d{12}$/.test(clean)) return setErr("ABC ID must be exactly 12 digits.");
     Promise.resolve(actions.saveAbc?.(clean))
       .then(() => setStatus((s) => ({ ...s, abc: clean })))
-      .catch((error) => setErr(error?.message || "Could not save the ABC ID."));
+      .catch((error) => setErr(error?.response?.data?.error?.message || error?.message || "Could not save the ABC ID."));
   };
 
   return (

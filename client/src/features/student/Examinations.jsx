@@ -207,7 +207,7 @@ export default function Examinations() {
       }
       const label = !row.formStatus
         ? "Start form"
-        : ["draft", "pendingPayment", "rejected"].includes(row.formStatus)
+        : ["draft", "rejected"].includes(row.formStatus)
           ? "Continue form"
           : "View form";
       return (
@@ -229,12 +229,17 @@ export default function Examinations() {
     }
 
     return (data?.forms ?? []).map((form) => {
+      // Order: submitted -> approved by the exam office (pendingPayment: fee due) -> approved (paid).
       const feeStatus =
         form.status === "draft"
           ? "not started"
           : form.status === "pendingPayment"
             ? "unpaid"
-            : "paid";
+            : form.paymentId || form.status === "approved"
+              ? "paid"
+              : form.status === "submitted"
+                ? "awaiting approval"
+                : "not paid";
       return {
         id: form._id,
         exam: examOf.get(String(form.examId)) || "Examination",

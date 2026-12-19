@@ -29,10 +29,9 @@ export async function fetchAdmissionFeeSummary(params = {}) {
   return dataOf(await http.get("/admissions/fees/summary", { params }));
 }
 
-/** The names of the subjects a course offers in the first semester of a year. */
+/** The subjects of a course in one year of study: [{ id, code, name, semester, category }]. */
 export async function fetchCourseSubjects({ programId, yearOfStudy }) {
-  const groups = dataOf(await http.get("/admissions/subjects", { params: { programId, yearOfStudy } })) || {};
-  return [...new Set(Object.values(groups).flat().map((subject) => subject.name))];
+  return dataOf(await http.get("/admissions/fees/subjects", { params: { programId, yearOfStudy } }));
 }
 
 /** Adds the admission fee of a course together with its new subjects (the amount is in paise). */
@@ -118,7 +117,7 @@ export async function openAdmissionDocument(documentId) {
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
 }
 
-// ---- Admission payments and refunds ----
+// ---- Admission payments ----
 
 export async function fetchAdmissionPayments(params = {}) {
   const response = await http.get("/payments", { params: { purpose: "admission", limit: 100, ...params } });
@@ -135,10 +134,6 @@ export function downloadAdmissionReceipt(payment) {
     `receipt-${payment.receiptNumber || payment._id}.pdf`,
     { format: "pdf" },
   );
-}
-
-export async function requestAdmissionRefund({ paymentId, amountPaise, reason }) {
-  return dataOf(await http.post("/refunds", { paymentId, amountPaise, reason }));
 }
 
 

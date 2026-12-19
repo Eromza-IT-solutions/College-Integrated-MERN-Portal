@@ -191,6 +191,11 @@ describe('student journey from registration to hall ticket', () => {
     const record = await Student.findOne({ userId: student._id }).lean();
     expect(String(record.programId)).toBe(String(program._id));
     expect((await User.findById(student._id)).role).toBe('student');
+    // The admission form stays available after the admission.
+    const admittedStudent = await User.findById(student._id);
+    const form = await call(admittedStudent, 'get', `/admissions/applications/${record.applicationId}/pdf`);
+    expect(form.status).toBe(200);
+    expect(form.body.subarray(0, 4).toString()).toBe('%PDF');
     const rows = await Enrollment.find({ studentId: record._id }).populate('subjectId', 'code').lean();
     expect(rows.map((r) => r.subjectId.code).sort()).toEqual(['MK101', 'MK102', 'MK103']);
   });
@@ -240,16 +245,22 @@ describe('student journey from registration to hall ticket', () => {
       expect(refused.status).toBe(400);
     }
     okData(await call(student, 'put', `/exam-forms/${formId}/subjects`, json({ subjectIds: form.offered.map((s) => s._id) })));
-    expect(okData(await call(student, 'post', `/exam-forms/${formId}/continue`))).toMatchObject({ status: 'pendingPayment', feeAmountPaise: 80000 });
+    expect(okData(await call(student, 'post', `/exam-forms/${formId}/continue`))).toMatchObject({ status: 'submitted', feeAmountPaise: 80000 });
   });
 
-  test('after the exam fee the form reaches the exam admin, who approves it', async () => {
-    expect((await call(w.examAdmin, 'post', `/exam-forms/${formId}/decision`, json({ approve: true }))).status).toBe(409); // not paid yet
-    await pay(student, { purpose: 'exam', examFormId: formId });
+  test('the submitted form reaches the exam admin, who approves it; only then the student pays the exam fee', async () => {
+    // Not approved yet: the fee cannot be paid.
+    const early = await call(student, 'post', '/payments/orders', json({ purpose: 'exam', examFormId: formId }));
+    expect(early.status).toBe(409);
+
     const forms = okData(await call(w.examAdmin, 'get', `/exam-forms?examId=${examId}`));
     expect(forms).toHaveLength(1);
     expect(forms[0].status).toBe('submitted');
-    expect(okData(await call(w.examAdmin, 'post', `/exam-forms/${formId}/decision`, json({ approve: true }))).status).toBe('approved');
+    expect(okData(await call(w.examAdmin, 'post', `/exam-forms/${formId}/decision`, json({ approve: true }))).status).toBe('pendingPayment');
+
+    await pay(student, { purpose: 'exam', examFormId: formId });
+    const [paid] = okData(await call(w.examAdmin, 'get', `/exam-forms?examId=${examId}`));
+    expect(paid.status).toBe('approved');
   });
 
   test('the hall ticket has the right class, subjects, dates and times, and downloads as a PDF', async () => {
@@ -265,9 +276,13 @@ describe('student journey from registration to hall ticket', () => {
     expect(pdf.status).toBe(200);
     expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
     const text = pdf.body.toString('latin1');
+    // The printed hall ticket format: dates as "23-Dec-26", the start time as "02:00 PM".
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const accountsDay = new Date(`${dayText(23)}T00:00:00Z`);
+    const printedDay = `${String(accountsDay.getUTCDate()).padStart(2, '0')}-${MONTHS[accountsDay.getUTCMonth()]}-${String(accountsDay.getUTCFullYear()).slice(-2)}`;
     expect(text).toContain('Financial Accounting');
-    expect(text).toContain(dayText(23));
-    expect(text).toContain('14:00-16:30');
+    expect(text).toContain(printedDay);
+    expect(text).toContain('02:00 PM');
     expect(text).not.toContain('Business Law');
   });
 });

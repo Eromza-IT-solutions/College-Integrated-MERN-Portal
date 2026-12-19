@@ -348,7 +348,7 @@ describe('fees, payments, receipts and refunds', () => {
     expect(row.expectedPaise).toBeGreaterThanOrEqual(2 * FEE_PAISE);
     // The card shows the full class name with its own subjects: the majors first, then the ones many classes share.
     expect(row.name).toBe('F.Y.B.Sc. CS');
-    expect(row.subjects).toEqual(['Programming', 'Mathematics', 'Functional English']);
+    expect(row.subjects.map((s) => s.name)).toEqual(['Programming', 'Mathematics', 'Functional English']);
     expect(res.body.data.totals).toMatchObject({ collectedPaise: FEE_PAISE, paidCount: 1, createdCount: 1 });
   });
 

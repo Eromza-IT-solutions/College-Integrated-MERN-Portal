@@ -219,7 +219,7 @@ function Modal({ title, onClose, children, wide = false }) {
     >
       <button
         type="button"
-        className="fade absolute inset-0 cursor-default bg-[#14234b]/60 backdrop-blur-sm"
+        className="fade fixed inset-0 cursor-default bg-[#14234b]/60 backdrop-blur-sm"
         onClick={onClose}
         aria-label="Close modal"
       />

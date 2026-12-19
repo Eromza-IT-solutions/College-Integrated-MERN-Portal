@@ -16,6 +16,7 @@ import './Exam.js';
 import './ExamForm.js';
 import './FeeStructure.js';
 import './HallTicket.js';
+import './InstallmentRequest.js';
 import './Marks.js';
 import './Payment.js';
 import './Permission.js';

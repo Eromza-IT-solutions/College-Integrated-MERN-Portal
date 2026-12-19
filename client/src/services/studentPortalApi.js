@@ -1,5 +1,6 @@
 import http from "./http";
 import { payFee } from "./paymentsService";
+import { fetchMyInstallments } from "./installmentsApi";
 import {
   fetchStudentOverview,
   fetchAttendanceSummary,
@@ -200,6 +201,7 @@ export async function loadExamWorkspace() {
       name: sub.name,
       credits: sub.credits ?? 0,
       semester: sub.semester,
+      category: sub.category || "", // NEP category (major, minor, ...): the form lists the subjects by it
       isBacklog: Boolean(sub.isBacklog),
       picked: savedIds ? savedIds.has(id) : true,
       marks: mark?.total ?? "—",
@@ -213,8 +215,11 @@ export async function loadExamWorkspace() {
   const resultRows = (latestResult?.lines || []).map((l) => ({ id: String(l.subjectId), code: l.code, name: l.name, credits: l.credits ?? 0, marks: l.total ?? "—", date: day(latestResult.publishedAt), time: "", venue: "" }));
 
   const closes = day(exam?.formClosesAt);
+  // Order: submitted (with the exam office) -> pendingPayment (approved, fee due) -> approved (approved and paid).
   const submitted = form && ["pendingPayment", "submitted", "approved"].includes(form.status);
-  const paidFee = form && ["submitted", "approved"].includes(form.status);
+  const approved = Boolean(form && ["pendingPayment", "approved"].includes(form.status));
+  // A form paid under the old pay-first order may still be "submitted" (waiting for review) with its payment on it.
+  const paidFee = form && (form.status === "approved" || (form.status === "submitted" && Boolean(form.paymentId)));
   const selectedCodes = new Set((form?.subjects || []).map((s) => s.code));
 
   return {
@@ -235,7 +240,10 @@ export async function loadExamWorkspace() {
     hallTicket: (tickets || []).find((t) => t.status === "issued") || null,
     initialStatus: {
       form: submitted ? { ref: `EXF-${String(form._id).slice(-6).toUpperCase()}`, codes: [...selectedCodes] } : null,
-      fee: paidFee ? { receipt: form.paymentId ? `PAY-${String(form.paymentId).slice(-6).toUpperCase()}` : "Paid", paidOn: form.submittedAt ? new Date(form.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "", method: "Online" } : null,
+      fee: paidFee ? { receipt: form.paymentId ? `PAY-${String(form.paymentId).slice(-6).toUpperCase()}` : "Paid", paidOn: form.submittedAt ? new Date(form.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "", method: "Online", paymentId: form.paymentId || null } : null,
+      approved, // the exam office approved the form: the fee can be paid
+      // Unpaid admission fee installments lock the exam form of the last semester of the year.
+      feeBlock: (exam?.reasons || []).find((r) => r.code === "ADMISSION_FEE_PENDING")?.message || null,
       rejected: form?.status === "rejected" ? { note: form.decisionNote || "" } : null,
       abc: profile?.abcId || null,
       photo: profile?.hasPhoto ? { url: "", name: "Photo on file", size: 0 } : null,
@@ -264,17 +272,41 @@ export async function payExamFormFee(workspace) {
 // ---------------------------------------------------------------- Payments workspace
 const PURPOSE_TITLE = { admission: "Admission fee", exam: "Examination fee" };
 
+const paymentTitle = (p) => `${PURPOSE_TITLE[p.purpose] || "Payment"}${p.installmentNumber ? ` — installment ${p.installmentNumber} of ${p.installmentCount}` : ""}`;
+
 export async function loadPaymentsWorkspace() {
-  const [overview, payments, forms, eligibility, awaitingFee] = await Promise.all([
+  const [overview, payments, forms, eligibility, awaitingFee, myFee] = await Promise.all([
     fetchStudentOverview(),
     listMyPayments(),
     safe(fetchExamForms(), []),
     safe(fetchExamEligibility(), []),
     isApplicantMode() ? safe(findApplicationAwaitingFee(), null) : null,
+    safe(fetchMyInstallments(), null),
   ]);
   const exams = new Map((Array.isArray(eligibility) ? eligibility : eligibility?.exams || []).map((e) => [String(e._id), e]));
   const paid = (payments || []).filter((p) => p.status === "paid");
   const admissionPayment = paid.find((p) => p.purpose === "admission");
+  // The admission fee with its installments (amounts in rupees), for the Pay Admission Fee page.
+  const installment = myFee
+    ? {
+        ...myFee,
+        total: rupees(myFee.feeAmountPaise),
+        paid: rupees(myFee.paidPaise),
+        balance: rupees(myFee.balancePaise),
+        plan: myFee.plan ? { ...myFee.plan, installments: myFee.plan.installments.map((i) => ({ ...i, amount: rupees(i.amountPaise) })) } : null,
+      }
+    : null;
+  const nextPart = installment?.plan?.installments.find((i) => i.status === "due");
+  const planned = installment?.plan
+    ? {
+        status: nextPart ? "due" : "paid",
+        title: `Admission fee · ${installment.programName || overview.program?.name || ""}`,
+        // Only the first installment has a last date; the others are due before the year's last examination form.
+        lastDate: nextPart?.number === 1 ? day(myFee.feeDueAt) : "",
+        items: nextPart ? [[`Admission fee — installment ${nextPart.number} of ${installment.plan.count}`, nextPart.amount]] : [["Admission fee (all heads)", installment.total]],
+        installment,
+      }
+    : null;
   // An applicant whose form is approved pays the admission fee here; the amount is the one fixed at approval.
   const admissionDue = !admissionPayment && awaitingFee
     ? { status: "due", title: `Admission fee · ${awaitingFee.program?.name || overview.program?.name || ""}`, lastDate: day(awaitingFee.feeDueAt) || day(new Date()), items: [["Admission fee (all heads)", rupees(awaitingFee.feeAmountPaise)]] }
@@ -292,15 +324,15 @@ export async function loadPaymentsWorkspace() {
         const exam = exams.get(String(f.examId));
         return { id: String(f._id), label: `Examination fee — ${exam?.name || `form ${String(f._id).slice(-6)}`}`, amount: rupees(f.feeAmountPaise), due: day(exam?.formClosesAt) || day(new Date()) };
       }),
-    admission: admissionDue || (admissionPayment
+    admission: planned || (admissionDue && { ...admissionDue, installment }) || (admissionPayment
       ? { status: "paid", title: `Admission fee · ${overview.program?.name || ""}`, lastDate: day(admissionPayment.paidAt), items: [["Admission fee (all heads)", rupees(admissionPayment.amountPaise)]] }
       : { status: "locked", title: `Admission fee · ${overview.program?.name || ""}`, lastDate: "", items: [] }),
     payments: paid.map((p) => ({
       id: p._id,
       no: p.receiptNumber || `PAY-${String(p._id).slice(-6).toUpperCase()}`,
       date: p.paidAt || p.createdAt,
-      title: PURPOSE_TITLE[p.purpose] || "Payment",
-      items: [{ label: PURPOSE_TITLE[p.purpose] || "Payment", amount: rupees(p.amountPaise) }],
+      title: paymentTitle(p),
+      items: [{ label: paymentTitle(p), amount: rupees(p.amountPaise) }],
       total: rupees(p.amountPaise),
       mode: p.method || "Online",
       txn: p.gatewayPaymentId || "—",
@@ -312,6 +344,9 @@ export async function loadPaymentsWorkspace() {
 /** Pays the selected examination dues one by one through the payment gateway (test mode unless configured). */
 export async function payStudentDues({ type, paidIds = [] }) {
   if (type === "admission") {
+    // With an installment plan the server takes the next unpaid installment.
+    const myFee = await safe(fetchMyInstallments(), null);
+    if (myFee?.plan) return payFee({ purpose: "admission", applicationId: myFee.applicationId }, "Admission fee installment");
     // The applicant's approved application; the server takes the amount fixed at approval.
     const app = await findApplicationAwaitingFee();
     if (!app) throw new Error("There is no admission fee to pay right now.");
@@ -322,7 +357,8 @@ export async function payStudentDues({ type, paidIds = [] }) {
   for (const examFormId of paidIds) {
     results.push(await payFee({ purpose: "exam", examFormId }, "Examination fee"));
   }
-  return results[results.length - 1] || null;
+  // Each examination form has its own payment, so it also has its own receipt.
+  return results.length ? { ...results[results.length - 1], paymentIds: results.map((r) => r.paymentId) } : null;
 }
 
 // ---------------------------------------------------------------- Admission (the student's own, completed admission)
@@ -331,12 +367,16 @@ export async function loadAdmissionWorkspace() {
   if (isApplicantMode()) return loadApplicantAdmission();
   const [overview, profile] = await Promise.all([fetchStudentOverview(), safe(fetchMyProfile(), {})]);
   const s = overview.student || {};
+  // After admission the form stays available: the same application, with its number, answers and PDF.
+  const admitted = s.applicationId ? await safe(loadApplicantAdmission(String(s.applicationId)), null) : null;
+  if (admitted) return { ...admitted, academicYear: overview.admissionYear?.label || admitted.academicYear };
   return {
     student: { name: overview.user?.fullName || profile.personal?.fullName || "Student" },
     academicYear: overview.admissionYear?.label || "",
     // A student record exists only after admission is confirmed, so the tracker shows the last stage.
     application: s.applicationId
       ? {
+          id: String(s.applicationId),
           ref: s.enrollmentNumber || String(s.applicationId).slice(-8).toUpperCase(),
           submittedOn: s.admittedAt || new Date().toISOString(),
           updatedOn: null,

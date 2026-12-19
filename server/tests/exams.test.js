@@ -142,13 +142,15 @@ describe('ticking subjects', () => {
   });
 });
 
-describe('continue to payment', () => {
-  test('fixes the flat fee and waits for payment', async () => {
+describe('submit for approval (Continue)', () => {
+  test('fixes the flat fee and sends the form to the exam office for approval, before any payment', async () => {
     const f = await startForm();
     await f.selectSubjects([subjects[0]._id]);
     await f.continueToPayment();
-    expect(f).toMatchObject({ status: 'pendingPayment', feeAmountPaise: 80000 });
+    expect(f).toMatchObject({ status: 'submitted', feeAmountPaise: 80000 });
     expect(f.feeStructureId).toEqual(fee._id);
+    expect(f.submittedAt).toBeInstanceOf(Date);
+    expect(f.paymentId).toBeUndefined();
   });
   test('needs a subject, an open exam and a fee', async () => {
     const f = await startForm();
@@ -160,31 +162,58 @@ describe('continue to payment', () => {
     exam.status = 'closed';
     await expect(f.continueToPayment()).rejects.toMatchObject({ statusCode: 409 });
   });
-  test('a zero fee submits the form without a payment', async () => {
+  test('a zero fee form is sent for approval too, and approving it completes it (nothing to pay)', async () => {
     fee.amountPaise = 0;
     const f = await startForm();
     await f.selectSubjects([subjects[0]._id]);
     await f.continueToPayment();
     expect(f.status).toBe('submitted');
     expect(f.submittedAt).toBeInstanceOf(Date);
+    const done = await ExamForm.decide(f._id, { approve: true, decidedByUserId: id() });
+    expect(done.status).toBe('approved');
+  });
+  test('a rejected form, corrected, goes back for approval with the old decision cleared', async () => {
+    const f = await startForm();
+    await f.selectSubjects([subjects[0]._id]);
+    await f.continueToPayment();
+    await ExamForm.decide(f._id, { approve: false, decidedByUserId: id(), note: 'Wrong subjects' });
+    expect(f.status).toBe('rejected');
+    await f.selectSubjects([subjects[1]._id]);
+    await f.continueToPayment();
+    expect(f).toMatchObject({ status: 'submitted', decidedByUserId: null, decisionNote: undefined });
   });
 });
 
-describe('payment and approval', () => {
-  async function pending() {
+describe('approval, then payment', () => {
+  async function submitted() {
     const f = await startForm();
     await f.selectSubjects([subjects[0]._id]);
     await f.continueToPayment();
     payments.current = { _id: id(), status: 'paid', purpose: 'exam', examFormId: f._id, amountPaise: 80000 };
     return f;
   }
-  test('a matching paid payment submits the form; calling again changes nothing', async () => {
+  async function pending() {
+    const f = await submitted();
+    await ExamForm.decide(f._id, { approve: true, decidedByUserId: id() });
+    return f;
+  }
+  test('the fee cannot be paid before the exam office approves the form', async () => {
+    const f = await submitted();
+    await expect(f.markPaid(payments.current._id)).rejects.toMatchObject({ statusCode: 409 });
+    expect(f.status).toBe('submitted');
+  });
+  test('approving a form with a fee makes it wait for payment; the student can no longer change it', async () => {
+    const f = await pending();
+    expect(f.status).toBe('pendingPayment');
+    await expect(f.selectSubjects([subjects[1]._id])).rejects.toMatchObject({ statusCode: 409 });
+  });
+  test('after approval, a matching paid payment completes the form; calling again changes nothing', async () => {
     const f = await pending();
     const done = await f.markPaid(payments.current._id);
-    expect(done.status).toBe('submitted');
+    expect(done.status).toBe('approved');
     expect(String(done.paymentId)).toBe(String(payments.current._id));
     const again = await done.markPaid(payments.current._id);
-    expect(again.status).toBe('submitted');
+    expect(again.status).toBe('approved');
   });
   test.each([
     ['unpaid', { status: 'created' }],
@@ -202,13 +231,14 @@ describe('payment and approval', () => {
     await expect(f.markPaid(id())).rejects.toMatchObject({ statusCode: 409 });
   });
   test('Examination Admin approves or rejects only submitted forms; rejecting needs a reason', async () => {
-    const f = await pending();
+    const draft = await startForm();
     const admin = id();
-    await expect(ExamForm.decide(f._id, { approve: true, decidedByUserId: admin })).rejects.toMatchObject({ statusCode: 409 }); // not submitted yet
-    await f.markPaid(payments.current._id);
-    await expect(ExamForm.decide(f._id, { approve: false, decidedByUserId: admin })).rejects.toMatchObject({ statusCode: 400 });
-    const done = await ExamForm.decide(f._id, { approve: true, decidedByUserId: admin });
-    expect(done).toMatchObject({ status: 'approved', decidedByUserId: admin });
-    await expect(ExamForm.decide(f._id, { approve: false, decidedByUserId: admin, note: 'x' })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(ExamForm.decide(draft._id, { approve: true, decidedByUserId: admin })).rejects.toMatchObject({ statusCode: 409 }); // not submitted yet
+    await draft.selectSubjects([subjects[0]._id]);
+    await draft.continueToPayment();
+    await expect(ExamForm.decide(draft._id, { approve: false, decidedByUserId: admin })).rejects.toMatchObject({ statusCode: 400 });
+    const done = await ExamForm.decide(draft._id, { approve: true, decidedByUserId: admin });
+    expect(done).toMatchObject({ status: 'pendingPayment', decidedByUserId: admin });
+    await expect(ExamForm.decide(draft._id, { approve: false, decidedByUserId: admin, note: 'x' })).rejects.toMatchObject({ statusCode: 409 });
   });
 });

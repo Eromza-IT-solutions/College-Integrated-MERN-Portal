@@ -30,6 +30,8 @@ export const updateEnquiry = async (id, body) => dataOf(await http.patch(`/enqui
 export const listManagedEnquiryContacts = async () => dataOf(await http.get("/enquiry-contacts/manage"));
 export const createEnquiryContact = async (body) => dataOf(await http.post("/enquiry-contacts", body));
 export const updateEnquiryContact = async (id, body) => dataOf(await http.patch(`/enquiry-contacts/${id}`, body));
+/** Removes the row for good (Deactivate only hides it). */
+export const deleteEnquiryContact = async (id) => dataOf(await http.delete(`/enquiry-contacts/${id}`));
 
 // services/http.js rejects with new Error(message, { cause: axiosError }).
 const apiError = (err) => (err?.cause ?? err)?.response?.data?.error;

@@ -9,7 +9,7 @@ import admissionRoutes from '../src/modules/admission/admission.routes.js';
 import reportsRoutes from '../src/modules/reports/reports.routes.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { buildPdf, pdfFilename } from '../src/utils/pdf.js';
-import { receiptPdf, examFormPdf, resultPdf, applicationPdf, reportPdf } from '../src/utils/pdfDocuments.js';
+import { examFormPdf, resultPdf, applicationPdf, reportPdf } from '../src/utils/pdfDocuments.js';
 import { prepareDatabase, appFor, buildWorld } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
@@ -67,12 +67,7 @@ describe('PDF document builders', () => {
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
   });
 
-  test('receipt, exam form, result and application builders include their data', () => {
-    const receipt = receiptPdf({ receiptNumber: 'RCPT-1', amountPaise: 12345, payerName: 'Test Payer', purpose: 'admission' });
-    expect(receipt.toString('latin1')).toContain('RCPT-1');
-    expect(receipt.toString('latin1')).toContain('INR 123.45');
-    expect(receipt.toString('latin1')).toContain(SAMPLE_NOTICE);
-
+  test('exam form, result and application builders include their data', () => {
     const form = examFormPdf(w.examForm);
     expect(form.toString('latin1')).toContain('EN001');
     expect(form.toString('latin1')).toContain('CS101');

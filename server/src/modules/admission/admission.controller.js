@@ -56,6 +56,10 @@ const feeSummary = asyncHandler(async (req, res) => {
   ok(req, res, await service.feeSummary(req, query));
 });
 
+const feeSubjects = asyncHandler(async (req, res) => {
+  ok(req, res, await service.feeSubjects(parse(subjectsQuery, req.query)));
+});
+
 const addFeeStructure = asyncHandler(async (req, res) => {
   const body = parse(feeStructureBody, req.body);
   ok(req, res, await service.addFeeStructure(req, body), 201);
@@ -202,6 +206,7 @@ export {
   list,
   stats,
   feeSummary,
+  feeSubjects,
   addFeeStructure,
   get,
   getPdf,

@@ -482,7 +482,7 @@ export function listToppers(query) {
   if (query.isActive !== undefined) filter.isActive = query.isActive;
   if (query.stream) filter.stream = query.stream;
   if (query.departmentId) filter.departmentId = query.departmentId;
-  return list(Topper, filter, query, ['name', 'course', 'rank', 'award'], { displayOrder: 1, academicYear: -1, year: -1, name: 1 });
+  return list(Topper, filter, query, ['name', 'subName', 'course', 'rank', 'award'], { displayOrder: 1, academicYear: -1, year: -1, name: 1 });
 }
 
 /** A department topper inherits its stream from the department it belongs to. */
@@ -511,7 +511,7 @@ export async function updateTopper(id, body) {
     topper.stream = body.stream || null;
   }
 
-  for (const key of ['name', 'course', 'rank', 'marks', 'year', 'academicYear', 'semester', 'award', 'imageUrl', 'displayOrder', 'isActive']) {
+  for (const key of ['name', 'subName', 'course', 'rank', 'marks', 'year', 'academicYear', 'semester', 'award', 'imageUrl', 'displayOrder', 'isActive']) {
     if (body[key] !== undefined) topper[key] = body[key];
   }
   await topper.save();
@@ -585,6 +585,7 @@ export async function updateFeeStructure(id, body) {
         feesCategory: next.feesCategory,
         heads: next.heads || [],
         amountPaise: next.amountPaise,
+        unlistedSubjectIds: fee.unlistedSubjectIds,
         classLabel: next.classLabel,
         feeGroup: next.feeGroup,
         label: next.label,

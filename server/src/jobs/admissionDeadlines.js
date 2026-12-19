@@ -12,6 +12,7 @@ async function runAdmissionDeadlineJob({ now = new Date() } = {}) {
   const unpaid = await Application.find({
     status: APPLICATION_STATUS.APPROVED,
     feeDueAt: { $lt: now },
+    installmentRequestedAt: null, // on hold while the office decides an installment request
   })
     .select('_id applicationNumber')
     .lean();

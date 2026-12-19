@@ -36,6 +36,7 @@ import {
   loadExamWorkspace, loadPaymentsWorkspace, loadAdmissionWorkspace, submitExamFormSelection, payExamFormFee,
   saveMyAbcId, uploadMyPhoto, requestRevaluation, payStudentDues,
 } from "../../services/studentPortalApi";
+import { requestInstallments } from "../../services/installmentsApi";
 import { setApplicantMode } from "../../services/studentApi";
 import { saveApplicantApplication, saveApplicantDraft } from "../../services/admissionFormApi";
 import { PaymentsProvider } from "./payments/PaymentsShared";
@@ -96,6 +97,7 @@ export default function StudentLayout() {
   brochures={[]}
   miscCatalogue={[]}
   collegeReceipts={[]}
+  onRequestInstallments={(body) => requestInstallments(body).then(() => payWs.refresh())}
   onPay={(payment) => payStudentDues(payment).then((paid) => { reloadMoney(); return paid; })}
   onNavigate={(id) =>
     setActivePage(
@@ -165,6 +167,7 @@ export default function StudentLayout() {
       id === "fee" ? "examinations/form-fee-payment" :
       id === "abc" ? "examinations/abc-id" :
       id === "photo" ? "examinations/upload-student-photo" :
+      id === "admissionFee" ? "payments/pay-admission-fee" :
       id === "reval" ? "examinations/revaluation-form" :
       "examinations/dashboard"
     )

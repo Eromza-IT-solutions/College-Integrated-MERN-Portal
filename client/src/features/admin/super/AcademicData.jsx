@@ -10,6 +10,7 @@ import {
   BookOpen,
   Layers,
   Inbox,
+  GraduationCap,
 } from "lucide-react";
 import {
   CATEGORIES, LEVELS,
@@ -475,9 +476,11 @@ function EditorModal({ tab, parentOptions, item, existingCodes, onSave, onClose 
 
 /* ---------------------------------- page --------------------------------- */
 
-export default function AcademicData() {
+// "website" gives the page the Website Admin look (banner, stat cards, search card); the data and actions are the same.
+export default function AcademicData({ website = false }) {
   const [data, setData] = useState({ departments: [], courses: [], subjects: [] });
   const [totals, setTotals] = useState({ subjects: 0 }); // the subjects list is long, so only a page of it is loaded
+  const [overall, setOverall] = useState(null); // full counts for the stat cards; a search does not change them
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const dataRef = useRef(data);
@@ -518,6 +521,12 @@ export default function AcademicData() {
           subjects: s.rows.map((x) => mapSubject(x, courseById)),
         });
         setTotals({ subjects: s.meta?.total ?? s.rows.length });
+        setOverall({
+          departments: d.meta?.total ?? d.rows.length,
+          activeDepartments: d.rows.filter((x) => x.isActive).length,
+          courses: p.meta?.total ?? p.rows.length,
+          subjects: s.meta?.total ?? s.rows.length,
+        });
       } catch (err) {
         if (alive) setLoadError(err.message);
       } finally {
@@ -667,10 +676,95 @@ export default function AcademicData() {
     .filter((r) => r.id !== modal?.item?.id)
     .map((r) => r.code.toUpperCase());
 
+  const stats = [
+    { title: "Departments", value: overall?.departments, icon: Building2, color: "bg-purple-50 text-purple-700" },
+    { title: "Active Departments", value: overall?.activeDepartments, icon: CheckCircle2, color: "bg-green-50 text-green-700" },
+    { title: "Courses", value: overall?.courses, icon: GraduationCap, color: "bg-amber-50 text-amber-700" },
+    { title: "Subjects", value: overall?.subjects, icon: Layers, color: "bg-blue-50 text-blue-700" },
+  ];
+
+  const filters = (
+    <div className={`flex flex-wrap items-center gap-3 ${
+        website ? "rounded-2xl border border-gray-100 bg-white p-4 shadow-sm" : "border-t border-slate-100 px-6 py-4"
+      }`}>
+      <div className="relative min-w-[240px] flex-1">
+        <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Search ${tab.label.toLowerCase()}`}
+          className="w-full rounded-lg border border-slate-200 bg-slate-50/60 py-2.5 pl-10 pr-9 text-sm outline-none transition placeholder:text-slate-400 focus:border-[#a3203c] focus:bg-white focus:ring-4 focus:ring-rose-100"
+        />
+        {query && (
+          <button
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      <div className="flex rounded-lg bg-slate-100 p-1">
+        {["all", "active", "inactive"].map((f) => (
+          <button
+            key={f}
+            onClick={() => setStatusFilter(f)}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition ${
+              statusFilter === f ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {f} <span className="ml-0.5 text-slate-400">{counts[f]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="px-6 pb-10">
+    <div className={website ? "w-full space-y-6 pb-8" : "px-6 pb-10"}>
+      {website && (
+        <>
+          {/* Page Header */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#142B50] via-[#243E65] to-[#7D0015] p-6 text-white shadow-lg md:flex-row md:items-center">
+            <div>
+              <p className="mb-2 text-sm font-medium text-white/70">WEBSITE MANAGEMENT / ACADEMICS</p>
+              <h1 className="text-2xl font-bold md:text-3xl">Academic Records</h1>
+              <p className="mt-2 max-w-xl text-sm text-white/75">
+                Manage the departments, courses and subjects that the college website and portals use.
+              </p>
+            </div>
+            <button
+              onClick={() => setModal({})}
+              className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#142B50] shadow transition hover:bg-gray-100"
+            >
+              <Plus size={19} />
+              Add {tab.singular}
+            </button>
+          </div>
+
+          {/* Statistics */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {stats.map(({ title, value, icon: Icon, color }) => (
+              <div key={title} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">{title}</p>
+                    <h2 className="mt-2 text-3xl font-bold text-[#142B50]">{value ?? "–"}</h2>
+                  </div>
+                  <div className={`rounded-xl p-3 ${color}`}>
+                    <Icon size={24} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       {/* ------------------------------- tabs ------------------------------- */}
-      <div className="relative mb-6 flex gap-2 border-b border-slate-200">
+      <div className={`relative flex gap-2 border-b border-slate-200 ${website ? "overflow-x-auto overflow-y-hidden" : "mb-6"}`}>
         {TABS.map((t) => {
           const Icon = t.icon;
           const on = t.key === activeKey;
@@ -701,6 +795,8 @@ export default function AcademicData() {
         />
       </div>
 
+      {website && filters}
+
       {/* ------------------------------- card ------------------------------- */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
         {/* card header */}
@@ -716,51 +812,19 @@ export default function AcademicData() {
             </p>
             {loadError && <p role="alert" className="mt-1 text-xs text-rose-600">{loadError}</p>}
           </div>
-          <button
-            onClick={() => setModal({})}
-            style={{ backgroundColor: ACCENT }}
-            className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[.98]"
-          >
-            <Plus size={16} />
-            Add {tab.singular}
-          </button>
+          {!website && (
+            <button
+              onClick={() => setModal({})}
+              style={{ backgroundColor: ACCENT }}
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[.98]"
+            >
+              <Plus size={16} />
+              Add {tab.singular}
+            </button>
+          )}
         </div>
 
-        {/* search + filters */}
-        <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-6 py-4">
-          <div className="relative min-w-[240px] flex-1">
-            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Search ${tab.label.toLowerCase()}`}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/60 py-2.5 pl-10 pr-9 text-sm outline-none transition placeholder:text-slate-400 focus:border-[#a3203c] focus:bg-white focus:ring-4 focus:ring-rose-100"
-            />
-            {query && (
-              <button
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          <div className="flex rounded-lg bg-slate-100 p-1">
-            {["all", "active", "inactive"].map((f) => (
-              <button
-                key={f}
-                onClick={() => setStatusFilter(f)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition ${
-                  statusFilter === f ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {f} <span className="ml-0.5 text-slate-400">{counts[f]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        {!website && filters}
 
         {/* table */}
         <div className="overflow-x-auto">
