@@ -30,6 +30,8 @@ const feeStructureSchema = new mongoose.Schema(
       min: [0, 'Amount cannot be negative'],
       validate: { validator: Number.isInteger, message: 'Amount must be a whole number of paise' },
     },
+    // Admission fees: subjects of the class that were left unticked when the fee was added, so they are not listed under it.
+    unlistedSubjectIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Subject' }], default: [] },
     classLabel: { type: String, trim: true }, // the name on the fee sheet, for example "F.Y. B.A."
     feeGroup: { type: String, trim: true }, // the fee sheet column group this row came from
     label: { type: String, trim: true, default: '' }, // for example "SAMPLE" for demo data

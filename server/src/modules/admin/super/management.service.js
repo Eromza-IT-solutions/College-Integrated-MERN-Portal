@@ -585,6 +585,7 @@ export async function updateFeeStructure(id, body) {
         feesCategory: next.feesCategory,
         heads: next.heads || [],
         amountPaise: next.amountPaise,
+        unlistedSubjectIds: fee.unlistedSubjectIds,
         classLabel: next.classLabel,
         feeGroup: next.feeGroup,
         label: next.label,

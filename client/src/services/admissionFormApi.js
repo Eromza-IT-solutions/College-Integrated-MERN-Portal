@@ -239,12 +239,13 @@ function workspaceApplication(app, values) {
 /**
  * Everything the Admission pages need for an applicant: the class list, the academic year,
  * the submitted application (or null) and the draft values of an application not submitted yet.
+ * A student passes the id of the application they were admitted with; an applicant gets their latest one.
  */
-export async function loadApplicantAdmission() {
+export async function loadApplicantAdmission(applicationId) {
   const [{ academicYear }, me, list] = await Promise.all([
     loadAdmissionOptions(),
     http.get("/auth/me").then(dataOf),
-    http.get("/admissions/applications", { params: { limit: 1 } }).then(dataOf),
+    applicationId ? [{ id: applicationId }] : http.get("/admissions/applications", { params: { limit: 1 } }).then(dataOf),
   ]);
   const user = me?.user || me || {};
   const latest = (list || [])[0] || null;

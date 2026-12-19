@@ -56,6 +56,7 @@ export const navigationByRole = Object.freeze({
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard },
     { label: "Applications", to: "/admission-admin/applications", icon: ClipboardList },
     { label: "Fees & Payments", to: "/admission-admin/fees", icon: Wallet },
+    { label: "Installment Approval", to: "/admission-admin/installments", icon: CalendarClock },
   ],
  examAdmin: [
   { label: "Dashboard", to: "/exam-admin/dashboard", icon: LayoutDashboard },

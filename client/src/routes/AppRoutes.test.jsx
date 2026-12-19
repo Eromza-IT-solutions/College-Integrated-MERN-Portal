@@ -57,6 +57,16 @@ describe("admin role routes", () => {
     await expectPageHeading("Manage Applications");
   });
 
+  it("opens the admission fee page straight from a link (used in the installment emails)", async () => {
+    renderRoute("student", "/student/payments/pay-admission-fee");
+    await expectPageHeading("Pay Admission Fee");
+  });
+
+  it("renders the installment approval route", async () => {
+    renderRoute("admissionAdmin", "/admission-admin/installments");
+    await expectPageHeading("Installment Approval");
+  });
+
   it("renders examination marks route", async () => {
     renderRoute("examAdmin", "/exam-admin/marks");
     await expectPageHeading("Marks & Results");

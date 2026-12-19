@@ -80,6 +80,9 @@ function summary(application, extras = {}) {
   };
 }
 
+/** The Registration ID printed on the admission form (see utils/admissionPdf.js). */
+const registrationIdOf = (applicationId) => String(applicationId).slice(-12).toUpperCase();
+
 function detail(application) {
   const data = application.toObject ? application.toObject() : { ...application };
   // Only the last four digits ever leave the server (for the printed form). New rows store just those digits;
@@ -105,4 +108,4 @@ function documentView(document) {
   return data;
 }
 
-export { ok, paged, skipOf, both, clean, summary, detail, documentView };
+export { registrationIdOf, ok, paged, skipOf, both, clean, summary, detail, documentView };

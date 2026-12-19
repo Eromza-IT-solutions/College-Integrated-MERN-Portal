@@ -4,6 +4,7 @@ import AppError from '../../utils/AppError.js';
 import { requirePermission } from '../../middleware/requirePermission.js';
 import { DOCUMENT_RULES } from '../../utils/constants.js';
 import * as controller from './admission.controller.js';
+import * as installments from './installments.controller.js';
 
 const router = express.Router();
 const upload = multer({
@@ -30,7 +31,14 @@ router.get('/document-rules', requirePermission('applications', 'view'), control
 // Dashboard counts and fee money for the admission office (all-scope roles only; checked in the service).
 router.get('/stats', requirePermission('applications', 'view'), controller.stats);
 router.get('/fees/summary', requirePermission('admissionPayments', 'view'), controller.feeSummary);
+router.get('/fees/subjects', requirePermission('admissionFees', 'create'), controller.feeSubjects);
 router.post('/fees/structures', requirePermission('admissionFees', 'create'), controller.addFeeStructure);
+
+// Paying the admission fee in installments: the applicant asks, the Admission Admin decides.
+router.get('/installments/me', requirePermission('admissionPayments', 'view'), installments.mine);
+router.post('/installments/requests', requirePermission('admissionPayments', 'create'), installments.request);
+router.get('/installments/requests', requirePermission('admissionPayments', 'view'), installments.list);
+router.post('/installments/requests/:id/decision', requirePermission('applications', 'approve'), installments.decide);
 
 router.get('/applications/overdue', requirePermission('applications', 'view'), controller.overdue);
 router.get('/applications/export', requirePermission('applications', 'export'), controller.exportApplications);

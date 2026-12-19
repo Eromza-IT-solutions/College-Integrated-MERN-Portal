@@ -97,3 +97,13 @@ it("a student without a backlog sees no backlog heading", () => {
   show([REGULAR]);
   expect(screen.queryByText("Backlog papers")).toBeNull();
 });
+
+it("is locked while admission fee installments are unpaid, and leads to the fee page", () => {
+  const go = vi.fn();
+  ctx.value = { exam: { _id: "exam-1" }, exams: [], status: { form: null, fee: null, rejected: null, feeBlock: "₹6,666 of your admission fee is still unpaid." }, deadlines: { form: "2026-12-27" }, go, actions: {} };
+  render(<ExamForm />);
+  expect(screen.getByText(/₹6,666 of your admission fee/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /submit examination form/i })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /pay admission fee/i }));
+  expect(go).toHaveBeenCalledWith("admissionFee");
+});

@@ -1,4 +1,5 @@
 import AppError from '../../utils/AppError.js';
+import Application from '../../models/Application.js';
 import Exam from '../../models/Exam.js';
 import ExamForm from '../../models/ExamForm.js';
 import Program from '../../models/Program.js';
@@ -14,6 +15,7 @@ import { auditSafe } from '../../services/auditService.js';
 import { EXAM_FORM_STATUS, EXAM_STATUS } from '../../utils/constants.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from '../academics/academics.helpers.js';
 import { checkEligibility } from './eligibility.js';
+import { examFeeBlock } from '../../utils/installments.js';
 import { notify } from '../../services/notificationService.js';
 import { announceExam, examNoticeKind } from '../../services/examNotices.js';
 import Student from '../../models/Student.js';
@@ -209,6 +211,9 @@ async function examEligibility(req) {
   const offered = exams.length
     ? await ExamForm.offeredFor({ studentId: student._id, programId: student.programId, semester: student.currentSemester })
     : [];
+  const application = exams.length
+    ? await Application.findById(student.applicationId).select('feeAmountPaise installmentPlan yearOfStudy').lean()
+    : null;
 
   return {
     student: {
@@ -224,7 +229,7 @@ async function examEligibility(req) {
       formOpensAt: exam.formOpensAt,
       formClosesAt: exam.formClosesAt,
       schedule: exam.schedule || [], // paper dates/rooms, shown on the student's examination pages
-      ...checkEligibility(student, exam, now),
+      ...checkEligibility(student, exam, now, byExam.has(String(exam._id)) ? null : examFeeBlock(application, exam.semester)),
       offered,
       form: byExam.get(String(exam._id)) || null,
     })),

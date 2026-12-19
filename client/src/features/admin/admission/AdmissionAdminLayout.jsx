@@ -12,6 +12,7 @@ function AdmissionAdminLayout() {
     { label: "Dashboard", to: "/admission-admin/dashboard" },
     { label: "Manage Applications", to: "/admission-admin/applications" },
     { label: "Fees & Payments", to: "/admission-admin/fees" },
+    { label: "Installment Approval", to: "/admission-admin/installments" },
   ];
 
   return (

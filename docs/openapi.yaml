@@ -461,12 +461,30 @@ paths:
       summary: Admission fee money per program (needs admissionPayments.view with "all" scope)
       description: >-
         Fee-sheet starting amount per program (FeeStructure), fees fixed on approved applications, money collected from
-        paid payments, fees still due, and refund totals. Every amount is worked out on the server. Each program also lists
-        the names of its active subjects.
+        paid payments, fees still due, and refund totals. Every amount is worked out on the server. Every active program is
+        listed with the names of its active subjects and yearFees, its regular fee (P.N.G., PAYING) per year of study
+        (amountPaise null = not set).
       parameters:
         - name: academicYearId
           in: query
           schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/fees/subjects:
+    get:
+      tags: [Admissions]
+      summary: Subjects to choose from when a fee is added to a class (needs admissionFees.create)
+      description: >-
+        The active subjects of the class in the two semesters of the year: id, code, name, semester and category.
+      parameters:
+        - name: programId
+          in: query
+          required: true
+          schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        - name: yearOfStudy
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 1 }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
@@ -491,6 +509,10 @@ paths:
                 divisionType: { type: string }
                 feesCategory: { type: string }
                 amountPaise: { type: integer, minimum: 0 }
+                subjectIds:
+                  type: array
+                  description: The ticked subjects of this class (from /admissions/fees/subjects); empty = all of them
+                  items: { type: string }
                 subjects:
                   type: array
                   items:
@@ -503,6 +525,62 @@ paths:
                       category: { type: string }
       responses:
         '201': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/installments/me:
+    get:
+      tags: [Admissions]
+      summary: The caller's admission fee, its installment plan and latest installment request (null without a payable application)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/installments/requests:
+    get:
+      tags: [Admissions]
+      summary: List installment requests with counts per status (admission office)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [requested, approved, rejected, closed] }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Admissions]
+      summary: Ask to pay the approved admission fee in installments (own application)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicationId, installments, subject, message]
+              properties:
+                applicationId: { type: string }
+                installments: { type: integer, minimum: 2, maximum: 6 }
+                subject: { type: string, maxLength: 150 }
+                message: { type: string, minLength: 20, maxLength: 2000 }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /admissions/installments/requests/{id}/decision:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Admissions]
+      summary: Approve or reject an installment request (needs applications.approve; a rejection needs a note)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: { type: boolean }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
   /admissions/applications/overdue:
     get:

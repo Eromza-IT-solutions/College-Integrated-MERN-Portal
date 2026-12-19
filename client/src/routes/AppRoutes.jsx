@@ -134,6 +134,9 @@ const Toppers = lazy(() => import("../features/admin/website/Toppers"));
 const Applications = lazy(
   () => import("../features/admin/admission/ManageApplications"),
 );
+const InstallmentApproval = lazy(
+  () => import("../features/admin/admission/InstallmentApproval"),
+);
 const FeesAndPayments = lazy(
   () => import("../features/admin/admission/FeesPayments"),
 );
@@ -278,6 +281,7 @@ const ROLE_PAGES = {
   admissionAdmin: {
     applications: Applications,
     fees: FeesAndPayments,
+    installments: InstallmentApproval,
   },
   examAdmin: {
     sessions: ExamSessions,
@@ -506,6 +510,8 @@ export default function AppRoutes() {
                   <Route path="status" element={<Navigate to="/admission-admin/applications" replace />} />
                 </>
               )}
+              {/* StudentLayout picks the page from the address. Emails link straight to the payment pages. */}
+              {role === "student" && <Route path="payments/*" element={null} />}
               {role === "teacher" && (
                 <Route
                   path="attendance/daily"

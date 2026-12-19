@@ -6,15 +6,17 @@ export const ELIGIBILITY = Object.freeze({
   NOT_PUBLISHED: 'NOT_PUBLISHED',
   NOT_OPEN_YET: 'NOT_OPEN_YET',
   FORM_CLOSED: 'FORM_CLOSED',
+  ADMISSION_FEE_PENDING: 'ADMISSION_FEE_PENDING',
 });
 
 /**
  * @param student { status, programId, currentSemester }
  * @param exam { status, programId, semester, formOpensAt, formClosesAt }
+ * @param feeBlock why unpaid admission fee installments stop this exam form (utils/installments.js examFeeBlock), or null
  * @returns { eligible: boolean, reasons: [{ code, message }] }
  * Same rules as Exam.isOpen() and ExamForm.start(), but it reports every reason instead of stopping at the first.
  */
-export function checkEligibility(student, exam, now = new Date()) {
+export function checkEligibility(student, exam, now = new Date(), feeBlock = null) {
   const reasons = [];
   const add = (code, message) => reasons.push({ code, message });
 
@@ -33,5 +35,6 @@ export function checkEligibility(student, exam, now = new Date()) {
   } else if (now > new Date(exam.formClosesAt)) {
     add(ELIGIBILITY.FORM_CLOSED, 'The last date for the exam form has passed.');
   }
+  if (feeBlock) add(ELIGIBILITY.ADMISSION_FEE_PENDING, feeBlock);
   return { eligible: reasons.length === 0, reasons };
 }

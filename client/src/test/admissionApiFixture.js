@@ -138,7 +138,7 @@ export const admissionFixtures = {
       expectedPaise: 9000000, collectedPaise: 4500000, duePaise: 4500000, dueCount: 1,
       paidCount: 1, createdCount: 1, failedCount: 0, refundsRequested: 0, refundsApproved: 0, refundedPaise: 0,
     },
-    programs: [{ programId: "prog-1", name: "Bachelor of Computer Applications", code: "BCA", subjects: ["C Programming", "Digital Electronics", "Mathematics", "Statistics", "Web Design", "Operating Systems"], feeFromPaise: 4500000, expectedPaise: 9000000, collectedPaise: 4500000 }],
+    programs: [{ programId: "prog-1", name: "Bachelor of Computer Applications", code: "BCA", subjects: ["C Programming", "Digital Electronics", "Mathematics", "Statistics", "Web Design", "Operating Systems"].map((name, i) => ({ code: `BCA10${i + 1}`, name })), feeFromPaise: 4500000, yearFees: [{ yearOfStudy: 1, amountPaise: 4500000 }, { yearOfStudy: 2, amountPaise: null }], expectedPaise: 9000000, collectedPaise: 4500000 }],
   },
   payments: [
     {
@@ -160,7 +160,11 @@ export function createAdmissionApiMock() {
     fetchAdmissionOptions: vi.fn(async () => f.options),
     fetchAdmissionStats: vi.fn(async () => f.stats),
     fetchAdmissionFeeSummary: vi.fn(async () => f.feeSummary),
-    fetchCourseSubjects: vi.fn(async ({ programId }) => (programId === "prog-1" ? ["C Programming"] : [])),
+    fetchCourseSubjects: vi.fn(async ({ programId }) => (programId === "prog-1" ? [
+      { id: "sub-1", code: "BCA101", name: "C Programming", semester: 1, category: "major" },
+      { id: "sub-2", code: "EVS101", name: "Environmental Studies", semester: 1, category: "vec" },
+      { id: "sub-3", code: "BCA201", name: "Data Structures", semester: 2, category: "major" },
+    ] : [])),
     addAdmissionFeeStructure: vi.fn(async () => ({ fee: { _id: "fee-new" }, subjects: [] })),
     fetchApplications: vi.fn(async () => page(f.applications)),
     fetchApplication: vi.fn(async () => f.applicationDetail),

@@ -508,7 +508,13 @@ describe('Application: admission workflow', () => {
     });
     test('no fee set is 409 and nothing changes', async () => {
       FeeStructure.findFor = async () => null;
-      await expect(app.approveForm({ byUserId: admin })).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('No admission fee') });
+      const findById = Program.findById;
+      Program.findById = () => q({ name: 'B.A. Arabic' });
+      try {
+        await expect(app.approveForm({ byUserId: admin })).rejects.toMatchObject({
+          statusCode: 409, code: 'ADMISSION_FEE_NOT_SET', message: expect.stringContaining('No admission fee is set for B.A. Arabic, Year 1, P.N.G., PAYING'),
+        });
+      } finally { Program.findById = findById; }
       expect(calls).toHaveLength(0);
     });
     test('fixes the fee amount and sets the due date 3 days ahead', async () => {
@@ -649,7 +655,7 @@ describe('Application: admission workflow', () => {
       Application.find = (f) => { finds.push(f); return { select: async () => [{ applicationNumber: 'APP-1' }] }; };
       const out = await Application.overdue({ now: NOW });
       expect(finds).toEqual([
-        { status: 'approved', feeDueAt: { $lt: NOW } },
+        { status: 'approved', feeDueAt: { $lt: NOW }, installmentRequestedAt: null },
         { status: 'feePaid', hardCopyDueAt: { $lt: NOW } },
       ]);
       expect(out.fee).toHaveLength(1);
@@ -659,7 +665,7 @@ describe('Application: admission workflow', () => {
       let seen;
       Application.updateMany = async (f, u) => { seen = { f, u }; return { modifiedCount: 4 }; };
       expect(await Application.cancelUnpaid({ now: NOW })).toBe(4);
-      expect(seen.f).toEqual({ status: 'approved', feeDueAt: { $lt: NOW } });
+      expect(seen.f).toEqual({ status: 'approved', feeDueAt: { $lt: NOW }, installmentRequestedAt: null });
       expect(seen.u.$set).toMatchObject({ status: 'cancelled', cancelledAt: NOW, cancelReason: 'Fee not paid within the due date' });
     });
   });

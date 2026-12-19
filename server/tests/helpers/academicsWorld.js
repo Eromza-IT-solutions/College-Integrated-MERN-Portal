@@ -96,7 +96,9 @@ async function buildWorld() {
     for (const sub of [subject1, subject2]) await Enrollment.create({ studentId: s._id, subjectId: sub._id, semester: 1, academicYearId: year._id });
   }
 
-  const today = todayAtCollege();
+  // Sunday has no lectures, so on a Sunday the tests use the Saturday before it.
+  const collegeDay = todayAtCollege();
+  const today = weekdayOf(collegeDay) === 7 ? shiftDate(collegeDay, -1) : collegeDay;
   const slot1 = await Timetable.addSlot({
     academicYearId: year._id, programId: progA._id, semester: 1, division: 'A', subjectId: subject1._id,
     teacherUserId: teacher1._id, dayOfWeek: weekdayOf(today), period: 1,

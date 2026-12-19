@@ -214,12 +214,15 @@ describe("Fees & Payments", () => {
     const course = await screen.findByRole("button", { name: /Bachelor of Computer Applications/ });
     expect(course).toHaveAttribute("aria-expanded", "false");
     expect(within(course).queryByText("BCA")).not.toBeInTheDocument();
-    expect(screen.queryByText("Operating Systems")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operating Systems/)).not.toBeInTheDocument();
+    // The fee of each year, and the years that still have none.
+    expect(within(course).getByText("Year 1: ₹45,000")).toBeInTheDocument();
+    expect(within(course).getByText("Year 2: Not set")).toBeInTheDocument();
     fireEvent.click(course);
     expect(course).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Operating Systems")).toBeInTheDocument();
+    expect(screen.getByText(/Operating Systems/).textContent).toBe("BCA106 - Operating Systems");
     fireEvent.click(course);
-    expect(screen.queryByText("Operating Systems")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operating Systems/)).not.toBeInTheDocument();
   });
 
   const dialog = () => within(screen.getByRole("dialog"));
@@ -233,7 +236,7 @@ describe("Fees & Payments", () => {
 
   it("a course without subjects needs one before its fee; both are then saved together", async () => {
     await openAddFee("prog-2");
-    expect(await dialog().findByText(/no subjects for this year yet/i)).toBeInTheDocument();
+    expect(await dialog().findByText(/no subjects in semester 1 yet/i)).toBeInTheDocument();
     fireEvent.click(dialog().getByRole("button", { name: /next/i }));
     expect(dialog().getByText(/add at least one subject first/i)).toBeInTheDocument();
     expect(dialog().queryByLabelText(/fee amount/i)).not.toBeInTheDocument();
@@ -249,16 +252,36 @@ describe("Fees & Payments", () => {
     fireEvent.change(dialog().getByLabelText(/fee amount/i), { target: { value: "5500.50" } });
     fireEvent.click(dialog().getByRole("button", { name: /save/i }));
     await waitFor(() => expect(api.addAdmissionFeeStructure).toHaveBeenCalledWith({
-      academicYearId: "year-1", programId: "prog-2", yearOfStudy: 1, divisionType: "P.N.G.", feesCategory: "PAYING", amountPaise: 550050,
+      academicYearId: "year-1", programId: "prog-2", yearOfStudy: 1, divisionType: "P.N.G.", feesCategory: "PAYING", amountPaise: 550050, subjectIds: [],
       subjects: [{ code: "MAR101", name: "Marathi Literature", semester: 1, category: "major" }],
     }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("lists the subjects of the course per semester with their codes, Major ones already ticked", async () => {
+    await openAddFee("prog-1");
+    expect(await dialog().findByRole("checkbox", { name: /BCA101 - C Programming/ })).toBeChecked();
+    expect(dialog().getAllByRole("checkbox")).toHaveLength(2); // semester 1 only
+    const optional = dialog().getByRole("checkbox", { name: /EVS101/ });
+    expect(optional).not.toBeChecked();
+    fireEvent.click(optional);
+    fireEvent.change(dialog().getByLabelText("Search subjects"), { target: { value: "evs" } });
+    expect(dialog().getAllByRole("checkbox")).toHaveLength(1);
+    fireEvent.change(dialog().getByLabelText("Search subjects"), { target: { value: "" } });
+    fireEvent.click(dialog().getByRole("button", { name: "Semester 2" }));
+    const second = dialog().getByRole("checkbox", { name: /BCA201/ });
+    expect(second).toBeChecked();
+    fireEvent.click(second);
+    fireEvent.click(dialog().getByRole("button", { name: /next/i }));
+    fireEvent.change(dialog().getByLabelText(/fee amount/i), { target: { value: "5000" } });
+    fireEvent.click(dialog().getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(api.addAdmissionFeeStructure).toHaveBeenCalledWith(expect.objectContaining({ programId: "prog-1", subjectIds: ["sub-1", "sub-2"], subjects: [] })));
+  });
+
   it("a course that has subjects goes on to the fee, and a refused fee keeps the form open with the reason", async () => {
     api.addAdmissionFeeStructure.mockRejectedValueOnce(new Error("This course already has a fee"));
     await openAddFee("prog-1");
-    expect(await dialog().findByText("C Programming")).toBeInTheDocument();
+    expect(await dialog().findByText("BCA101")).toBeInTheDocument();
     fireEvent.click(dialog().getByRole("button", { name: /next/i }));
     fireEvent.change(dialog().getByLabelText(/fee amount/i), { target: { value: "5000" } });
     fireEvent.click(dialog().getByRole("button", { name: /save/i }));

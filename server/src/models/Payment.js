@@ -18,6 +18,10 @@ const paymentSchema = new Schema(
     applicationId: { type: Schema.Types.ObjectId, ref: 'Application', index: true }, // for admission payments
     examFormId: { type: Schema.Types.ObjectId, ref: 'ExamForm', index: true }, // for exam payments
 
+    // Admission fee paid in installments: which one this is (1 = first) and how many there are. Empty for a full payment.
+    installmentNumber: { type: Number, min: 1 },
+    installmentCount: { type: Number, min: 1 },
+
     amountPaise: {
       type: Number,
       required: true,

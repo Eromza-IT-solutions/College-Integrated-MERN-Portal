@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
+import { examFeeBlock } from '../utils/installments.js';
 import './Result.js'; // offeredFor reads the student's published results
 import { decryptField, encryptField, isEncrypted } from '../utils/fieldCrypto.js';
 import { yearOfSemester } from '../utils/academic.js';
@@ -110,6 +111,8 @@ examFormSchema.statics.start = async function start({ examId, studentId }, { ses
 
   const application = await db.model('Application').findById(student.applicationId).session(s);
   if (!application) throw new AppError('Admission record not found', 404);
+  const feeBlock = examFeeBlock(application, exam.semester);
+  if (feeBlock) throw new AppError(feeBlock, 409, undefined, 'ADMISSION_FEE_PENDING');
   const a = application.student || {};
   const [form] = await this.create(
     [{

@@ -61,6 +61,7 @@ Hall tickets snapshot `examName`, `programName`, `enrollmentNumber`, `fullName`,
 | Model | Purpose | Key relationships |
 | --- | --- | --- |
 | `Payment` | Gateway order/payment and receipt state | `payerUserId -> User`; `academicYearId`; `feeStructureId`; `applicationId`; `examFormId -> ExamForm` |
+| `InstallmentRequest` | Applicant's request to pay the admission fee in installments, and its decision | `applicationId -> Application`; `applicantUserId`, `decidedByUserId -> User`. An approved one is written to `Application.installmentPlan`; each `Payment` carries `installmentNumber` |
 | `Refund` | Refund request, decision, and gateway payout state | `paymentId -> Payment`; `requestedByUserId`, `decidedByUserId -> User`; `gatewayRefundId`, `processedAt`, `processingAt` |
 
 Payments use `purpose: admission | exam`. Resource-level permissions are derived from purpose (`admissionPayments`/`examPayments`, `admissionRefunds`/`examRefunds`). Gateway configuration uses the `PAYMENT_*` names listed at the top of this document.

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   FileText,
   Wallet,
+  CalendarClock,
   X,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ export default function ASidebar({
     { label: "Dashboard", to: "/admission-admin/dashboard", icon: LayoutDashboard, end: true },
     { label: "Manage Applications", to: "/admission-admin/applications", icon: FileText },
     { label: "Fees & Payments", to: "/admission-admin/fees", icon: Wallet },
+    { label: "Installment Approval", to: "/admission-admin/installments", icon: CalendarClock },
   ];
 
   const handleLogout = async () => {

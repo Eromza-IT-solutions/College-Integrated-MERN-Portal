@@ -84,10 +84,24 @@ function CourseFeeRow({ course }) {
         onClick={() => setOpen((current) => !current)}
         className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5 text-left transition hover:bg-slate-50"
       >
-        <span className="min-w-[200px] flex-1 font-bold text-[#172951]">{course.name}</span>
+        <span className="min-w-[200px] flex-1">
+          <span className="block font-bold text-[#172951]">{course.name}</span>
+          {course.yearFees.length > 0 && (
+            <span className="mt-1.5 flex flex-wrap gap-1.5">
+              {course.yearFees.map(({ year, fee }) => (
+                <span
+                  key={year}
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${fee === null ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}
+                >
+                  Year {year}: {fee === null ? "Not set" : formatCurrency(fee)}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
         <span className="w-32">
           <span className="block text-xs text-slate-500">Annual Course Fee</span>
-          <span className="font-bold text-[#172951]">{formatCurrency(course.fee)}</span>
+          <span className="font-bold text-[#172951]">{course.fee === null ? "Not set" : formatCurrency(course.fee)}</span>
         </span>
         <span className="w-40">
           <span className="flex justify-between text-xs text-slate-500">
@@ -109,7 +123,7 @@ function CourseFeeRow({ course }) {
               <p className="text-xs font-semibold text-slate-500">Subjects ({course.subjects.length})</p>
               <ul className="mt-2 grid list-disc grid-cols-1 gap-x-8 gap-y-1 pl-4 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-3">
                 {course.subjects.map((subject) => (
-                  <li key={subject}>{subject}</li>
+                  <li key={subject.name}><span className="font-semibold text-[#172951]">{subject.code}</span> - {subject.name}</li>
                 ))}
               </ul>
             </>
@@ -153,7 +167,9 @@ function FeesPayments() {
     id: program.programId,
     name: program.name,
     subjects: program.subjects || [],
-    fee: rupeesOf(program.feeFromPaise),
+    fee: program.feeFromPaise == null ? null : rupeesOf(program.feeFromPaise),
+    // The regular fee (P.N.G., PAYING) of each year of study; null = not set yet, so that year cannot be approved.
+    yearFees: (program.yearFees || []).map((y) => ({ year: y.yearOfStudy, fee: y.amountPaise == null ? null : rupeesOf(y.amountPaise) })),
     collected: rupeesOf(program.collectedPaise),
     total: rupeesOf(program.expectedPaise),
   }));
@@ -425,7 +441,7 @@ function FeesPayments() {
               Course-wise Fee Overview
             </h3>
             <p className="text-sm text-slate-500">
-              Fee collection by academic programme
+              Fee collection by academic programme. Year-wise fees are for P.N.G., PAYING.
             </p>
           </div>
           <button
@@ -440,7 +456,7 @@ function FeesPayments() {
         </div>
 
         {courseFees.length === 0 ? (
-          <p className="text-sm text-slate-500">No admission fees are set up for the current academic year yet.</p>
+          <p className="text-sm text-slate-500">No courses are set up yet.</p>
         ) : (
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100">
             {courseFees.map((course) => (
@@ -647,6 +663,7 @@ function FeesPayments() {
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {selectedPayment.appId}
+                  {selectedPayment.raw.installmentNumber ? ` · Installment ${selectedPayment.raw.installmentNumber} of ${selectedPayment.raw.installmentCount}` : ""}
                 </p>
               </div>
 

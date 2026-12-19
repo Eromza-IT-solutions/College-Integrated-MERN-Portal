@@ -45,6 +45,18 @@ function FormSection() {
     );
   }
 
+  if (status.feeBlock) {
+    return (
+      <Card title="Examination form">
+        <Notice tone="warn"><b>Examination form locked.</b> {status.feeBlock}</Notice>
+        <div className="next-step">
+          <p>The form opens as soon as your full admission fee is paid.</p>
+          <button type="button" className="btn" onClick={() => go("admissionFee")}>Pay admission fee <ArrowRight size={15} /></button>
+        </div>
+      </Card>
+    );
+  }
+
   const toggle = (id) => {
     if (exams.some((e) => e.id === id && isCompulsory(e))) return;
     const n = new Set(picked);

@@ -36,6 +36,18 @@ const NEP_GROUPS = ['major', 'minor', 'openElective', 'vsc', 'sec', 'aec', 'iks'
 // The subjects chosen on the form are picks from the Subject list (not typed text), so every name matches. See chooseSubjects().
 const nepShape = Object.fromEntries(NEP_GROUPS.map((g) => [g, { type: [{ type: Schema.Types.ObjectId, ref: 'Subject' }], default: [] }]));
 
+// The installments the Admission Admin agreed to (see modules/admission/installments.service.js).
+const installmentPlanSchema = new Schema(
+  {
+    count: { type: Number, required: true },
+    amountsPaise: { type: [Number], required: true }, // in the order they are paid
+    paidPaise: { type: Number, default: 0, min: 0 }, // recomputed from the payments each time one is settled
+    requestId: oid('InstallmentRequest'),
+    approvedAt: Date,
+  },
+  { _id: false }
+);
+
 const applicationSchema = new Schema(
   {
     // ---- Step 1: admission form information ----
@@ -151,6 +163,8 @@ const applicationSchema = new Schema(
     feeDueAt: Date,
     feePaidAt: Date,
     paymentId: oid('Payment', { default: null }),
+    installmentPlan: { type: installmentPlanSchema, default: null }, // null: the fee is paid at once
+    installmentRequestedAt: { type: Date, default: null }, // set while a request waits: the fee deadline is on hold
     // After payment the hard copy of the form and documents is due. The admission is complete when it arrives.
     hardCopyDueAt: Date,
     hardCopyReceivedAt: Date,
@@ -453,7 +467,14 @@ applicationSchema.methods.approveForm = async function approveForm({ byUserId, n
     purpose: 'admission', academicYearId: this.academicYearId, programId: this.programId,
     yearOfStudy: this.yearOfStudy || 1, divisionType: this.divisionType || C.DEFAULT_DIVISION, feesCategory: this.feesCategory,
   }, { session });
-  if (!fee) throw new AppError('No admission fee is set for this class, division and fees category', 409);
+  if (!fee) {
+    // Say exactly which fee is missing: a fee of another year, division or category of the same course does not count.
+    const program = await this.constructor.db.model('Program').findById(this.programId).select('name').session(session || null);
+    throw new AppError(
+      `No admission fee is set for ${program?.name || 'this course'}, Year ${this.yearOfStudy || 1}, ${this.divisionType || C.DEFAULT_DIVISION}, ${this.feesCategory}. Add it in Fees & Payments.`,
+      409, undefined, 'ADMISSION_FEE_NOT_SET'
+    );
+  }
   const patch = {
     approvedAt: now, reviewedByUserId: byUserId, reviewedAt: now, feeStructureId: fee._id, feeAmountPaise: fee.amountPaise,
   };
@@ -485,20 +506,32 @@ applicationSchema.methods.reject = async function reject({ byUserId, note } = {}
 };
 
 /**
- * Record that the admission fee was paid. Checks the payment really is a paid admission payment of this application for the
+ * Record that the admission fee, or one installment of it, was paid. Checks the payment really is a paid admission payment of this application for the
  * agreed amount. Safe to call twice. Starts the 3-day hard copy window.
  */
 applicationSchema.methods.markFeePaid = async function markFeePaid({ paymentId } = {}, { session } = {}) {
-  if (this.status === S.FEE_PAID || this.status === S.ADMITTED) return this;
+  const plan = this.installmentPlan;
+  const confirmed = this.status === S.FEE_PAID || this.status === S.ADMITTED;
+  if (confirmed && !plan) return this;
   const payment = await this.constructor.db.model('Payment').findById(paymentId).session(session || null);
   if (!payment) throw new AppError('Payment not found', 404);
   if (payment.purpose !== 'admission' || String(payment.applicationId) !== String(this._id)) throw new AppError('This payment is not for this application', 409);
   if (payment.status !== 'paid') throw new AppError('The payment is not paid', 409);
-  if (payment.amountPaise !== this.feeAmountPaise) throw new AppError('The payment does not match the admission fee', 409);
+  // An installment must be the agreed amount; a checkout opened before the plan may still pay the whole fee.
+  const agreed = payment.installmentNumber ? plan?.amountsPaise?.[payment.installmentNumber - 1] : this.feeAmountPaise;
+  if (payment.amountPaise !== agreed) throw new AppError('The payment does not match the admission fee', 409);
+  const paidSoFar = {};
+  if (plan) {
+    const settled = await this.constructor.db.model('Payment')
+      .find({ applicationId: this._id, purpose: 'admission', status: { $in: ['paid', 'refunded'] } }).select('amountPaise').session(session || null);
+    paidSoFar['installmentPlan.paidPaise'] = settled.reduce((n, p) => n + p.amountPaise, 0);
+  }
+  // The first installment confirmed the admission; a later one only adds to what is paid.
+  if (confirmed) return this.constructor.findOneAndUpdate({ _id: this._id }, { $set: paidSoFar }, { new: true, session: session || null });
   const paidAt = payment.paidAt || new Date();
   try {
     return await move(this, [S.APPROVED], {
-      status: S.FEE_PAID, feePaidAt: paidAt, paymentId: payment._id, hardCopyDueAt: new Date(paidAt.getTime() + C.ADMISSION_RULES.hardCopyDueDays * DAY_MS),
+      ...paidSoFar, status: S.FEE_PAID, feePaidAt: paidAt, paymentId: payment._id, hardCopyDueAt: new Date(paidAt.getTime() + C.ADMISSION_RULES.hardCopyDueDays * DAY_MS),
     }, { session });
   } catch (err) {
     // The browser and the webhook can settle the same payment at the same time. If the other call already
@@ -527,7 +560,7 @@ applicationSchema.methods.cancel = async function cancel({ byUserId, reason } = 
 /** Applications whose deadline passed: fee not paid in time, or hard copy not received in time. */
 applicationSchema.statics.overdue = async function overdue({ now = new Date() } = {}) {
   const [fee, hardCopy] = await Promise.all([
-    this.find({ status: S.APPROVED, feeDueAt: { $lt: now } }).select('applicationNumber feeDueAt'),
+    this.find({ status: S.APPROVED, feeDueAt: { $lt: now }, installmentRequestedAt: null }).select('applicationNumber feeDueAt'),
     this.find({ status: S.FEE_PAID, hardCopyDueAt: { $lt: now } }).select('applicationNumber hardCopyDueAt'),
   ]);
   return { fee, hardCopy };
@@ -535,12 +568,13 @@ applicationSchema.statics.overdue = async function overdue({ now = new Date() } 
 
 /**
  * Cancel every approved application whose fee was not paid by the due date. Run it once a day (a scheduled job).
+ * An application whose installment request waits for the office is left alone: it gets a new due date with the decision.
  * Late hard copies are NOT cancelled here: the college says the admission is "liable to be cancelled", so the office decides
  * (see overdue().hardCopy). Returns how many were cancelled.
  */
 applicationSchema.statics.cancelUnpaid = async function cancelUnpaid({ now = new Date() } = {}) {
   const r = await this.updateMany(
-    { status: S.APPROVED, feeDueAt: { $lt: now } },
+    { status: S.APPROVED, feeDueAt: { $lt: now }, installmentRequestedAt: null },
     { $set: { status: S.CANCELLED, cancelledAt: now, cancelReason: 'Fee not paid within the due date' } }
   );
   return r.modifiedCount;

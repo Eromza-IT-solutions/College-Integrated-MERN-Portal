@@ -191,6 +191,11 @@ describe('student journey from registration to hall ticket', () => {
     const record = await Student.findOne({ userId: student._id }).lean();
     expect(String(record.programId)).toBe(String(program._id));
     expect((await User.findById(student._id)).role).toBe('student');
+    // The admission form stays available after the admission.
+    const admittedStudent = await User.findById(student._id);
+    const form = await call(admittedStudent, 'get', `/admissions/applications/${record.applicationId}/pdf`);
+    expect(form.status).toBe(200);
+    expect(form.body.subarray(0, 4).toString()).toBe('%PDF');
     const rows = await Enrollment.find({ studentId: record._id }).populate('subjectId', 'code').lean();
     expect(rows.map((r) => r.subjectId.code).sort()).toEqual(['MK101', 'MK102', 'MK103']);
   });
