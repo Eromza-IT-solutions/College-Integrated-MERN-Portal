@@ -75,13 +75,13 @@ export default function EnquiriesInbox({ title = "Student Enquiries" }) {
   };
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="space-y-6 p-4 sm:p-6 lg:p-7">
       <div>
-        <h1 className="text-2xl font-bold text-[#172951]">{title}</h1>
+       
         <p className="mt-1 text-sm text-slate-500">Enquiries sent through the public Contact page enquiry form.</p>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
         <form onSubmit={submitSearch} className="relative flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -89,14 +89,14 @@ export default function EnquiriesInbox({ title = "Student Enquiries" }) {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search reference, name, email or course"
             aria-label="Search enquiries"
-            className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#172951]"
+            className="w-full rounded-xl border border-slate-200 bg-[#fbf7f0]/50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/10"
           />
         </form>
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           aria-label="Filter by status"
-          className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#172951]"
+          className="rounded-xl border border-slate-200 bg-[#fbf7f0]/50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/10"
         >
           <option value="">All statuses</option>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -112,7 +112,7 @@ export default function EnquiriesInbox({ title = "Student Enquiries" }) {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {list.loading ? (
           <p role="status" className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
             <Loader2 size={16} className="animate-spin" /> Loading enquiries…
@@ -127,7 +127,7 @@ export default function EnquiriesInbox({ title = "Student Enquiries" }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="bg-[#fbf7f0] text-xs uppercase tracking-wide text-[#14234b]">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Reference</th>
                   <th className="px-5 py-3 font-semibold">Visitor</th>
@@ -139,8 +139,8 @@ export default function EnquiriesInbox({ title = "Student Enquiries" }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
-                  <tr key={row._id} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-4 font-semibold text-[#172951]">{row.referenceNumber || "—"}</td>
+                  <tr key={row._id} className="transition-colors hover:bg-[#fbf7f0]/70">
+                    <td className="px-5 py-4 font-semibold text-[#14234b]">{row.referenceNumber || "—"}</td>
                     <td className="px-5 py-4 text-slate-700">{row.name}</td>
                     <td className="px-5 py-4 text-slate-600">
                       <div className="font-medium text-slate-700">{row.departmentName || "Other / General"}</div>
@@ -153,7 +153,7 @@ export default function EnquiriesInbox({ title = "Student Enquiries" }) {
                         type="button"
                         onClick={() => setOpenId(row._id)}
                         aria-label={`View enquiry ${row.referenceNumber || row.name}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#172951] transition hover:border-[#8E0018] hover:bg-[#8E0018] hover:text-white"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#14234b]/20 bg-white px-3 py-2 text-xs font-semibold text-[#14234b] transition hover:border-[#8e1a28] hover:bg-[#8e1a28] hover:text-white"
                       >
                         <Eye size={15} /> View
                       </button>
@@ -234,7 +234,7 @@ function EnquiryDetail({ id, onClose, onSaved }) {
         className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between bg-gradient-to-r from-[#172951] to-[#304C7C] p-5 text-white">
+        <div className="flex items-center justify-between bg-[#14234b] p-5 text-white">
           <div>
             <h3 className="text-lg font-bold">New Student Enquiry</h3>
             <p className="text-sm text-white/80">{row?.referenceNumber || "Loading…"}</p>
@@ -250,7 +250,7 @@ function EnquiryDetail({ id, onClose, onSaved }) {
           <p role="alert" className="p-6 text-sm text-rose-700">Could not open this enquiry: {detail.error.message}</p>
         ) : row ? (
           <div className="space-y-5 p-5">
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl border border-slate-200 bg-[#fbf7f0]/70 p-4 sm:grid-cols-2">
               <Item label="Visitor" value={row.name} />
               <Item label="Status" value={<StatusBadge status={row.status} />} />
               <Item label="Mobile" value={row.phone ? <a className="inline-flex items-center gap-1 text-[#172951] hover:underline" href={`tel:+91${row.phone}`}><Phone size={13} />{row.phone}</a> : "—"} />
@@ -289,7 +289,7 @@ function EnquiryDetail({ id, onClose, onSaved }) {
                   value={nextStatus}
                   onChange={(e) => setNextStatus(e.target.value)}
                   aria-label="Update status"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#172951]"
+                  className="w-full rounded-xl border border-slate-200 bg-[#fbf7f0]/50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/10"
                 >
                   {Object.entries(STATUS_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
@@ -304,7 +304,7 @@ function EnquiryDetail({ id, onClose, onSaved }) {
                   rows={2}
                   maxLength={2000}
                   aria-label="Internal note"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#172951]"
+                  className="w-full rounded-xl border border-slate-200 bg-[#fbf7f0]/50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#14234b] focus:ring-2 focus:ring-[#14234b]/10"
                 />
               </label>
             </div>
@@ -321,7 +321,7 @@ function EnquiryDetail({ id, onClose, onSaved }) {
                 type="button"
                 onClick={save}
                 disabled={saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#172951] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#304C7C] disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#14234b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#8e1a28] disabled:opacity-60"
               >
                 {saving && <Loader2 size={15} className="animate-spin" />} Save
               </button>
@@ -337,7 +337,7 @@ function Item({ label, value }) {
   return (
     <div className="min-w-0">
       <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="mt-1 break-words text-sm font-semibold text-[#172951]">{value}</dd>
+      <dd className="mt-1 break-words text-sm font-semibold text-[#14234b]">{value}</dd>
     </div>
   );
 }
