@@ -25,7 +25,7 @@ vi.mock("../../services/hodApi", () => {
     fetchHodActivityReports: vi.fn().mockResolvedValue([]),
     decideMarkRequest: vi.fn().mockResolvedValue({ decided: 2 }),
     HOD_ACTIONS: {
-      ManageTeachers: { teachers: { info: "Teacher accounts are managed by the Super Admin." }, allocations: { info: "x" } },
+      ManageTeachers: { teachers: { info: "Teacher accounts are managed by the Super Admin." }, allocations: actions },
       ManageStudents: { students: { info: "Student records are read-only." }, performance: { info: "x" } },
       Attendance: { students: { info: "x" }, faculty: actions },
       MarksApproval: { internal: { decide: true }, practical: { decide: true } },
@@ -35,6 +35,15 @@ vi.mock("../../services/hodApi", () => {
     __actions: actions,
   };
 });
+
+vi.mock("../../services/academicsService", () => ({
+  fetchTimetableReference: vi.fn(async (params = {}) => ({
+    academicYears: [{ _id: "y0", label: "2025-26", status: "closed" }, { _id: "y1", label: "2026-27", status: "current" }],
+    programs: [{ _id: "p1", name: "B.Sc. CS", years: [{ year: 1, label: "F.Y.", semesters: [1, 2] }, { year: 2, label: "S.Y.", semesters: [3, 4] }] }],
+    subjects: params.programId ? [{ _id: "sub1", code: "CS301", name: "Networks" }] : [],
+    teachers: params.programId ? [{ _id: "u1", fullName: "Dr. Real Teacher" }] : [],
+  })),
+}));
 
 import * as hodApi from "../../services/hodApi";
 import Attendance from "./Attendance";
@@ -87,6 +96,27 @@ describe("HOD pages use real API data", () => {
     await screen.findByText("Dr. Real Teacher");
     fireEvent.click(screen.getByRole("button", { name: /add teacher/i }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Teacher accounts are managed by the Super Admin.");
+  });
+
+  it("allocates a subject of a class to a teacher", async () => {
+    renderPage(<ManageTeachers />);
+    fireEvent.click(screen.getByRole("button", { name: "Subject Allocation" }));
+    fireEvent.click(screen.getByRole("button", { name: /add allocation/i }));
+    const dialog = within(screen.getByRole("dialog"));
+    const pick = (label, value) => fireEvent.change(dialog.getByLabelText(label), { target: { value } });
+    await dialog.findByRole("option", { name: "S.Y. B.Sc. CS" });
+    pick(/^Class/, "p1:2");
+    await dialog.findByRole("option", { name: "CS301 - Networks" });
+    pick(/^Teacher/, "u1");
+    fireEvent.click(dialog.getByRole("button", { name: "Add Allocation" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent("complete all required fields");
+    pick(/^Subject/, "sub1");
+    fireEvent.click(dialog.getByRole("button", { name: "Add Allocation" }));
+    await waitFor(() => expect(hodApi.__actions.create).toHaveBeenCalledWith({
+      name: "Networks",
+      allocation: { academicYearId: "y1", programId: "p1", semester: 3, division: "A", subjectId: "sub1", teacherUserId: "u1" },
+    }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("lists students from the API", async () => {

@@ -5,6 +5,7 @@ import User from '../../models/User.js';
 import Subject from '../../models/Subject.js';
 import AcademicYear from '../../models/AcademicYear.js';
 import Enrollment from '../../models/Enrollment.js';
+import SubjectAllocation from '../../models/SubjectAllocation.js';
 import { ACADEMIC_YEAR_STATUS, USER_STATUS, PROGRAM_YEARS, YEAR_LABELS, STAFF_SECTION_LABELS } from '../../utils/constants.js';
 import { firstSemesterOf, effectiveTimes, time12, DAY_NAMES } from '../../utils/academic.js';
 import { notifyTimetableChange, divisionMatcher } from '../../services/timetableNotifications.js';
@@ -61,16 +62,35 @@ async function checkTimes(slot, excludeId = null) {
   }
 }
 
+/** A lecture goes only to a teacher who has the subject allocated for that class division (Subject Allocation screen). */
+async function checkAllocated(slot) {
+  const allocated = await SubjectAllocation.exists({
+    academicYearId: slot.academicYearId, programId: slot.programId, semester: slot.semester, division: divisionMatcher(normDivision(slot.division)),
+    subjectId: slot.subjectId, teacherUserId: slot.teacherUserId,
+  });
+  if (!allocated) {
+    throw new AppError('This subject is not allocated to this teacher for this class. Allocate it first in Manage Teachers, Subject Allocation.', 400,
+      [{ field: 'subjectId', message: 'Not allocated to this teacher' }], 'NOT_ALLOCATED');
+  }
+}
+
+/** The class of a lecture or allocation, when this HOD may manage it and it has that semester. */
+async function classForHod(req, { programId, semester }) {
+  const program = await Program.findById(programId);
+  if (!program) throw new AppError('Class not found', 404);
+  if (!isInScope(req, { departmentId: program.departmentId })) throw new AppError('This class belongs to another department', 403);
+  // A U.G. HOD cannot manage P.G. classes (and the other way round); looks the same as "not found".
+  if (!(await isProgramInSection(req, program))) throw new AppError('Class not found', 404);
+  if (semester > durationOf(program) * 2) throw new AppError(`Semester ${semester} is not part of ${program.name}`, 400);
+  return program;
+}
+
 // Naya lecture slot. HOD sirf apne department ki class me slot bana sakta hai; super admin kahin bhi.
 // Baaki checks (subject us class ka hai?, teacher usi department ka hai?) Timetable.addSlot khud karta hai.
 async function createSlot(req, body) {
-  const program = await Program.findById(body.programId);
-  if (!program) throw new AppError('Class not found', 404);
-  if (!isInScope(req, { departmentId: program.departmentId })) throw new AppError('This class belongs to another department', 403);
-  // A U.G. HOD cannot schedule P.G. classes (and the other way round); looks the same as "not found".
-  if (!(await isProgramInSection(req, program))) throw new AppError('Class not found', 404);
+  const program = await classForHod(req, body);
   await checkTeacherSection(body.teacherUserId, program);
-  if (body.semester > durationOf(program) * 2) throw new AppError(`Semester ${body.semester} is not part of ${program.name}`, 400);
+  await checkAllocated(body);
   await checkTimes(body);
 
   const slot = await Timetable.addSlot(body); // same teacher / same class + same period => unique index => 409
@@ -95,6 +115,8 @@ async function updateSlot(req, id, body) {
     if (String(teacher.departmentId) !== String(slot.departmentId)) throw new AppError('The teacher belongs to another department', 400);
     const program = await Program.findById(slot.programId).select('name level').lean();
     if (program) await checkTeacherSection(teacher._id, program);
+    // A lecture that keeps its teacher can still be moved, also when it is older than the allocations.
+    if (String(teacher._id) !== String(slot.teacherUserId)) await checkAllocated({ ...slot.toObject(), teacherUserId: teacher._id });
   }
   const before = slot.toObject();
   const after = { ...before, ...body };
@@ -222,4 +244,4 @@ async function timetableYears(req) {
   };
 }
 
-export { createSlot, updateSlot, listSlots, timetableReference, timetableYears };
+export { createSlot, updateSlot, listSlots, timetableReference, timetableYears, checkTeacherSection, classForHod };

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Result from '../src/models/Result.js';
 import ExamForm from '../src/models/ExamForm.js';
 import Subject from '../src/models/Subject.js';
+import Exam from '../src/models/Exam.js';
 import { evaluate, gradeForMarks, finalGradeFor, cgpa } from '../src/utils/resultRules.js';
 
 const id = () => new mongoose.Types.ObjectId();
@@ -48,13 +49,13 @@ describe('evaluate (CBCS rules)', () => {
     const r = evaluate([line(35, 50)]);
     expect(r.lines[0]).toMatchObject({ total: 85, max: 100, percent: 85, status: 'pass', grade: 'A+', gradePoint: 9, creditsEarned: 4 });
   });
-  test('exactly 40% in both parts passes with grade P', () => {
-    const r = evaluate([line(16, 24)]);
-    expect(r.lines[0]).toMatchObject({ status: 'pass', grade: 'P', gradePoint: 4 });
+  test('exactly the pass marks (14 of 40 and 24 of 60) pass with the lowest grade P', () => {
+    const r = evaluate([line(14, 24)]);
+    expect(r.lines[0]).toMatchObject({ total: 38, status: 'pass', grade: 'P', gradePoint: 4, creditsEarned: 4 });
   });
-  test('39% in the internal part fails the subject even when the total is high', () => {
-    const r = evaluate([line(15, 60)]); // total 75, but CIE is 37.5%
-    expect(r.lines[0]).toMatchObject({ total: 75, status: 'fail', grade: 'F', gradePoint: 0, creditsEarned: 0 });
+  test('less than 14 out of 40 in the internal part fails the subject even when the total is high', () => {
+    const r = evaluate([line(13.5, 60)]);
+    expect(r.lines[0]).toMatchObject({ total: 73.5, status: 'fail', grade: 'F', gradePoint: 0, creditsEarned: 0 });
     expect(r.failedSubjects).toBe(1);
     expect(r.outcome).toBe('fail');
   });
@@ -156,7 +157,7 @@ describe('Result model', () => {
 });
 
 describe('result flow', () => {
-  let store; let form;
+  let store; let form; let exam;
   beforeEach(() => {
     store = [];
     form = {
@@ -165,6 +166,8 @@ describe('result flow', () => {
       subjects: [{ subjectId: id(), code: 'A', name: 'A', category: 'major' }, { subjectId: id(), code: 'B', name: 'B', category: 'aec' }],
     };
     ExamForm.findById = () => q(form);
+    exam = { programId: id(), academicYearId: id(), semester: 1 };
+    Exam.findById = () => q(exam);
     // Subject A is a 4-credit subject with 20 internal + 30 external marks; subject B is not found, so it gets the proposed defaults.
     Subject.find = () => q([{ _id: form.subjects[0].subjectId, credits: 4, maxInternal: 20, maxExternal: 30, countsForCgpa: true }]);
     Result.findOne = () => q(store[0] || null);
@@ -176,7 +179,8 @@ describe('result flow', () => {
     expect(r.lines).toHaveLength(2);
     expect(r.lines[0]).toMatchObject({ maxInternal: 20, maxExternal: 30, credits: 4, countsForCgpa: true });
     expect(r.lines[1]).toMatchObject({ maxInternal: 40, maxExternal: 60, credits: 2, countsForCgpa: true });
-    expect(r).toMatchObject({ enrollmentNumber: 'ENR-1', fullName: 'Aman', semester: 1 });
+    expect(r).toMatchObject({ enrollmentNumber: 'ENR-1', fullName: 'Aman', semester: 1, yearOfStudy: 1 });
+    expect([String(r.programId), String(r.academicYearId)]).toEqual([String(exam.programId), String(exam.academicYearId)]);
     expect(await Result.openForApprovedForm(form._id)).toBe(r);
   });
   test('only an approved form gets a sheet', async () => {

@@ -169,7 +169,20 @@ export async function loadStudentProfile() {
 }
 
 // ---------------------------------------------------------------- Examinations workspace
-export async function loadExamWorkspace() {
+/**
+ * The exams a student can work on now: a form already started, or one they may fill. Usually one; two when a backlog
+ * exam is open beside the exam of their own class.
+ */
+const workableExams = (exams) => exams.filter((e) => e.form || e.eligible);
+// The class exam comes first; a backlog exam opens by itself only when there is no class exam to work on.
+const defaultExam = (exams) => {
+  const own = exams.filter((e) => !e.isBacklog);
+  const backlog = exams.filter((e) => e.isBacklog);
+  return [own, backlog].map((list) => list.find((e) => e.form) || list.find((e) => e.eligible)).find(Boolean) || own[0] || backlog[0] || null;
+};
+
+/** examId: the exam the student chose to work on (when there is more than one); otherwise the default one. */
+export async function loadExamWorkspace(examId = "") {
   const [overview, eligibility, tickets, results, revaluations, profile] = await Promise.all([
     fetchStudentOverview(),
     safe(fetchExamEligibility(), []),
@@ -180,7 +193,8 @@ export async function loadExamWorkspace() {
   ]);
   const exams = Array.isArray(eligibility) ? eligibility : eligibility?.exams || [];
   // Current session: the exam with a form already started, else an exam the student may fill now, else the latest exam.
-  const exam = exams.find((e) => e.form) || exams.find((e) => e.eligible) || exams[0] || null;
+  const exam = exams.find((e) => e._id === examId) || defaultExam(exams);
+  const choices = workableExams(exams);
   const form = exam?.form?._id ? await safe(fetchExamForm(exam.form._id), null) : null;
 
   const schedule = new Map((exam?.schedule || []).map((s) => [String(s.subjectId), s]));
@@ -231,13 +245,16 @@ export async function loadExamWorkspace() {
     },
     session: exam ? exam.name : "No examination is open for your semester",
     exam,
+    // More than one exam to work on: the examination pages show a switch between them.
+    examChoices: choices.length > 1 ? choices.map((e) => ({ id: e._id, name: e.name })) : [],
     form,
     exams: examRows,
     resultExams: resultRows,
     latestResult,
     feeAmount: rupees(form?.feeAmountPaise),
     deadlines: { form: closes || day(new Date()), fee: closes || day(new Date()), photo: closes || day(new Date()) },
-    hallTicket: (tickets || []).find((t) => t.status === "issued") || null,
+    // With a choice of exams, or on a backlog exam, the ticket of the one on screen; a student may hold a ticket for each.
+    hallTicket: (tickets || []).find((t) => t.status === "issued" && ((choices.length < 2 && !exam?.isBacklog) || String(t.examId) === String(exam?._id))) || null,
     initialStatus: {
       form: submitted ? { ref: `EXF-${String(form._id).slice(-6).toUpperCase()}`, codes: [...selectedCodes] } : null,
       fee: paidFee ? { receipt: form.paymentId ? `PAY-${String(form.paymentId).slice(-6).toUpperCase()}` : "Paid", paidOn: form.submittedAt ? new Date(form.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "", method: "Online", paymentId: form.paymentId || null } : null,

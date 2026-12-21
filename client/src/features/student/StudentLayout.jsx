@@ -61,7 +61,8 @@ export default function StudentLayout() {
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   useEffect(() => { setActivePage(routePage); }, [routePage]);
   // Real data for the Examinations, Payments and Admission sections (the student's own records only).
-  const examWs = useApiData(() => loadExamWorkspace(), "student-exams");
+  const [chosenExamId, setChosenExamId] = useState(""); // only when there is more than one exam to work on
+  const examWs = useApiData(() => loadExamWorkspace(chosenExamId), `student-exams:${chosenExamId}`);
   const payWs = useApiData(() => loadPaymentsWorkspace(), "student-payments");
   const admWs = useApiData(() => loadAdmissionWorkspace(), "student-admission");
   // Checked every minute so timetable changes made by the HOD show up without a page reload.
@@ -150,10 +151,12 @@ export default function StudentLayout() {
   }
 >
   <ExamProvider
-  key={ex ? "exam-ready" : "exam-loading"}
+  key={ex ? `exam-ready:${ex.exam?._id ?? ""}` : "exam-loading"}
   student={ex?.student}
   session={ex?.session}
   exam={ex?.exam}
+  examChoices={ex?.examChoices}
+  onChooseExam={setChosenExamId}
   exams={ex?.exams}
   deadlines={ex?.deadlines}
   initialStatus={ex?.initialStatus}

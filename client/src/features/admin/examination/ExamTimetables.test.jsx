@@ -12,9 +12,23 @@ const SUBJECTS = {
 let saved = {};
 let periods = {};
 
+// A backlog exam of semester 1 with two papers, placed automatically (no rooms yet).
+const BACKLOG = {
+  _id: "exam-backlog", name: "Backlog Exam", programId: "prog-bsc", semester: 1, isBacklog: true,
+  schedule: ["sub-prog", "sub-math"].map((subjectId, i) => ({ subjectId, date: `2027-01-0${i + 5}T00:00:00.000Z`, startTime: "10:00", endTime: "13:00" })),
+};
+SUBJECTS["prog-bsc:1"] = [
+  { _id: "sub-prog", name: "Programming", code: "CS101", semester: 1 },
+  { _id: "sub-math", name: "Mathematics", code: "CS102", semester: 1 },
+  { _id: "sub-stat", name: "Statistics", code: "CS103", semester: 1 },
+  { _id: "sub-pass", name: "English", code: "CS104", semester: 1 },
+];
+
 vi.mock("../../../services/adminApi", () => ({
-  fetchExams: vi.fn(async () => [BCOM, BSC].map((exam) => ({ ...exam, ...periods[exam._id], schedule: saved[exam._id] || [] }))),
+  fetchBacklog: vi.fn(async () => ({ students: [], courses: [{ _id: "prog-bsc", name: "B.Sc.", semesters: [{ semester: 1, papers: [{ _id: "sub-prog" }, { _id: "sub-stat" }] }] }] })),
+  fetchExams: vi.fn(async ({ isBacklog } = {}) => (isBacklog ? [BACKLOG] : [BCOM, BSC]).map((exam) => ({ ...exam, ...periods[exam._id], schedule: saved[exam._id] || exam.schedule }))),
   fetchExamReference: vi.fn(async ({ programId, semester } = {}) => ({
+    programs: [{ _id: "prog-bcom", name: "B.Com." }, { _id: "prog-bsc", name: "B.Sc." }],
     subjects: programId ? SUBJECTS[`${programId}:${semester}`] || [] : Object.values(SUBJECTS).flat(),
   })),
   updateExam: vi.fn(async (id, body) => {
@@ -242,6 +256,56 @@ describe("ExamTimetables", () => {
       await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-bcom", { examStartsAt: null, examEndsAt: null }));
       expect(await screen.findByText("Exam dates not set")).toBeInTheDocument();
     });
+  });
+});
+
+describe("Backlog Timetable screen", () => {
+  const rows = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent);
+
+  it("is a second screen of the page, showing the papers of the backlog exams only", async () => {
+    renderPage();
+    await waitFor(() => expect(shownSession()).toBe("exam-bcom"));
+    expect(screen.getByRole("tab", { name: "Exam Timetable" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Backlog Timetable" }));
+    await waitFor(() => expect(shownSession()).toBe("exam-backlog"));
+    expect(fetchExams).toHaveBeenLastCalledWith({ isBacklog: true });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    await waitFor(() => expect(rows()[0]).toMatch(/Programming.*05 Jan 2027.*10:00.*13:00/));
+    expect(await screen.findByRole("option", { name: /Backlog Exam — B\.Sc\., Semester 1/ })).toBeInTheDocument();
+
+    // Back: the class exams, on the session chosen there.
+    fireEvent.click(screen.getByRole("tab", { name: "Exam Timetable" }));
+    await waitFor(() => expect(shownSession()).toBe("exam-bcom"));
+  });
+
+  it("stays on this screen after a refresh (?view=backlog)", async () => {
+    renderPage("/exam-admin/timetables?view=backlog");
+    await waitFor(() => expect(shownSession()).toBe("exam-backlog"));
+    expect(screen.getByRole("tab", { name: "Backlog Timetable" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("gives one paper its room while the other automatically placed paper still has none", async () => {
+    renderPage("/exam-admin/timetables?view=backlog");
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    await screen.findByText("Programming");
+    fireEvent.click(within(screen.getAllByRole("row")[1]).getAllByRole("button").find((b) => /edit/i.test(b.getAttribute("aria-label") || b.title || "")));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByPlaceholderText(/Room 204/), { target: { value: "Room 9" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(updateExam).toHaveBeenCalledWith("exam-backlog", { schedule: [
+      { subjectId: "sub-prog", date: "2027-01-05", startTime: "10:00", endTime: "13:00", room: "Room 9" },
+      { subjectId: "sub-math", date: "2027-01-06", startTime: "10:00", endTime: "13:00", room: "" },
+    ] }));
+    expect(await screen.findByText("Timetable entry updated.")).toBeInTheDocument();
+  });
+
+  it("offers only papers students still have to clear, and those already on the timetable", async () => {
+    renderPage("/exam-admin/timetables?view=backlog");
+    await screen.findByText("Programming");
+    fireEvent.click(screen.getByRole("button", { name: /^Add Paper$/i }));
+    const options = within(screen.getByRole("dialog")).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Select Subject", "Programming (CS101)", "Mathematics (CS102)", "Statistics (CS103)"]);
   });
 });
 

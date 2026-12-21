@@ -6,6 +6,7 @@ import UiLoader from "../../components/ui/Loader";
 import { useApiData } from "../../hooks/useApiData";
 import { downloadResultPdf } from "../../services/marksService";
 import { fetchResults } from "../../services/studentApi";
+import { GRADE_BANDS as GRADES, gradeOf } from "../../utils/gradingRules";
 import {
   ArrowDownUp,
   ArrowRight,
@@ -23,7 +24,7 @@ import {
   Content area only - render it inside your student layout (next to the sidebar).
 
   You only pass raw marks. SGPA, CGPA, grades, percentage, result status and every
-  chart are calculated from them (10-point grading, defined in GRADES below).
+  chart are calculated from them (10-point grading, defined in utils/gradingRules.js).
 
   Props:
     semesters:  [{ id, name, held, declaredOn, subjects: [{ code, name, credits, internal, external,
@@ -98,16 +99,7 @@ const sampleSemesters = [
 ];
 
 /* ------------------------------- GRADING -------------------------------- */
-const GRADES = [
-  { g: "O", min: 90, pts: 10, label: "Outstanding" },
-  { g: "A+", min: 80, pts: 9, label: "Excellent" },
-  { g: "A", min: 70, pts: 8, label: "Very good" },
-  { g: "B+", min: 60, pts: 7, label: "Good" },
-  { g: "B", min: 50, pts: 6, label: "Above average" },
-  { g: "C", min: 40, pts: 5, label: "Average" },
-  { g: "F", min: 0, pts: 0, label: "Fail" },
-];
-const gradeOf = (pct) => GRADES.find((x) => pct >= x.min);
+const ABSENT_GRADE = { g: "AB", label: "Absent" };
 
 const GRADE_STYLE = {
   O: "bg-[#16285a] text-white",
@@ -116,7 +108,9 @@ const GRADE_STYLE = {
   "B+": "bg-[#16285a]/10 text-[#16285a]",
   B: "bg-[#f5b800]/25 text-[#7a5a00]",
   C: "bg-[#f5b800]/25 text-[#7a5a00]",
+  P: "bg-[#f5b800]/25 text-[#7a5a00]",
   F: "bg-[#8b0f1f] text-white",
+  AB: "bg-[#8b0f1f] text-white",
 };
 
 function compute(sem) {
@@ -127,13 +121,19 @@ function compute(sem) {
     const max = iMax + eMax;
     const pct = (total / max) * 100;
     const grade = gradeOf(pct);
-    // Pass or fail is the server's decision (40% is needed in the internal AND the external part, not only in total).
+    // Pass or fail, grade and grade point are the server's decision (14/40 internal AND 24/60 external are needed, not only the total).
     const passed = s.status ? s.status === "pass" : grade.g !== "F";
-    return { ...s, iMax, eMax, total, max, pct, grade: passed ? grade.g : "F", points: passed ? grade.pts : 0, passed };
+    return {
+      ...s, iMax, eMax, total, max, pct, passed,
+      grade: s.grade || (passed ? grade.g : "F"),
+      points: s.gradePoint ?? (passed ? grade.pts : 0),
+    };
   });
   const credits = rows.reduce((a, r) => a + r.credits, 0);
   // A backlog paper belongs to an earlier semester: it counts in the CGPA, not in this semester's SGPA.
-  const own = rows.filter((r) => !r.isBacklog);
+  // In a result with backlog papers only, the average is of those papers.
+  const regular = rows.filter((r) => !r.isBacklog);
+  const own = regular.length ? regular : rows;
   const ownCredits = own.reduce((a, r) => a + r.credits, 0);
   const ownWeighted = own.reduce((a, r) => a + r.points * r.credits, 0);
   const totalMarks = rows.reduce((a, r) => a + r.total, 0);
@@ -255,7 +255,7 @@ function StudentResultsView({
   };
 
   const rows = sort === "marks" ? [...sem.rows].sort((a, b) => b.pct - a.pct) : sem.rows;
-  const gradeCounts = GRADES.map((g) => ({ ...g, count: sem.rows.filter((r) => r.grade === g.g).length })).filter(
+  const gradeCounts = [...GRADES, ABSENT_GRADE].map((g) => ({ ...g, count: sem.rows.filter((r) => r.grade === g.g).length })).filter(
     (g) => g.count > 0
   );
 
@@ -829,12 +829,15 @@ async function apiLoadResults() {
     .sort((a, b) => (a.semester ?? 0) - (b.semester ?? 0) || String(a.publishedAt).localeCompare(String(b.publishedAt)))
     .map((r) => ({
       id: r._id,
-      name: `Semester ${r.semester}`,
+      // A backlog exam's result holds only papers written again for that semester.
+      name: `Semester ${r.semester}${(r.lines ?? []).length && r.lines.every((l) => l.isBacklog) ? " (Backlog)" : ""}`,
       held: monthYear(r.publishedAt),
       declaredOn: longDate(r.publishedAt),
       subjects: (r.lines ?? []).map((l) => ({
         subjectId: String(l.subjectId),
         status: l.status,
+        grade: l.grade,
+        gradePoint: l.gradePoint,
         isBacklog: Boolean(l.isBacklog),
         cleared: l.status === "fail" && passed.has(String(l.subjectId)),
         code: l.code,

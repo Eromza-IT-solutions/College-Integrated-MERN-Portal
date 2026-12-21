@@ -1,16 +1,14 @@
-// client/src/features/admin/examination/BacklogManagement.jsx
-//
 // Backlog Management — Examination Admin module.
-// Frontend-only: sample data + local state. No API calls.
+//
+// Papers: the subjects on the timetables of backlog exams. "Add Paper" works like Exam Sessions: choose a course and a
+// semester that have backlog students, tick the papers, and they become the exam's timetable (Exam Timetables ->
+// Backlog Timetable). Students: everyone who failed a paper, with where they stand, worked out by the server from the
+// published results and the exam forms.
 //
 // Theme (same as the Revaluation page):
 //   navy   #14234b   maroon #8e1a28   gold #f2c230   cream #fbf7f0
-//
-// NOTE: Render this page inside your existing Examination Admin layout
-// (the sidebar + topbar with the bell and "Exam Admin" chip come from that layout).
-// This file only renders the page content, so no existing dashboard file is touched.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FileText,
   Users,
@@ -28,39 +26,24 @@ import {
   CheckCircle2,
   CalendarClock,
   Ban,
+  FilePen,
   ClipboardList,
 } from "lucide-react";
 
+import { createExam, fetchBacklog, fetchExamReference, fetchExams, updateExam } from "../../../services/adminApi";
+import { useApiData } from "../../../hooks/useApiData";
+import { placePapers } from "./utils/paperDays";
+import { ROMAN, STATUS_OPTIONS, dayEnd, dayStart, describe, localDay, toServerStatus } from "./utils/examDates";
+
 /* ------------------------------------------------------------------ */
-/* Constants & sample data                                             */
+/* Constants                                                           */
 /* ------------------------------------------------------------------ */
 
 const SERIF = { fontFamily: "'Playfair Display', 'Libre Baskerville', Georgia, serif" };
 
-const SEMESTERS = ["I", "II", "III", "IV", "V", "VI"];
-const EXAMINATIONS = ["Backlog Exam – Dec 2026", "Backlog Exam – Jun 2026", "Supplementary – Nov 2026"];
-
-const PAPER_STATUSES = ["Open", "Scheduled", "Completed", "Cancelled"];
+const PAPER_STATUSES = ["Open", "Scheduled", "Completed", "Draft"];
 const STUDENT_STATUSES = ["Pending", "Registered", "Cleared", "Not Eligible"];
-
-const INITIAL_PAPERS = [
-  { id: "BP-001", code: "BCOM-301", subject: "Cost Accounting", semester: "III", examination: "Backlog Exam – Dec 2026", examDate: "2026-12-28", maxMarks: 100, fee: 300, status: "Open" },
-  { id: "BP-002", code: "BCA-302", subject: "Java Programming", semester: "III", examination: "Backlog Exam – Dec 2026", examDate: "2026-12-30", maxMarks: 100, fee: 300, status: "Scheduled" },
-  { id: "BP-003", code: "BCOM-402", subject: "Business Taxation", semester: "IV", examination: "Backlog Exam – Dec 2026", examDate: "2027-01-02", maxMarks: 100, fee: 300, status: "Scheduled" },
-  { id: "BP-004", code: "BCA-201", subject: "Data Structures", semester: "II", examination: "Backlog Exam – Jun 2026", examDate: "2026-06-18", maxMarks: 100, fee: 250, status: "Completed" },
-  { id: "BP-005", code: "BCOM-101", subject: "Financial Accounting", semester: "I", examination: "Supplementary – Nov 2026", examDate: "2026-11-12", maxMarks: 100, fee: 250, status: "Cancelled" },
-  { id: "BP-006", code: "BCA-503", subject: "Operating Systems", semester: "V", examination: "Backlog Exam – Dec 2026", examDate: "2027-01-05", maxMarks: 100, fee: 350, status: "Open" },
-];
-
-const INITIAL_STUDENTS = [
-  { id: "BS-001", name: "Demo Student 01", roll: "DEMO-001", course: "B.Com", semester: "V", subjects: ["Cost Accounting", "Business Taxation"], status: "Pending" },
-  { id: "BS-002", name: "Demo Student 02", roll: "DEMO-002", course: "BCA", semester: "III", subjects: ["Java Programming"], status: "Registered" },
-  { id: "BS-003", name: "Demo Student 03", roll: "DEMO-003", course: "B.Com", semester: "IV", subjects: ["Business Taxation", "Financial Accounting", "Cost Accounting"], status: "Pending" },
-  { id: "BS-004", name: "Demo Student 04", roll: "DEMO-004", course: "BCA", semester: "II", subjects: ["Data Structures"], status: "Cleared" },
-  { id: "BS-005", name: "Demo Student 05", roll: "DEMO-005", course: "BCA", semester: "V", subjects: ["Operating Systems"], status: "Registered" },
-  { id: "BS-006", name: "Demo Student 06", roll: "DEMO-006", course: "B.Com", semester: "I", subjects: ["Financial Accounting"], status: "Not Eligible" },
-  { id: "BS-007", name: "Demo Student 07", roll: "DEMO-007", course: "BCA", semester: "III", subjects: ["Java Programming", "Data Structures"], status: "Pending" },
-];
+const STUDENT_STATUS_LABEL = { pending: "Pending", registered: "Registered", cleared: "Cleared", notEligible: "Not Eligible" };
 
 const STATUS_STYLE = {
   Open: { bg: "bg-blue-50", text: "text-blue-700", dot: "bg-blue-500" },
@@ -69,7 +52,7 @@ const STATUS_STYLE = {
   Pending: { bg: "bg-orange-50", text: "text-orange-700", dot: "bg-orange-500" },
   Completed: { bg: "bg-emerald-50", text: "text-emerald-700", dot: "bg-emerald-500" },
   Cleared: { bg: "bg-emerald-50", text: "text-emerald-700", dot: "bg-emerald-500" },
-  Cancelled: { bg: "bg-red-50", text: "text-red-700", dot: "bg-red-500" },
+  Draft: { bg: "bg-slate-100", text: "text-slate-600", dot: "bg-slate-400" },
   "Not Eligible": { bg: "bg-red-50", text: "text-red-700", dot: "bg-red-500" },
 };
 
@@ -82,6 +65,22 @@ const formatDate = (iso) =>
     ? new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
     : "—";
 
+/** Where a paper stands: Draft (students do not see the exam yet), Open (form can be filled now), Scheduled, Completed. */
+const paperStatus = (exam, date) => {
+  if (exam.status === "closed" || date < localDay(new Date())) return "Completed";
+  if (exam.status === "draft") return "Draft";
+  const now = Date.now();
+  return now >= new Date(exam.formOpensAt).getTime() && now <= new Date(exam.formClosesAt).getTime() ? "Open" : "Scheduled";
+};
+
+/** A saved timetable paper, as the server takes it back. */
+const toSchedule = (paper) => ({
+  subjectId: String(paper.subjectId),
+  date: String(paper.date).slice(0, 10),
+  startTime: paper.startTime,
+  endTime: paper.endTime,
+  ...(paper.room ? { room: paper.room } : {}),
+});
 
 const downloadCSV = (filename, headers, rows) => {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -119,10 +118,6 @@ const StatusPill = ({ status }) => {
   );
 };
 
-const DemoBadge = () => (
-  <span className="rounded-md bg-[#fdeec0] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#9a6b00]">DEMO</span>
-);
-
 const RowIcon = ({ icon: Icon }) => (
   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#14234b] text-white">
     <Icon size={16} />
@@ -135,11 +130,11 @@ const IconButton = ({ title, onClick, icon: Icon, danger }) => (
     title={title}
     aria-label={title}
     onClick={onClick}
-    className={`rounded-lg p-1.5 text-slate-500 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/40 ${
+    className={`shrink-0 rounded-lg p-1.5 text-slate-500 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/40 ${
       danger ? "hover:bg-red-50 hover:text-red-600" : "hover:bg-[#14234b]/10 hover:text-[#14234b]"
     }`}
   >
-    <Icon size={17} />
+    <Icon size={17} className="shrink-0" />
   </button>
 );
 
@@ -240,11 +235,12 @@ const ExportButton = ({ onClick }) => (
   </button>
 );
 
-const PrimaryButton = ({ children, onClick, icon: Icon }) => (
+const PrimaryButton = ({ children, onClick, icon: Icon, disabled }) => (
   <button
     type="button"
     onClick={onClick}
-    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#8e1a28] px-5 text-xs font-bold text-white shadow-md shadow-[#8e1a28]/25 transition hover:bg-[#7a1522] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/50"
+    disabled={disabled}
+    className="disabled:cursor-not-allowed disabled:opacity-50 inline-flex h-10 items-center gap-2 rounded-xl bg-[#8e1a28] px-5 text-xs font-bold text-white shadow-md shadow-[#8e1a28]/25 transition hover:bg-[#7a1522] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/50"
   >
     {Icon && <Icon size={15} />} {children}
   </button>
@@ -351,89 +347,213 @@ const DetailRow = ({ label, children }) => (
 /* Manage Backlog Papers                                               */
 /* ------------------------------------------------------------------ */
 
-const EMPTY_PAPER = { code: "", subject: "", semester: "I", examination: EXAMINATIONS[0], examDate: "", maxMarks: 100, fee: 300, status: "Open" };
-
-const PaperForm = ({ initial, onSave, onClose }) => {
-  const [form, setForm] = useState(initial);
-  const [errors, setErrors] = useState({});
+/**
+ * Add or edit a backlog exam. Course and semester list only those with backlog students, and the papers are exactly the
+ * subjects those students still have to clear. exam: the exam being edited (its course and semester are fixed), or null.
+ */
+const PaperForm = ({ exam, courses, exams, subjectOf, reference, onSave, onClose }) => {
+  const years = reference?.academicYears ?? [];
+  const [form, setForm] = useState(() =>
+    exam
+      ? {
+          name: exam.name,
+          programId: String(exam.programId),
+          semester: String(exam.semester),
+          academicYearId: String(exam.academicYearId),
+          formOpens: localDay(exam.formOpensAt),
+          formCloses: localDay(exam.formClosesAt),
+          papersStart: String(exam.examStartsAt || "").slice(0, 10),
+          papersEnd: String(exam.examEndsAt || "").slice(0, 10),
+          status: exam.status === "draft" ? "Draft" : exam.status === "closed" ? "Completed" : new Date(exam.formOpensAt) > new Date() ? "Scheduled" : "Active",
+        }
+      : {
+          name: "", programId: "", semester: "", academicYearId: years.find((y) => y.status === "current")?._id || "",
+          formOpens: "", formCloses: "", papersStart: "", papersEnd: "", status: "Draft",
+        }
+  );
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = () => {
-    const e = {};
-    if (!form.code.trim()) e.code = "Enter the paper code.";
-    if (!form.subject.trim()) e.subject = "Enter the subject name.";
-    if (!form.examDate) e.examDate = "Choose the exam date.";
-    if (!(Number(form.maxMarks) > 0)) e.maxMarks = "Marks must be above 0.";
-    if (Number(form.fee) < 0 || form.fee === "") e.fee = "Enter the fee.";
-    setErrors(e);
-    if (Object.keys(e).length === 0) onSave({ ...form, maxMarks: Number(form.maxMarks), fee: Number(form.fee) });
+  const existing = useMemo(() => exam?.schedule ?? [], [exam]);
+  const course = courses.find((c) => String(c._id) === form.programId);
+  const semesters = exam ? [exam.semester] : (course?.semesters ?? []).map((s) => s.semester);
+  const chooseCourse = (programId) => {
+    const first = courses.find((c) => String(c._id) === programId)?.semesters[0]?.semester;
+    setForm((f) => ({ ...f, programId, semester: first ? String(first) : "" }));
   };
+
+  // The backlog papers of the chosen course and semester, then any other paper already on this exam's timetable.
+  const papers = useMemo(() => {
+    const found = course?.semesters.find((s) => String(s.semester) === form.semester)?.papers ?? [];
+    const elsewhere = new Map(
+      exams.filter((e) => e._id !== exam?._id)
+        .flatMap((e) => e.schedule.filter((p) => paperStatus(e, String(p.date).slice(0, 10)) !== "Completed").map((p) => [String(p.subjectId), e.name]))
+    );
+    const listed = new Set(found.map((p) => String(p._id)));
+    const others = existing.filter((p) => !listed.has(String(p.subjectId))).map((p) => ({ studentCount: 0, ...subjectOf(p.subjectId), _id: p.subjectId }));
+    const scheduled = new Set(existing.map((p) => String(p.subjectId)));
+    return [...found, ...others].map((p) => {
+      const id = String(p._id);
+      return { ...p, id, scheduled: scheduled.has(id), takenBy: scheduled.has(id) ? "" : elsewhere.get(id) || "" };
+    });
+  }, [course, form.semester, exams, exam, existing, subjectOf]);
+
+  // A new exam starts with its compulsory (major) papers ticked; an existing one with the papers on its timetable.
+  const [ticked, setTicked] = useState(() => new Set());
+  useEffect(() => {
+    setTicked(new Set(papers.filter((p) => (exam ? p.scheduled : p.compulsory && !p.takenBy)).map((p) => p.id)));
+    // Only when another list of papers is shown: a background refresh must not undo the ticks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.programId, form.semester, exam]);
+  const isLocked = (p) => Boolean(p.takenBy) || (!exam && p.compulsory);
+  const toggle = (id) =>
+    setTicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const submit = async () => {
+    if (!form.name.trim() || !form.programId || !form.semester || !form.academicYearId || !form.formOpens || !form.formCloses || !form.papersStart || !form.papersEnd) {
+      return setError("Please complete all required fields.");
+    }
+    if (form.formCloses < form.formOpens) return setError("The exam form cannot close before it opens.");
+    if (form.papersEnd < form.papersStart) return setError("Papers cannot end before they start.");
+    if (!ticked.size) return setError("Choose at least one backlog paper.");
+
+    // Papers already on the timetable keep their day, time and room; new ones go on the free days from Papers start.
+    const kept = existing.filter((p) => ticked.has(String(p.subjectId))).map(toSchedule);
+    const added = papers.filter((p) => ticked.has(p.id) && !p.scheduled).map((p) => p.id);
+    const removed = papers.filter((p) => p.scheduled && !ticked.has(p.id));
+    let placed;
+    try {
+      placed = placePapers(added, { from: form.papersStart, to: form.papersEnd, takenDays: kept.map((p) => p.date) });
+    } catch (err) {
+      return setError(err.message);
+    }
+    if (removed.length && !window.confirm(`Remove from the backlog timetable: ${removed.map((p) => `${p.code} · ${p.name}`).join(", ")}?`)) return undefined;
+
+    setError("");
+    setSaving(true);
+    try {
+      await onSave({ ...form, name: form.name.trim(), schedule: [...kept, ...placed], added: added.length });
+    } catch (err) {
+      setError(describe(err)); // the form stays open so nothing typed is lost
+    } finally {
+      setSaving(false);
+    }
+    return undefined;
+  };
+
+  const dateField = (label, key, min) => (
+    <Field label={label}>
+      <input type="date" className={inputCls} min={min || undefined} value={form[key]} onChange={(e) => set(key, e.target.value)} />
+    </Field>
+  );
 
   return (
     <Modal
-      title={initial.id ? "Edit Backlog Paper" : "Add Backlog Paper"}
+      title={exam ? "Edit Backlog Papers" : "Add Backlog Papers"}
       onClose={onClose}
       footer={
         <>
           <GhostButton onClick={onClose}>Cancel</GhostButton>
-          <PrimaryButton onClick={submit}>{initial.id ? "Save changes" : "Add paper"}</PrimaryButton>
+          <PrimaryButton onClick={submit} disabled={saving}>{saving ? "Saving..." : exam ? "Save changes" : "Add papers"}</PrimaryButton>
         </>
       }
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Paper code" error={errors.code}>
-          <input className={inputCls} value={form.code} onChange={(e) => set("code", e.target.value)} placeholder="BCOM-301" />
-        </Field>
-        <Field label="Semester">
-          <select className={inputCls} value={form.semester} onChange={(e) => set("semester", e.target.value)}>
-            {SEMESTERS.map((s) => (
-              <option key={s}>{s}</option>
+        <div className="sm:col-span-2">
+          <Field label="Examination name *">
+            <input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Backlog Examination 2026-27" />
+          </Field>
+        </div>
+        <Field label="Course *">
+          <select className={inputCls} value={form.programId} disabled={Boolean(exam)} onChange={(e) => chooseCourse(e.target.value)}>
+            <option value="">Select a course...</option>
+            {exam && !course && <option value={form.programId}>{reference?.programs?.find((p) => p._id === form.programId)?.name || "This course"}</option>}
+            {courses.map((c) => (
+              <option key={c._id} value={c._id}>{c.name}</option>
             ))}
           </select>
         </Field>
-        <div className="sm:col-span-2">
-          <Field label="Subject" error={errors.subject}>
-            <input className={inputCls} value={form.subject} onChange={(e) => set("subject", e.target.value)} placeholder="Cost Accounting" />
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Field label="Examination">
-            <select className={inputCls} value={form.examination} onChange={(e) => set("examination", e.target.value)}>
-              {EXAMINATIONS.map((x) => (
-                <option key={x}>{x}</option>
+        <Field label="Semester *">
+          <select className={inputCls} value={form.semester} disabled={Boolean(exam) || !form.programId} onChange={(e) => set("semester", e.target.value)}>
+            {!semesters.length && <option value="">Choose a course first</option>}
+            {semesters.map((s) => (
+              <option key={s} value={s}>Semester {ROMAN[s]}</option>
+            ))}
+          </select>
+        </Field>
+
+        {!exam && !courses.length && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800 sm:col-span-2">
+            No student has a paper to clear. A paper appears here once a result with a failed paper is published.
+          </p>
+        )}
+
+        {form.programId && (
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1.5 block text-xs font-semibold text-[#14234b]">Backlog papers *</legend>
+            <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1">
+              {papers.map((p) => (
+                <label key={p.id} className={`flex items-center gap-3 px-3 py-2 text-sm text-slate-700 ${isLocked(p) ? "" : "cursor-pointer"} ${p.takenBy ? "opacity-60" : ""}`}>
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#8e1a28]" checked={ticked.has(p.id)} disabled={isLocked(p)} onChange={() => toggle(p.id)} />
+                  <span className="flex-1">
+                    {p.code} · {p.name}
+                    {p.takenBy && <span className="block text-[11px] text-slate-400">Already on the timetable of {p.takenBy}</span>}
+                  </span>
+                  {p.compulsory && <span className="rounded-md bg-[#8e1a28]/10 px-2 py-0.5 text-[11px] font-semibold text-[#8e1a28]">Major · Compulsory</span>}
+                  <span className="whitespace-nowrap text-xs text-slate-400">{p.studentCount} student{p.studentCount === 1 ? "" : "s"}</span>
+                </label>
               ))}
-            </select>
-          </Field>
-        </div>
-        <Field label="Exam date" error={errors.examDate}>
-          <input type="date" className={inputCls} value={form.examDate} onChange={(e) => set("examDate", e.target.value)} />
+            </div>
+          </fieldset>
+        )}
+
+        <Field label="Academic term *">
+          <select className={inputCls} value={form.academicYearId} onChange={(e) => set("academicYearId", e.target.value)}>
+            <option value="">Select an academic year...</option>
+            {years.map((y) => (
+              <option key={y._id} value={y._id}>{y.label}</option>
+            ))}
+          </select>
         </Field>
         <Field label="Status">
           <select className={inputCls} value={form.status} onChange={(e) => set("status", e.target.value)}>
-            {PAPER_STATUSES.map((s) => (
+            {STATUS_OPTIONS.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
         </Field>
-        <Field label="Maximum marks" error={errors.maxMarks}>
-          <input type="number" min="1" className={inputCls} value={form.maxMarks} onChange={(e) => set("maxMarks", e.target.value)} />
-        </Field>
-        <Field label="Fee (₹)" error={errors.fee}>
-          <input type="number" min="0" className={inputCls} value={form.fee} onChange={(e) => set("fee", e.target.value)} />
-        </Field>
+        {dateField("Exam form opens *", "formOpens")}
+        {dateField("Exam form closes *", "formCloses", form.formOpens)}
+        {dateField("Papers start *", "papersStart")}
+        {dateField("Papers end *", "papersEnd", form.papersStart)}
       </div>
+
+      {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{error}</p>}
+      <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
+        The ticked papers go to the Backlog Timetable (Exam Timetables page), one per day from Papers start (10:00–13:00, no
+        Sundays); change dates, times and rooms there. Only students with a backlog in these papers can fill the exam form,
+        while the status is Active and today is between the form dates.
+      </p>
     </Modal>
   );
 };
 
-const PapersTab = ({ papers, setPapers, notify }) => {
+const PapersTab = ({ papers, data, loading, problem, reload, notify }) => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [exam, setExam] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState({ key: "examDate", dir: "desc" });
-  const [form, setForm] = useState(null); // paper object for add/edit
+  const [form, setForm] = useState(null); // { exam } while the add / edit dialog is open (exam: null to add)
   const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const examNames = [...new Set(papers.map((p) => p.examination))];
 
   const count = (s) => papers.filter((p) => p.status === s).length;
 
@@ -443,36 +563,65 @@ const PapersTab = ({ papers, setPapers, notify }) => {
       (p) =>
         (statusFilter === "all" || p.status === statusFilter) &&
         (exam === "all" || p.examination === exam) &&
-        (!q || [p.id, p.code, p.subject, p.examination].some((v) => v.toLowerCase().includes(q)))
+        (!q || [p.code, p.subject, p.course, p.examination].some((v) => v.toLowerCase().includes(q)))
     );
     return sortRows(filtered, sort);
   }, [papers, statusFilter, exam, query, sort]);
 
   const onSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
 
-  const savePaper = (data) => {
-    if (data.id) {
-      setPapers((ps) => ps.map((p) => (p.id === data.id ? data : p)));
-      notify("Backlog paper updated.");
+  // Create or update the backlog exam. A failure is thrown to the dialog, which shows it.
+  const saveExam = async (values) => {
+    const body = {
+      name: values.name,
+      academicYearId: values.academicYearId,
+      formOpensAt: dayStart(values.formOpens),
+      formClosesAt: dayEnd(values.formCloses),
+      examStartsAt: values.papersStart,
+      examEndsAt: values.papersEnd,
+      schedule: values.schedule,
+    };
+    const status = toServerStatus(values.status);
+    const count = `${values.added} paper${values.added === 1 ? "" : "s"}`;
+    let message = values.added ? `${count} added to the Backlog Timetable.` : "Backlog papers updated.";
+
+    if (form.exam) {
+      await updateExam(form.exam._id, { ...body, status });
     } else {
-      const next = Math.max(0, ...papers.map((p) => parseInt(p.id.split("-")[1], 10))) + 1;
-      setPapers((ps) => [{ ...data, id: `BP-${String(next).padStart(3, "0")}` }, ...ps]);
-      notify("Backlog paper added.");
+      const created = await createExam({ ...body, programId: values.programId, semester: Number(values.semester), isBacklog: true });
+      if (status !== "draft") {
+        try {
+          await updateExam(created._id, { status }); // a new exam starts as a draft
+        } catch (err) {
+          message = `${count} added, but the exam is still a draft: ${describe(err)}`;
+        }
+      }
     }
     setForm(null);
+    notify(message);
+    reload();
   };
 
-  const confirmDelete = () => {
-    setPapers((ps) => ps.filter((p) => p.id !== deleting.id));
-    notify("Backlog paper deleted.");
-    setDeleting(null);
+  const confirmDelete = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await updateExam(deleting.exam._id, { schedule: deleting.exam.schedule.filter((p) => String(p.subjectId) !== deleting.subjectId).map(toSchedule) });
+      notify("Backlog paper removed from the timetable.");
+      reload();
+    } catch (err) {
+      notify(describe(err));
+    } finally {
+      setBusy(false);
+      setDeleting(null);
+    }
   };
 
   const exportCSV = () =>
     downloadCSV(
       "backlog-papers.csv",
-      ["Paper ID", "Code", "Subject", "Semester", "Examination", "Exam Date", "Max Marks", "Fee", "Status"],
-      rows.map((p) => [p.id, p.code, p.subject, p.semester, p.examination, p.examDate, p.maxMarks, p.fee, p.status])
+      ["Code", "Subject", "Course", "Semester", "Examination", "Exam Date", "Max Marks", "Students", "Status"],
+      rows.map((p) => [p.code, p.subject, p.course, p.semester, p.examination, p.examDate, p.maxMarks, p.students, p.status])
     );
 
   const stats = [
@@ -480,18 +629,18 @@ const PapersTab = ({ papers, setPapers, notify }) => {
     { key: "Open", label: "Open", value: count("Open"), icon: ClipboardList, hint: "Filter open" },
     { key: "Scheduled", label: "Scheduled", value: count("Scheduled"), icon: CalendarClock, hint: "Filter scheduled" },
     { key: "Completed", label: "Completed", value: count("Completed"), icon: CheckCircle2, hint: "Filter completed" },
-    { key: "Cancelled", label: "Cancelled", value: count("Cancelled"), icon: Ban, hint: "Filter cancelled" },
+    { key: "Draft", label: "Draft", value: count("Draft"), icon: FilePen, hint: "Filter draft" },
   ];
   const chips = [{ key: "all", label: "All", count: papers.length }, ...PAPER_STATUSES.map((s) => ({ key: s, label: s, count: count(s) }))];
 
   const columns = [
     {
-      key: "id",
-      label: "Paper ID",
+      key: "code",
+      label: "Paper Code",
       render: (p) => (
         <div className="flex items-center gap-3">
           <RowIcon icon={FileText} />
-          <span className="font-bold text-[#14234b]">{p.id}</span>
+          <span className="font-bold text-[#14234b]">{p.code}</span>
         </div>
       ),
     },
@@ -501,7 +650,7 @@ const PapersTab = ({ papers, setPapers, notify }) => {
       render: (p) => (
         <div>
           <div className="font-medium text-slate-700">{p.subject}</div>
-          <div className="text-[11px] text-slate-400">{p.code}</div>
+          <div className="text-[11px] text-slate-400">{p.course}</div>
         </div>
       ),
     },
@@ -509,16 +658,11 @@ const PapersTab = ({ papers, setPapers, notify }) => {
     { key: "examination", label: "Examination", render: (p) => p.examination },
     { key: "examDate", label: "Exam Date", render: (p) => formatDate(p.examDate) },
     { key: "maxMarks", label: "Max Marks", render: (p) => p.maxMarks },
-    { key: "fee", label: "Fee (₹)", render: (p) => p.fee },
+    { key: "students", label: "Students", render: (p) => p.students },
     {
       key: "status",
       label: "Status",
-      render: (p) => (
-        <div className="flex items-center gap-2">
-          <StatusPill status={p.status} />
-          <DemoBadge />
-        </div>
-      ),
+      render: (p) => <StatusPill status={p.status} />,
     },
     {
       key: "actions",
@@ -528,7 +672,7 @@ const PapersTab = ({ papers, setPapers, notify }) => {
       render: (p) => (
         <div className="flex justify-end gap-1">
           <IconButton title="View" icon={Eye} onClick={() => setViewing(p)} />
-          <IconButton title="Edit" icon={Pencil} onClick={() => setForm(p)} />
+          <IconButton title="Edit" icon={Pencil} onClick={() => setForm({ exam: p.exam })} />
           <IconButton title="Delete" icon={Trash2} danger onClick={() => setDeleting(p)} />
         </div>
       ),
@@ -544,29 +688,31 @@ const PapersTab = ({ papers, setPapers, notify }) => {
         <div className="flex flex-col gap-3 p-5 xl:flex-row xl:items-center xl:justify-between">
           <FilterChips chips={chips} active={statusFilter} onSelect={setStatusFilter} />
           <div className="flex flex-wrap items-center gap-2">
-            <SelectBox value={exam} onChange={setExam} options={EXAMINATIONS} allLabel="All Examinations" />
+            <SelectBox value={exam} onChange={setExam} options={examNames} allLabel="All Examinations" />
             <SearchBox value={query} onChange={setQuery} placeholder="Search paper or subject" />
             <ExportButton onClick={exportCSV} />
-            <PrimaryButton icon={Plus} onClick={() => setForm(EMPTY_PAPER)}>
+            <PrimaryButton icon={Plus} disabled={loading || Boolean(problem)} onClick={() => setForm({ exam: null })}>
               Add Paper
             </PrimaryButton>
           </div>
         </div>
-        <DataTable columns={columns} rows={rows} sort={sort} onSort={onSort} emptyText="No backlog papers match your filters." />
+        <DataTable columns={columns} rows={rows} sort={sort} onSort={onSort} emptyText={problem || (loading ? "Loading backlog papers..." : papers.length ? "No backlog papers match your filters." : "No backlog papers yet. Use Add Paper to schedule them.")} />
       </section>
 
-      {form && <PaperForm initial={form} onSave={savePaper} onClose={() => setForm(null)} />}
+      {form && <PaperForm {...data} exam={form.exam} onSave={saveExam} onClose={() => setForm(null)} />}
 
       {viewing && (
         <Modal title="Backlog Paper Details" onClose={() => setViewing(null)} footer={<GhostButton onClick={() => setViewing(null)}>Close</GhostButton>}>
-          <DetailRow label="Paper ID">{viewing.id}</DetailRow>
           <DetailRow label="Paper code">{viewing.code}</DetailRow>
           <DetailRow label="Subject">{viewing.subject}</DetailRow>
+          <DetailRow label="Course">{viewing.course}</DetailRow>
           <DetailRow label="Semester">Sem {viewing.semester}</DetailRow>
           <DetailRow label="Examination">{viewing.examination}</DetailRow>
           <DetailRow label="Exam date">{formatDate(viewing.examDate)}</DetailRow>
+          <DetailRow label="Time">{viewing.time}</DetailRow>
+          <DetailRow label="Room">{viewing.room || "Not set"}</DetailRow>
           <DetailRow label="Max marks">{viewing.maxMarks}</DetailRow>
-          <DetailRow label="Fee">₹{viewing.fee}</DetailRow>
+          <DetailRow label="Students to clear it">{viewing.students}</DetailRow>
           <DetailRow label="Status">
             <StatusPill status={viewing.status} />
           </DetailRow>
@@ -583,6 +729,7 @@ const PapersTab = ({ papers, setPapers, notify }) => {
               <button
                 type="button"
                 onClick={confirmDelete}
+                disabled={busy}
                 className="h-10 rounded-xl bg-red-600 px-5 text-xs font-bold text-white hover:bg-red-700"
               >
                 Delete paper
@@ -592,9 +739,9 @@ const PapersTab = ({ papers, setPapers, notify }) => {
         >
           <p className="text-sm text-slate-600">
             <span className="font-semibold text-[#14234b]">
-              {deleting.id} · {deleting.subject}
+              {deleting.code} · {deleting.subject}
             </span>{" "}
-            will be removed from the list. This can't be undone.
+            will be removed from the timetable of {deleting.examination}. You can add it again later.
           </p>
         </Modal>
       )}
@@ -606,14 +753,13 @@ const PapersTab = ({ papers, setPapers, notify }) => {
 /* Backlog Students                                                    */
 /* ------------------------------------------------------------------ */
 
-const StudentsTab = ({ students, setStudents, notify }) => {
+const StudentsTab = ({ students, loading, problem }) => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [semester, setSemester] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState({ key: "name", dir: "asc" });
   const [viewing, setViewing] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [newStatus, setNewStatus] = useState("Pending");
+  const semesters = [...new Set(students.map((s) => s.semester))].sort((a, b) => ROMAN.indexOf(a) - ROMAN.indexOf(b));
 
   const count = (s) => students.filter((x) => x.status === s).length;
 
@@ -629,17 +775,6 @@ const StudentsTab = ({ students, setStudents, notify }) => {
   }, [students, statusFilter, semester, query, sort]);
 
   const onSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
-
-  const openEdit = (s) => {
-    setEditing(s);
-    setNewStatus(s.status);
-  };
-
-  const saveStatus = () => {
-    setStudents((list) => list.map((s) => (s.id === editing.id ? { ...s, status: newStatus } : s)));
-    notify("Student status updated.");
-    setEditing(null);
-  };
 
   const exportCSV = () =>
     downloadCSV(
@@ -694,12 +829,7 @@ const StudentsTab = ({ students, setStudents, notify }) => {
     {
       key: "status",
       label: "Status",
-      render: (s) => (
-        <div className="flex items-center gap-2">
-          <StatusPill status={s.status} />
-          <DemoBadge />
-        </div>
-      ),
+      render: (s) => <StatusPill status={s.status} />,
     },
     {
       key: "actions",
@@ -709,7 +839,6 @@ const StudentsTab = ({ students, setStudents, notify }) => {
       render: (s) => (
         <div className="flex justify-end gap-1">
           <IconButton title="View" icon={Eye} onClick={() => setViewing(s)} />
-          <IconButton title="Update status" icon={Pencil} onClick={() => openEdit(s)} />
         </div>
       ),
     },
@@ -728,12 +857,12 @@ const StudentsTab = ({ students, setStudents, notify }) => {
         <div className="flex flex-col gap-3 p-5 xl:flex-row xl:items-center xl:justify-between">
           <FilterChips chips={chips} active={statusFilter} onSelect={setStatusFilter} />
           <div className="flex flex-wrap items-center gap-2">
-            <SelectBox value={semester} onChange={setSemester} options={SEMESTERS} allLabel="All Semesters" />
+            <SelectBox value={semester} onChange={setSemester} options={semesters} allLabel="All Semesters" />
             <SearchBox value={query} onChange={setQuery} placeholder="Search student or subject" />
             <ExportButton onClick={exportCSV} />
           </div>
         </div>
-        <DataTable columns={columns} rows={rows} sort={sortView} onSort={sortAdapter} emptyText="No backlog students match your filters." minWidth="min-w-[860px]" />
+        <DataTable columns={columns} rows={rows} sort={sortView} onSort={sortAdapter} emptyText={problem || (loading ? "Loading backlog students..." : students.length ? "No backlog students match your filters." : "No student has failed a paper in a published result.")} minWidth="min-w-[860px]" />
       </section>
 
       {viewing && (
@@ -744,8 +873,11 @@ const StudentsTab = ({ students, setStudents, notify }) => {
           <DetailRow label="Semester">Sem {viewing.semester}</DetailRow>
           <DetailRow label="Backlog subjects">
             <span className="flex flex-col items-end gap-1">
-              {viewing.subjects.map((s) => (
-                <span key={s}>{s}</span>
+              {viewing.papers.map((p) => (
+                <span key={p._id}>
+                  {p.code} · {p.name} (Sem {ROMAN[p.semester]})
+                  <span className="text-slate-400">{p.cleared ? " – cleared" : p.registered ? " – registered" : ""}</span>
+                </span>
               ))}
             </span>
           </DetailRow>
@@ -755,29 +887,6 @@ const StudentsTab = ({ students, setStudents, notify }) => {
         </Modal>
       )}
 
-      {editing && (
-        <Modal
-          title="Update Status"
-          onClose={() => setEditing(null)}
-          footer={
-            <>
-              <GhostButton onClick={() => setEditing(null)}>Cancel</GhostButton>
-              <PrimaryButton onClick={saveStatus}>Save changes</PrimaryButton>
-            </>
-          }
-        >
-          <p className="mb-4 text-sm text-slate-600">
-            <span className="font-semibold text-[#14234b]">{editing.name}</span> · {editing.roll}
-          </p>
-          <Field label="Backlog status">
-            <select className={inputCls} value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
-              {STUDENT_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
-        </Modal>
-      )}
     </>
   );
 };
@@ -793,13 +902,48 @@ const TABS = [
 
 export default function BacklogManagement() {
   const [tab, setTab] = useState("papers");
-  const [papers, setPapers] = useState(INITIAL_PAPERS);
-  const [students, setStudents] = useState(INITIAL_STUDENTS);
+  const { data: loaded, loading, error, refresh } = useApiData(
+    () => Promise.all([fetchExams({ isBacklog: true }), fetchBacklog(), fetchExamReference()]),
+    "backlog-management"
+  );
+  const problem = error ? `Could not load the backlog: ${error.message}` : "";
+
+  const { papers, students, data } = useMemo(() => {
+    const [exams, backlog, reference] = loaded ?? [[], { courses: [], students: [] }, null];
+    const subjects = new Map((reference?.subjects ?? []).map((s) => [String(s._id), s]));
+    const programs = new Map((reference?.programs ?? []).map((p) => [String(p._id), p.name]));
+    const waiting = new Map(backlog.courses.flatMap((c) => c.semesters.flatMap((s) => s.papers.map((p) => [String(p._id), p.studentCount]))));
+    const subjectOf = (id) => subjects.get(String(id)) || { code: "—", name: "Subject not found" };
+    return {
+      data: { exams, courses: backlog.courses, reference, subjectOf },
+      papers: exams.flatMap((exam) =>
+        (exam.schedule ?? []).map((item) => {
+          const subject = subjectOf(item.subjectId);
+          const examDate = String(item.date).slice(0, 10);
+          return {
+            id: `${exam._id}:${item.subjectId}`, exam, subjectId: String(item.subjectId), code: subject.code, subject: subject.name,
+            course: programs.get(String(exam.programId)) || "—", semester: ROMAN[exam.semester], examination: exam.name,
+            examDate, time: `${item.startTime} – ${item.endTime}`, room: item.room,
+            maxMarks: (subject.maxInternal ?? 0) + (subject.maxExternal ?? 0), students: waiting.get(String(item.subjectId)) ?? 0,
+            status: paperStatus(exam, examDate),
+          };
+        })
+      ),
+      // The papers still to clear; a student who cleared everything shows what they had failed.
+      students: backlog.students.map((s) => {
+        const open = s.papers.filter((p) => !p.cleared);
+        return {
+          id: s._id, name: s.name, roll: s.rollNumber || s.enrollmentNumber || "—", course: s.programName, semester: ROMAN[s.semester],
+          papers: s.papers, subjects: (open.length ? open : s.papers).map((p) => p.name), status: STUDENT_STATUS_LABEL[s.status],
+        };
+      }),
+    };
+  }, [loaded]);
   const [toast, setToast] = useState("");
 
   const notify = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(""), 2500);
+    setTimeout(() => setToast(""), 4000);
   };
 
   return (
@@ -814,7 +958,7 @@ export default function BacklogManagement() {
           <div>
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#8e1a28]">Examination Cell · Read to Lead</p>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600">
-              Manage backlog papers, track students with pending backlogs and update their clearance status.
+              Manage backlog papers, and track students with pending backlogs and their clearance status.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 self-start rounded-full border border-[#f2c230]/60 bg-white px-4 py-2 text-xs font-bold text-[#14234b] shadow-sm">
@@ -845,9 +989,9 @@ export default function BacklogManagement() {
         </div>
 
         {tab === "papers" ? (
-          <PapersTab papers={papers} setPapers={setPapers} notify={notify} />
+          <PapersTab papers={papers} data={data} loading={loading} problem={problem} reload={refresh} notify={notify} />
         ) : (
-          <StudentsTab students={students} setStudents={setStudents} notify={notify} />
+          <StudentsTab students={students} loading={loading} problem={problem} />
         )}
       </div>
 

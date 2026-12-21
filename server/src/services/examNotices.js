@@ -1,12 +1,12 @@
 import env from '../config/env.js';
 import Exam from '../models/Exam.js';
 import ExamForm from '../models/ExamForm.js';
+import Result from '../models/Result.js';
 import Program from '../models/Program.js';
 import Student from '../models/Student.js';
-import User from '../models/User.js';
 import { notify } from './notificationService.js';
-import { sendEmail } from './emailService.js';
-import { EXAM_STATUS, EXAM_FORM_STATUS, STUDENT_STATUS, USER_STATUS } from '../utils/constants.js';
+import { emailStudents } from './studentEmails.js';
+import { EXAM_STATUS, EXAM_FORM_STATUS, STUDENT_STATUS } from '../utils/constants.js';
 
 /**
  * Exam form notices for the students of an exam's class (its program and semester): a notification in their bell and
@@ -24,7 +24,6 @@ import { EXAM_STATUS, EXAM_FORM_STATUS, STUDENT_STATUS, USER_STATUS } from '../u
  */
 
 const LINK = '/student/examinations';
-const COLLEGE = 'Abeda Inamdar Senior College';
 const TITLES = {
   opened: 'Exam form open',
   reopened: 'Exam form reopened',
@@ -40,7 +39,7 @@ const inClosingWindow = (exam, now) => now.getTime() >= time(exam.formClosesAt) 
 const noEmails = () => Promise.resolve({ sent: 0, notSent: 0 });
 
 function messageFor(kind, exam, programName, now) {
-  const forClass = `${programName || 'your class'}, Semester ${exam.semester}`;
+  const forClass = `${programName || 'your class'}, Semester ${exam.semester}${exam.isBacklog ? ' backlog papers' : ''}`;
   if (kind === 'closingSoon') {
     return `The last date to fill the examination form for ${exam.name} (${forClass}) is ${dayText(exam.formClosesAt)}. You have not submitted it yet.`;
   }
@@ -50,9 +49,19 @@ function messageFor(kind, exam, programName, now) {
   return `The examination form for ${exam.name} (${forClass}) is available. ${when}`;
 }
 
-/** Active students of the exam's class. For "closingSoon", only those whose form is not submitted or approved yet. */
+/**
+ * Which students an exam is for: its class (program and current semester). A backlog exam is for the students of the
+ * program, whatever semester they are in now, who still have to clear one of its papers.
+ */
+async function audience(exam) {
+  if (!exam.isBacklog) return { currentSemester: exam.semester };
+  const failed = await Result.failedPapers({ subjectIds: (exam.schedule || []).map((item) => item.subjectId) });
+  return { currentSemester: { $gte: exam.semester }, _id: { $in: failed.filter((row) => !row.cleared).map((row) => row.studentId) } };
+}
+
+/** Active students the exam is for. For "closingSoon", only those whose form is not submitted or approved yet. */
 async function recipients(exam, kind) {
-  const students = await Student.find({ programId: exam.programId, currentSemester: exam.semester, status: STUDENT_STATUS.ACTIVE })
+  const students = await Student.find({ ...(await audience(exam)), programId: exam.programId, status: STUDENT_STATUS.ACTIVE })
     .select('_id userId').lean();
   if (kind !== 'closingSoon' || !students.length) return students;
   const done = await ExamForm.find({
@@ -62,35 +71,6 @@ async function recipients(exam, kind) {
   }).distinct('studentId');
   const finished = new Set(done.map(String));
   return students.filter((s) => !finished.has(String(s._id)));
-}
-
-/** Email the notice to each student's account address, one by one. Resolves to counts; never rejects. */
-async function emailStudents(userIds, { title, message }) {
-  const counts = { sent: 0, notSent: 0 };
-  try {
-    const users = await User.find({ _id: { $in: userIds }, status: USER_STATUS.ACTIVE, email: { $nin: [null, ''] } })
-      .select('email fullName').lean();
-    for (const user of users) {
-      const result = await sendEmail({
-        to: user.email,
-        subject: `${title} - ${COLLEGE}`,
-        text: [
-          `Dear ${user.fullName || 'Student'},`,
-          '',
-          message,
-          '',
-          `Sign in to the college portal to fill the form: ${env.clientOrigin}${LINK}`,
-          '',
-          `Examination Office, ${COLLEGE}`,
-        ].join('\n'),
-      });
-      if (result.sent) counts.sent += 1;
-      else counts.notSent += 1;
-    }
-  } catch (err) {
-    console.error('[exam] could not email students:', err.message);
-  }
-  return counts;
 }
 
 /**
@@ -108,7 +88,7 @@ async function sendExamNotice(exam, kind, { now = new Date() } = {}) {
     const title = `${TITLES[kind]}: ${exam.name}`;
     const message = messageFor(kind, exam, program?.name, now);
     const notified = await notify(userIds, { title, message, category: 'exam', link: LINK });
-    return { notified, emails: emailStudents(userIds, { title, message }) };
+    return { notified, emails: emailStudents(userIds, { title, message, action: 'fill the form', link: LINK }) };
   } catch (err) {
     console.error('[exam] could not notify students:', err.message);
     return { notified: 0, emails: noEmails() };

@@ -11,7 +11,7 @@ export const ELIGIBILITY = Object.freeze({
 
 /**
  * @param student { status, programId, currentSemester }
- * @param exam { status, programId, semester, formOpensAt, formClosesAt }
+ * @param exam { status, programId, semester, isBacklog, formOpensAt, formClosesAt }
  * @param feeBlock why unpaid admission fee installments stop this exam form (utils/installments.js examFeeBlock), or null
  * @returns { eligible: boolean, reasons: [{ code, message }] }
  * Same rules as Exam.isOpen() and ExamForm.start(), but it reports every reason instead of stopping at the first.
@@ -23,7 +23,9 @@ export function checkEligibility(student, exam, now = new Date(), feeBlock = nul
   if (student.status !== 'active') {
     add(ELIGIBILITY.STUDENT_NOT_ACTIVE, 'Only an active student can fill the exam form.');
   }
-  if (String(student.programId) !== String(exam.programId) || student.currentSemester !== exam.semester) {
+  // A backlog exam is for a semester the student has already studied; any other exam is for their current one.
+  const rightSemester = exam.isBacklog ? exam.semester <= student.currentSemester : exam.semester === student.currentSemester;
+  if (String(student.programId) !== String(exam.programId) || !rightSemester) {
     add(ELIGIBILITY.WRONG_CLASS, 'This exam is not for your class and semester.');
   }
   if (exam.status === 'draft') {

@@ -4,6 +4,17 @@ function dataOf(response) {
   return response.data.data;
 }
 
+/** Every row of a list, not only the first 100 (the server's largest page). */
+async function fetchAllPages(url, params = {}) {
+  const rows = [];
+  for (let page = 1, pages = 1; page <= pages; page += 1) {
+    const { data } = await http.get(url, { params: { limit: 100, ...params, page } });
+    rows.push(...(data.data || []));
+    pages = data.meta?.totalPages || 1;
+  }
+  return rows;
+}
+
 async function downloadFile(url, filename) {
   const response = await http.get(url, { responseType: "blob" });
   const objectUrl = URL.createObjectURL(response.data);
@@ -32,6 +43,12 @@ export async function fetchExams(params = {}) {
   return dataOf(response);
 }
 
+/** Courses and papers with students still to clear them, and those students: { courses, students }. */
+export async function fetchBacklog() {
+  const response = await http.get("/exams/backlog");
+  return dataOf(response);
+}
+
 export async function fetchExam(examId) {
   const response = await http.get(`/exams/${examId}`);
   return dataOf(response);
@@ -48,10 +65,7 @@ export async function updateExam(examId, payload) {
 }
 
 export async function fetchExamForms(params = {}) {
-  const response = await http.get("/exam-forms", {
-    params: { limit: 100, ...params },
-  });
-  return dataOf(response);
+  return fetchAllPages("/exam-forms", params);
 }
 
 export async function fetchExamForm(formId) {
@@ -99,17 +113,11 @@ export function downloadAdminExamFormPdf(form) {
 }
 
 export async function fetchMarks(params = {}) {
-  const response = await http.get("/marks", {
-    params: { limit: 100, ...params },
-  });
-  return dataOf(response);
+  return fetchAllPages("/marks", params);
 }
 
 export async function fetchResults(params = {}) {
-  const response = await http.get("/results", {
-    params: { limit: 100, ...params },
-  });
-  return dataOf(response);
+  return fetchAllPages("/results", params);
 }
 
 export async function openResult(examFormId) {

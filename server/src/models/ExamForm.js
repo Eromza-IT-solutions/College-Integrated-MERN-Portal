@@ -5,7 +5,7 @@ import './Result.js'; // offeredFor reads the student's published results
 import { decryptField, encryptField, isEncrypted } from '../utils/fieldCrypto.js';
 import { yearOfSemester } from '../utils/academic.js';
 import {
-  EXAM_FORM_STATUS, EXAM_FORM_STATUS_VALUES, STUDENT_STATUS, ENROLLMENT_STATUS, PAYMENT_STATUS, PAYMENT_PURPOSE, SUBJECT_CATEGORIES, DEFAULT_DIVISION,
+  EXAM_STATUS, EXAM_FORM_STATUS, EXAM_FORM_STATUS_VALUES, STUDENT_STATUS, ENROLLMENT_STATUS, PAYMENT_STATUS, PAYMENT_PURPOSE, SUBJECT_CATEGORIES, DEFAULT_DIVISION,
 } from '../utils/constants.js';
 
 const { Schema } = mongoose;
@@ -103,11 +103,17 @@ examFormSchema.statics.start = async function start({ examId, studentId }, { ses
   if (student.status !== STUDENT_STATUS.ACTIVE) throw new AppError('Only an active student can fill the exam form', 409);
   if (!student.programId) throw new AppError('Your student record has no program assigned. Contact the college office.', 409);
   if (student.currentSemester == null) throw new AppError('Your current semester is not set. Contact the college office.', 409);
-  if (String(student.programId) !== String(exam.programId) || Number(student.currentSemester) !== Number(exam.semester)) {
+  const rightSemester = exam.isBacklog
+    ? Number(exam.semester) <= Number(student.currentSemester)
+    : Number(exam.semester) === Number(student.currentSemester);
+  if (String(student.programId) !== String(exam.programId) || !rightSemester) {
     throw new AppError('This exam is not for your class and semester', 409);
   }
   const existing = await this.findOne({ examId, studentId }).session(s);
   if (existing) return existing;
+  if (exam.isBacklog && !(await this.offeredFor({ exam, student }, { session })).length) {
+    throw new AppError('You have no backlog paper to write in this exam', 409, undefined, 'NO_BACKLOG_PAPER');
+  }
 
   const application = await db.model('Application').findById(student.applicationId).session(s);
   if (!application) throw new AppError('Admission record not found', 404);
@@ -147,12 +153,66 @@ examFormSchema.statics.subjectsFor = async function subjectsFor({ studentId, pro
 };
 
 /**
- * Everything a student may tick for an exam of this class and semester: the regular subjects (subjectsFor), then the
- * papers of earlier semesters they still have to clear (Result.backlogFor). One form covers both.
+ * The papers these students are already registered to write: on a form sent to the exam office (not rejected) whose
+ * result is not published yet. An approved form left unpaid after its exam form closed no longer counts.
+ * Returns a Map: student id -> Set of subject ids.
  */
-examFormSchema.statics.offeredFor = async function offeredFor({ studentId, programId, semester }, { session } = {}) {
-  const regular = await this.subjectsFor({ studentId, programId, semester }, { session });
-  const backlog = await this.db.model('Result').backlogFor({ studentId, programId, beforeSemester: semester }, { session });
+examFormSchema.statics.registeredPapers = async function registeredPapers(studentIds, { exceptExamId, session } = {}) {
+  const db = this.db;
+  const s = session || null;
+  const forms = await this.find({
+    studentId: { $in: studentIds },
+    status: { $in: [EXAM_FORM_STATUS.SUBMITTED, EXAM_FORM_STATUS.PENDING_PAYMENT, EXAM_FORM_STATUS.APPROVED] },
+    ...(exceptExamId ? { examId: { $ne: exceptExamId } } : {}),
+  }).select('examId studentId status subjects.subjectId').session(s).lean();
+  if (!forms.length) return new Map();
+  const examIds = [...new Set(forms.map((f) => String(f.examId)))];
+  const [published, exams] = await Promise.all([
+    db.model('Result').find({ examId: { $in: examIds }, studentId: { $in: studentIds }, isPublished: true }).select('examId studentId').session(s).lean(),
+    db.model('Exam').find({ _id: { $in: examIds } }).select('status formOpensAt formClosesAt').session(s),
+  ]);
+  const finished = new Set(published.map((r) => `${r.examId}:${r.studentId}`));
+  const open = new Set(exams.filter((e) => e.isOpen()).map((e) => String(e._id)));
+  const papers = new Map();
+  for (const form of forms) {
+    if (finished.has(`${form.examId}:${form.studentId}`)) continue;
+    if (form.status === EXAM_FORM_STATUS.PENDING_PAYMENT && !open.has(String(form.examId))) continue;
+    const key = String(form.studentId);
+    if (!papers.has(key)) papers.set(key, new Set());
+    form.subjects.forEach((x) => papers.get(key).add(String(x.subjectId)));
+  }
+  return papers;
+};
+
+/**
+ * Everything a student may tick for an exam.
+ *  - A backlog exam: its papers that the student still has to clear, and nothing else.
+ *  - A class's own exam: the regular subjects (subjectsFor), then the papers of earlier semesters still to clear
+ *    (Result.backlogFor) on the same form; except papers with a backlog exam open for forms now, which are filled there
+ *    (unless this exam's own timetable has them too).
+ * A backlog paper already registered on another form is not offered twice.
+ */
+examFormSchema.statics.offeredFor = async function offeredFor({ exam, student }, { session } = {}) {
+  const { programId, semester } = exam;
+  const studentId = student._id;
+  const Exam = this.db.model('Exam');
+  const regular = exam.isBacklog ? [] : await this.subjectsFor({ studentId, programId, semester }, { session });
+  const beforeSemester = exam.isBacklog ? student.currentSemester + 1 : semester;
+  let backlog = await this.db.model('Result').backlogFor({ studentId, programId, beforeSemester }, { session });
+  if (backlog.length) {
+    const own = new Set((exam.schedule || []).map((item) => String(item.subjectId)));
+    const elsewhere = (await this.registeredPapers([studentId], { exceptExamId: exam._id, session })).get(String(studentId)) || new Set();
+    let inBacklogExam = new Set();
+    if (!exam.isBacklog) {
+      const open = (await Exam.find({ programId, isBacklog: true, status: EXAM_STATUS.OPEN }).session(session || null)).filter((e) => e.isOpen());
+      inBacklogExam = new Set(open.flatMap((e) => e.schedule.map((item) => String(item.subjectId))));
+    }
+    backlog = backlog.filter(({ _id }) => {
+      const id = String(_id);
+      if (elsewhere.has(id)) return false;
+      return exam.isBacklog ? own.has(id) : own.has(id) || !inBacklogExam.has(id);
+    });
+  }
   const row = (subject, isBacklog) => ({
     _id: subject._id, code: subject.code, name: subject.name, category: subject.category, credits: subject.credits,
     semester: subject.semester, isBacklog,
@@ -163,9 +223,13 @@ examFormSchema.statics.offeredFor = async function offeredFor({ studentId, progr
 /** The subjects the student may tick on this form (see offeredFor). */
 examFormSchema.methods.offeredSubjects = async function offeredSubjects({ session } = {}) {
   const s = session || null;
-  const exam = await this.constructor.db.model('Exam').findById(this.examId).session(s);
-  if (!exam) return [];
-  return this.constructor.offeredFor({ studentId: this.studentId, programId: exam.programId, semester: exam.semester }, { session });
+  const db = this.constructor.db;
+  const [exam, student] = await Promise.all([
+    db.model('Exam').findById(this.examId).session(s),
+    db.model('Student').findById(this.studentId).session(s),
+  ]);
+  if (!exam || !student) return [];
+  return this.constructor.offeredFor({ exam, student }, { session });
 };
 
 /** Tick the subjects the student is appearing for (replaces any earlier choice). */

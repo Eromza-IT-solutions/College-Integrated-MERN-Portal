@@ -244,12 +244,14 @@ export const RESULT_OUTCOME_VALUES = Object.values(RESULT_OUTCOME);
 export const RESULT_LINE_STATUS = Object.freeze({"PENDING": "pending", "PASS": "pass", "FAIL": "fail"});
 export const RESULT_LINE_STATUS_VALUES = Object.values(RESULT_LINE_STATUS);
 // College grading: CBCS 10-point credit system (college "Credit and Grade Point Calculation Sheet").
-// A subject is passed only with at least 40% in CIE (internal) AND at least 40% in SEE (external). Otherwise: F, no credits.
+// A subject is passed only with at least 35% in CIE (internal; 14 out of 40, the college's pass mark) AND at least 40% in
+// SEE (external; 24 out of 60). Otherwise: F, no credits, and the subject becomes a backlog.
+// The exam admin's "Enter marks" window shows the same limits: client/src/utils/gradingRules.js.
 // gradeBands: marks percentage -> letter grade and grade point. finalBands: SGPA or CGPA -> final letter grade.
 // defaultMaxInternal / defaultMaxExternal / defaultCredits are PROPOSED starting values for a subject until the college gives its own.
 export const GRADE_LETTERS = Object.freeze(['O', 'A+', 'A', 'B+', 'B', 'C', 'P', 'F', 'AB']);
 export const GRADING = Object.freeze({
-  minCiePercent: 40,
+  minCiePercent: 35,
   minSeePercent: 40,
   gradeBands: Object.freeze([
     Object.freeze({ min: 90, grade: 'O', point: 10 }),

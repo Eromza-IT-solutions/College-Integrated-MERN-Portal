@@ -220,6 +220,8 @@ describe('teacher approval by the HOD of the selected department', () => {
 
   test('HOD assigns a subject and class (timetable) to the approved teacher; the teacher sees it', async () => {
     const slot = { academicYearId: String(w.year._id), programId: String(w.progA._id), semester: 1, division: 'A', subjectId: String(w.subjectA._id), teacherUserId: String(teacher._id), dayOfWeek: 2, period: 1 };
+    const { dayOfWeek: _day, period: _period, ...allocation } = slot;
+    expect((await as(w.hodACookie).post('/timetable/allocations', allocation)).status).toBe(201);
     const res = await as(w.hodACookie).post('/timetable', slot);
     expect(res.status).toBe(201);
     const mine = await as(w.teacherCookie).get('/timetable');

@@ -37,6 +37,17 @@ it("a backlog paper passed later is no longer shown as to be cleared, and does n
   expect(screen.getAllByText("9.00").length).toBeGreaterThan(0); // Semester 2: Databases only
 });
 
+it("shows the grade and points the server gave, also for a pass just under 40% in total", async () => {
+  await show([sheet(1, [
+    line("a", "Programming", "pass", { internalMarks: 14, externalMarks: 24, grade: "P", gradePoint: 4 }),
+    line("b", "Maths", "fail", { internalMarks: undefined, externalMarks: undefined, absent: true, grade: "AB", gradePoint: 0 }),
+  ])]);
+  const row = (name) => screen.getAllByText(name).map((el) => el.closest("tr")).find(Boolean).textContent;
+  expect(row("Programming")).toMatch(/PPassed$/);
+  expect(row("Maths")).toMatch(/ABFailed$/);
+  expect(screen.getAllByText("2.00").length).toBeGreaterThan(0); // SGPA (4 x 4 + 4 x 0) / 8
+});
+
 it("\"Fill exam form\" in the backlog alert opens the exam form", async () => {
   window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
   api.fetchResults.mockResolvedValue([sheet(1, [line("a", "Programming", "fail")])]);

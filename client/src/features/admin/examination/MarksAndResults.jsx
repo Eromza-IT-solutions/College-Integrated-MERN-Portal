@@ -9,23 +9,23 @@ import {
 
 import * as adminApi from "../../../services/adminApi";
 import { useApiData } from "../../../hooks/useApiData";
+import { gradeOf, MIN_INTERNAL_PERCENT } from "../../../utils/gradingRules";
+import EnterMarksForm from "./EnterMarksForm";
 import "../../../assets/styles/aisc-premium.css";
 
 /* -------------------------------------------------------
    CALCULATIONS
-   Change these rules to match your college / university.
+   Grading rules: src/utils/gradingRules.js (the server decides the final result).
 ------------------------------------------------------- */
 
 const MAX_INTERNAL = 40;
 const MAX_EXTERNAL = 60;
-const PASS_PERCENT = 40;
 
+// The Marks tab shows internal marks, so the internal pass mark applies (14 out of 40).
+const passesInternal = (percent) => percent >= MIN_INTERNAL_PERCENT;
 const getGrade = (percent) => {
-  if (percent >= 75) return "A+";
-  if (percent >= 60) return "A";
-  if (percent >= 50) return "B";
-  if (percent >= PASS_PERCENT) return "C";
-  return "F";
+  const { g } = gradeOf(percent);
+  return g === "F" && passesInternal(percent) ? "P" : g;
 };
 
 const isBlank = (value) =>
@@ -40,7 +40,7 @@ const deriveMark = (record) => {
       ...record,
       total: `${record.obtained} / ${record.outOf}`,
       grade: getGrade(percent),
-      result: percent >= PASS_PERCENT ? "Pass" : "Fail",
+      result: passesInternal(percent) ? "Pass" : "Fail",
     };
   }
 
@@ -55,7 +55,7 @@ const deriveMark = (record) => {
     ...record,
     total,
     grade: getGrade(percent),
-    result: percent >= PASS_PERCENT ? "Pass" : "Fail",
+    result: passesInternal(percent) ? "Pass" : "Fail",
   };
 };
 
@@ -67,24 +67,13 @@ const deriveResult = (record) => {
     return {
       ...record,
       percentage: Number(Number(record.percentage).toFixed(2)),
-      grade: record.finalGrade || getGrade(Number(record.percentage)),
+      grade: record.finalGrade || "—",
       result: OUTCOME_LABEL[record.outcome] || record.outcome || "—",
     };
   }
 
-  if (isBlank(record.obtained) || !(Number(record.totalMarks) > 0)) {
-    return { ...record, percentage: "—", grade: "—", result: "—" };
-  }
-
-  const percent =
-    (Number(record.obtained) / Number(record.totalMarks)) * 100;
-
-  return {
-    ...record,
-    percentage: Number(percent.toFixed(2)),
-    grade: getGrade(percent),
-    result: percent >= PASS_PERCENT ? "Pass" : "Fail",
-  };
+  // Some subjects still have no marks: there is no percentage, grade or pass/fail yet.
+  return { ...record, percentage: "—", grade: "—", result: "—" };
 };
 
 /* -------------------------------------------------------
@@ -190,6 +179,7 @@ const CONFIG = {
     },
     details: [
       ["Roll Number", "rollNo"], ["Programme", "programName"],
+      ["Academic Year", "academicYear"], ["Year", "yearLabel"],
       ["Semester", "semester"], ["Academic Term", "term"],
       ["Marks Obtained", "obtained"], ["Total Marks", "totalMarks"],
       ["Percentage", "percentage"], ["Grade", "grade"],
@@ -254,6 +244,8 @@ const shortId = (config, id) => `${config.idPrefix}-${String(id).slice(-6).toUpp
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const romanOf = (value) => (Number.isInteger(Number(value)) && ROMAN[Number(value)]) || (value ?? "—");
 
+const YEAR_LABEL = { 1: "First Year", 2: "Second Year", 3: "Third Year", 4: "Fourth Year" };
+
 const MARK_STATUS = { approved: "Verified", submitted: "Submitted", returned: "Pending", draft: "Draft" };
 
 const resultStatusOf = (record) => {
@@ -282,15 +274,20 @@ async function loadMarks() {
 
 /* Real result sheets (GET /results), labelled with their examination. */
 async function loadResults() {
-  const [rows, exams] = await Promise.all([adminApi.fetchResults(), adminApi.fetchExams()]);
+  const [rows, exams, reference] = await Promise.all([adminApi.fetchResults(), adminApi.fetchExams(), adminApi.fetchExamReference()]);
   const examById = new Map((exams || []).map((exam) => [String(exam._id), exam]));
+  const programById = new Map((reference?.programs || []).map((program) => [String(program._id), program.name]));
+  const yearById = new Map((reference?.academicYears || []).map((year) => [String(year._id), year.label]));
   return (rows || []).map((record) => {
     const exam = examById.get(String(record.examId?._id || record.examId));
     return {
       ...record,
       name: record.fullName || "Student",
       rollNo: record.rollNumber || record.enrollmentNumber || "—",
-      programName: exam?.programName || exam?.name || "—",
+      // Sheets opened before the class was stored on them take it from their exam.
+      programName: programById.get(String(record.programId || exam?.programId)) || "—",
+      academicYear: yearById.get(String(record.academicYearId || exam?.academicYearId)) || "—",
+      yearLabel: YEAR_LABEL[record.yearOfStudy || Math.ceil(Number(record.semester) / 2)] || "—",
       semester: romanOf(record.semester),
       term: exam?.name || "—",
       obtained: record.totalObtained ?? "—",
@@ -323,7 +320,7 @@ function StatusBadge({ status }) {
   );
 }
 
-function Modal({ title, onClose, children, wide = false }) {
+function Modal({ title, onClose, children, wide = false, extraWide = false }) {
   return (
     <div
       className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-4"
@@ -340,7 +337,7 @@ function Modal({ title, onClose, children, wide = false }) {
 
       <div
         className={`pop relative my-auto w-full ${
-          wide ? "max-w-xl" : "max-w-md"
+          extraWide ? "max-w-3xl" : wide ? "max-w-xl" : "max-w-md"
         } overflow-hidden rounded-3xl bg-white shadow-2xl`}
       >
         <div className="h-1.5 bg-gradient-to-r from-[#8f0014] via-[#f2c200] to-[#8f0014]" />
@@ -857,62 +854,23 @@ export default function MarksAndResults() {
     "rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 outline-none transition focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
 
 
-  const saveMarks = async (event) => {
-  event.preventDefault();
-
-  if (!modal?.record?._id) {
-    toast("Invalid result record.");
-    return;
-  }
-
-  const lines = modal.record.lines;
-
-  if (!Array.isArray(lines) || lines.length === 0) {
-    toast("No subject records available to save.");
-    return;
-  }
-
-  const values = new FormData(event.currentTarget);
-  const internalMarks = Number(values.get("internalMarks"));
-
-  if (
-    !Number.isFinite(internalMarks) ||
-    internalMarks < 0 ||
-    internalMarks > 40
-  ) {
-    toast("Enter valid internal marks between 0 and 40.");
-    return;
-  }
-
-  const entries = lines.map((line, index) => ({
-    subjectId: line.subjectId,
-    absent: Boolean(line.absent),
-    internalMarks:
-      index === 0 ? internalMarks : line.internalMarks,
-    externalMarks: line.externalMarks,
-    maxInternal: line.maxInternal ?? 40,
-    maxExternal: line.maxExternal ?? 60,
-  }));
-
-  if (entries.some((entry) => !entry.subjectId)) {
-    toast("Subject information is incomplete.");
-    return;
-  }
-
-  try {
-    await adminApi.enterMarks(modal.record._id, entries);
-    toast("Marks saved successfully.");
-    setModal(null);
-    resource.reload();
-  } catch (error) {
-    toast(error?.message || "Unable to save marks.");
-  }
-};
+  /* Returns the error text when the marks could not be saved, so the window can show it. */
+  const saveMarks = async (entries) => {
+    try {
+      const sheet = await adminApi.enterMarks(modal.record._id, entries);
+      toast(sheet?.isComplete ? "Marks saved. The result is ready to publish." : "Marks saved. Fill the remaining subjects before publishing.");
+      setModal(null);
+      resource.reload();
+      return "";
+    } catch (error) {
+      return error?.message || "Unable to save marks.";
+    }
+  };
 
   const confirmPublishResult = async () => {
     try {
       await adminApi.publishResult(modal.record._id);
-      toast("Result published successfully.");
+      toast("Result published. The student gets an app notification and an email.");
       setModal(null);
       resource.reload();
     } catch (error) {
@@ -1322,7 +1280,7 @@ export default function MarksAndResults() {
                               <button type="button" title="Enter marks" onClick={() => setModal({ type: "enter-marks", record })} className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]">
                                 <Pencil size={17} />
                               </button>
-                              <button type="button" title="Publish result" onClick={() => setModal({ type: "publish-result", record })} className="rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50">
+                              <button type="button" title="Publish result" onClick={() => changeStatus(record)} className="rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50">
                                 <Award size={17} />
                               </button>
                             </>
@@ -1480,18 +1438,8 @@ export default function MarksAndResults() {
         </p>
       </main>
       {modal?.type === "enter-marks" && (
-        <Modal title="Enter marks" onClose={() => setModal(null)}>
-          <form onSubmit={saveMarks} className="space-y-4 px-6 pb-6 pt-4">
-            <p className="text-sm text-slate-600">{modal.record.name} · {modal.record.rollNo}</p>
-            <label className="block text-xs font-semibold text-[#14234b]">
-              Internal marks (out of 40)
-              <input name="internalMarks" aria-label="Internal marks" type="number" min="0" max="40" required defaultValue={modal.record.lines?.[0]?.internalMarks ?? ""} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-            </label>
-            <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setModal(null)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button>
-              <button type="submit" className="rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2 text-sm font-semibold text-white">Save marks</button>
-            </div>
-          </form>
+        <Modal title="Enter marks" onClose={() => setModal(null)} extraWide>
+          <EnterMarksForm record={modal.record} onSave={saveMarks} onCancel={() => setModal(null)} />
         </Modal>
       )}
 
@@ -1499,6 +1447,11 @@ export default function MarksAndResults() {
         <Modal title="Publish result" onClose={() => setModal(null)}>
           <div className="space-y-4 px-6 pb-6 pt-4">
             <p className="text-sm text-slate-600">Publish the result for <strong>{modal.record.name}</strong>?</p>
+            {modal.record.failedSubjects > 0 && (
+              <p className="text-sm text-rose-700">
+                Failed in {modal.record.failedSubjects} subject{modal.record.failedSubjects === 1 ? "" : "s"}, to be cleared as backlog.
+              </p>
+            )}
             <div className="flex justify-end gap-3">
               <button type="button" onClick={() => setModal(null)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button>
               <button type="button" onClick={confirmPublishResult} className="rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2 text-sm font-semibold text-white">Publish result</button>
@@ -1588,6 +1541,24 @@ export default function MarksAndResults() {
                 )
               )}
             </div>
+
+            {modal.record.lines?.length > 0 && (
+              <ul aria-label="Subject marks" className="mt-4 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 text-sm">
+                {modal.record.lines.map((line) => (
+                  <li key={line.subjectId} className="flex items-center justify-between gap-4 px-3 py-2">
+                    <span className="min-w-0 text-slate-600">
+                      <span className="font-semibold text-[#14234b]">{line.code}</span> · {line.name}
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-slate-600">
+                      {line.absent
+                        ? "Absent"
+                        : `${line.internalMarks ?? "—"}/${line.maxInternal} + ${line.externalMarks ?? "—"}/${line.maxExternal}`}
+                      {line.grade ? ` · ${line.grade}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="mt-6 flex justify-end gap-3">
               <button

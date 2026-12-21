@@ -12,6 +12,8 @@ import Notification from '../src/models/Notification.js';
 import Result from '../src/models/Result.js';
 import Attendance from '../src/models/Attendance.js';
 import { notify } from '../src/services/notificationService.js';
+import { setEmailTransportForTests } from '../src/services/emailService.js';
+import { announceResults } from '../src/services/resultNotices.js';
 import { feeReminders, lowAttendance } from '../src/jobs/notificationReminders.js';
 
 jest.setTimeout(60000);
@@ -86,6 +88,13 @@ describe('results published', () => {
     await Result.create({ ...base, studentId: w.stu2._id, enrollmentNumber: 'EN002', fullName: 'stu2', lines: lines(25, 35), examFormId: new mongoose.Types.ObjectId() });
   });
 
+  test('entering marks applies the 14 out of 40 rule and stores the course, year and semester on an older sheet', async () => {
+    const send = (internalMarks) => request(examAdmin()).put(`/results/${one._id}/marks`).send({ entries: [{ subjectId: String(w.subject1._id), internalMarks, externalMarks: 30 }] });
+    expect((await send(13.5)).body.data.lines[0]).toMatchObject({ status: 'fail', grade: 'F' });
+    expect((await send(20)).body.data.lines[0].status).toBe('pass');
+    const saved = await Result.findById(one._id).lean();
+    expect(saved).toMatchObject({ programId: w.exam.programId, academicYearId: w.exam.academicYearId, semester: w.exam.semester, yearOfStudy: Math.ceil(w.exam.semester / 2) });
+  });
   test('publishing one result tells only that student, with the agreed text, once', async () => {
     const res = await request(examAdmin()).post(`/results/${one._id}/publish`);
     expect(res.status).toBe(200);
@@ -101,6 +110,23 @@ describe('results published', () => {
     expect(res.status).toBe(200);
     expect(await Notification.countDocuments({ userId: w.stu2User._id, title: 'Result Available' })).toBe(1);
     expect(await Notification.countDocuments({ userId: w.stu1User._id, title: 'Result Available' })).toBe(1);
+  });
+  test('each publication also sends one email per student, and none when it is announced again', async () => {
+    const result = { _id: one._id, studentId: w.stu1._id, examId: w.exam._id, semester: 1, publishedAt: new Date() };
+    const mails = [];
+    setEmailTransportForTests({ verify: async () => true, sendMail: async (mail) => { mails.push(mail); } });
+    try {
+      const first = await announceResults([result]);
+      expect([first.notified, await first.emails]).toEqual([1, { sent: 1, notSent: 0 }]);
+      expect(mails).toHaveLength(1);
+      expect(mails[0]).toMatchObject({ to: 'stu1@test.edu', subject: expect.stringContaining('Result Available') });
+      expect(mails[0].text).toMatch(/\(Semester 1\) has been published\.[\s\S]*\/student\/results/);
+      const again = await announceResults([result]);
+      expect([again.notified, await again.emails]).toEqual([0, { sent: 0, notSent: 0 }]);
+      expect(mails).toHaveLength(1);
+    } finally {
+      setEmailTransportForTests(null);
+    }
   });
 });
 

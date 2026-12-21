@@ -53,7 +53,7 @@ export async function releaseDedupeKeys(pairs) {
 
 export const RESULT_AVAILABLE = Object.freeze({ title: 'Result Available', message: 'Your result is available. Please log in to view your result.' });
 
-/** One "Result Available" message per published result (results: [{ _id, studentId, publishedAt }]). */
+/** One "Result Available" message per published result (results: [{ _id, studentId, publishedAt }]). Returns how many were new. */
 export async function notifyResultsPublished(results) {
   try {
     const list = results || [];

@@ -14,6 +14,7 @@ import Student from '../src/models/Student.js';
 import Enrollment from '../src/models/Enrollment.js';
 import AcademicYear from '../src/models/AcademicYear.js';
 import Timetable from '../src/models/Timetable.js';
+import SubjectAllocation from '../src/models/SubjectAllocation.js';
 import Notification from '../src/models/Notification.js';
 import Permission from '../src/models/Permission.js';
 import { hashPassword } from '../src/utils/password.js';
@@ -90,6 +91,8 @@ beforeAll(async () => {
   const oldSlot = await Timetable.addSlot({ academicYearId: oldYear._id, programId: bcom._id, semester: 1, division: 'A', subjectId: sub1._id, teacherUserId: t1._id, dayOfWeek: 1, period: 1 });
 
   w = { dept, oldYear, year, bcom, sub1, sub2, sub2b, hod, t1, t2, sA, sLower, sB, sNew, newcomer, oldSlot };
+  const allocate = (subject, teacher, division = 'A') => ({ academicYearId: year._id, programId: bcom._id, departmentId: dept._id, semester: 2, division, subjectId: subject._id, teacherUserId: teacher._id });
+  await SubjectAllocation.create([allocate(sub2, t1), allocate(sub2, t1, 'B'), allocate(sub2, t2), allocate(sub2b, t2)]);
   w.cookie = {};
   for (const key of ['hod', 't1', 't2', 'stu.a', 'stu.lower', 'stu.b', 'stu.new']) w.cookie[key] = await login(`${key}@demo.example`);
 }, 120000);

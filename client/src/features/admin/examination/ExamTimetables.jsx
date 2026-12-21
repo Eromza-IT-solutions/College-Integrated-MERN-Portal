@@ -5,10 +5,11 @@ import {
   ArrowUpDown, X, Download, Undo2, CheckCircle2,
   SearchX, CalendarDays, CalendarCheck, Clock,
   CheckCircle, GraduationCap, AlertTriangle,
-  BookOpen, MapPin, Save, RefreshCw,
+  BookOpen, ClipboardList, MapPin, Save, RefreshCw,
 } from "lucide-react";
 
 import {
+  fetchBacklog,
   fetchExamReference,
   fetchExams,
   updateExam,
@@ -18,13 +19,42 @@ import { useApiData } from "../../../hooks/useApiData";
 import "../../../assets/styles/aisc-premium.css";
 
 // The session last chosen on this page, remembered in this browser (storage may be blocked: then it is not kept).
+// Each of the page's two screens remembers its own.
 const SELECTED_EXAM_KEY = "examAdmin.timetables.selectedExamId";
-const readStoredExamId = () => {
-  try { return window.localStorage.getItem(SELECTED_EXAM_KEY) || ""; } catch { return ""; }
+const SELECTED_BACKLOG_KEY = "examAdmin.timetables.selectedBacklogExamId";
+const readStoredExamId = (key) => {
+  try { return window.localStorage.getItem(key) || ""; } catch { return ""; }
 };
-const storeExamId = (id) => {
-  try { window.localStorage.setItem(SELECTED_EXAM_KEY, id); } catch { /* storage blocked: the page still works */ }
+const storeExamId = (key, id) => {
+  try { window.localStorage.setItem(key, id); } catch { /* storage blocked: the page still works */ }
 };
+
+// The page's two screens. Backlog exams are made on the Backlog Management page (Add Paper).
+const SCREENS = [
+  { key: "exam", label: "Exam Timetable", icon: CalendarDays },
+  { key: "backlog", label: "Backlog Timetable", icon: ClipboardList },
+];
+
+function ScreenTabs({ active, onSelect }) {
+  return (
+    <div role="tablist" aria-label="Timetable" className="mb-5 inline-flex max-w-full flex-wrap gap-1 self-start rounded-xl bg-white p-1 shadow-sm">
+      {SCREENS.map(({ key, label, icon: Icon }) => (
+        <button
+          key={key}
+          role="tab"
+          aria-selected={active === key}
+          type="button"
+          onClick={() => onSelect(key)}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8e1a28]/40 ${
+            active === key ? "bg-[#8e1a28] text-white shadow-md shadow-[#8e1a28]/30" : "text-slate-500 hover:text-[#14234b]"
+          }`}
+        >
+          <Icon size={15} /> {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /* -------------------------------------------------------
    HELPERS
@@ -648,9 +678,29 @@ function ExamPeriodForm({ exam, schedule, saving, onSave, onClose }) {
    MAIN COMPONENT
 ------------------------------------------------------- */
 
+/** The page: the class exams' timetables, or (?view=backlog) those of the backlog exams. */
 export default function ExamTimetables() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Kept here, not only in the address: the screen being left may still write its exam there.
+  const [screen, setScreen] = useState(() => (searchParams.get("view") === "backlog" ? "backlog" : "exam"));
+  const select = (key) => {
+    setScreen(key); // the other screen opens on the exam last chosen there
+    setSearchParams(key === "backlog" ? { view: "backlog" } : {}, { replace: true });
+  };
+
+  return (
+    <TimetableScreen
+      key={screen}
+      backlog={screen === "backlog"}
+      tabs={<ScreenTabs active={screen} onSelect={select} />}
+    />
+  );
+}
+
+function TimetableScreen({ backlog, tabs }) {
+  const storageKey = backlog ? SELECTED_BACKLOG_KEY : SELECTED_EXAM_KEY;
   const examsResource = useApiData(
-    () => fetchExams(),
+    () => fetchExams({ isBacklog: backlog }),
     "examination-timetables"
   );
 
@@ -661,7 +711,7 @@ export default function ExamTimetables() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedExamId, setSelectedExamId] = useState(
-    () => searchParams.get("exam") || readStoredExamId() || ""
+    () => searchParams.get("exam") || readStoredExamId(storageKey) || ""
   );
   const [schedule, setSchedule] = useState([]);
 
@@ -702,7 +752,7 @@ export default function ExamTimetables() {
   const referenceResource = useApiData(
     () =>
       examProgramId
-        ? fetchExamReference({ programId: examProgramId, semester: examSemester, includeEarlier: true })
+        ? fetchExamReference({ programId: examProgramId, semester: examSemester, ...(backlog ? {} : { includeEarlier: true }) })
         : null,
     `examination-timetable-reference:${examProgramId}:${examSemester}`
   );
@@ -711,6 +761,26 @@ export default function ExamTimetables() {
     () => getReferenceSubjects(referenceResource.data),
     [referenceResource.data]
   );
+
+  const programName = (exam) => {
+    const id = String(exam?.programId?._id || exam?.programId || "");
+    return referenceResource.data?.programs?.find((program) => String(program._id) === id)?.name || "";
+  };
+
+  /* A backlog exam takes only the papers students still have to clear (and those already on its timetable). */
+
+  const backlogResource = useApiData(
+    () => (backlog ? fetchBacklog() : null),
+    "examination-timetable-backlog"
+  );
+
+  const choosable = useMemo(() => {
+    if (!backlog) return subjects;
+    const course = backlogResource.data?.courses?.find((item) => String(item._id) === examProgramId);
+    const papers = course?.semesters.find((item) => item.semester === Number(examSemester))?.papers ?? [];
+    const allowed = new Set([...papers.map((paper) => paper._id), ...schedule.map((row) => row.subjectId)].map(String));
+    return subjects.filter((subject) => allowed.has(String(getSubjectId(subject))));
+  }, [backlog, subjects, backlogResource.data, examProgramId, examSemester, schedule]);
 
   /* Keep the chosen session after a refresh: before, a reload always went back to the first session in the list,
      so a timetable saved for another session looked deleted. The choice is kept in the address (?exam=<id>) and,
@@ -724,19 +794,21 @@ export default function ExamTimetables() {
 
     if (has(selectedExamId)) return;
 
-    const remembered = [searchParams.get("exam"), readStoredExamId()].find(has);
+    const remembered = [searchParams.get("exam"), readStoredExamId(storageKey)].find(has);
     setSelectedExamId(String(remembered || getSessionId(exams[0])));
-  }, [exams, selectedExamId, searchParams]);
+  }, [exams, selectedExamId, searchParams, storageKey]);
 
   useEffect(() => {
     if (!selectedExamId || !activeExam) return;
-    storeExamId(selectedExamId);
-    if (searchParams.get("exam") !== selectedExamId) {
+    storeExamId(storageKey, selectedExamId);
+    if (searchParams.get("exam") !== selectedExamId || (searchParams.get("view") === "backlog") !== backlog) {
       const next = new URLSearchParams(searchParams);
+      if (backlog) next.set("view", "backlog");
+      else next.delete("view");
       next.set("exam", selectedExamId);
       setSearchParams(next, { replace: true });
     }
-  }, [selectedExamId, activeExam, searchParams, setSearchParams]);
+  }, [selectedExamId, activeExam, searchParams, setSearchParams, storageKey, backlog]);
 
   /* Load the saved schedule (an exam without one starts empty) */
 
@@ -817,9 +889,10 @@ export default function ExamTimetables() {
         !row.subjectId ||
         !row.date ||
         !row.startTime ||
-        !row.endTime ||
-        !row.room
+        !row.endTime
     );
+    // A room is not needed here: papers placed automatically (Exam Sessions, Backlog Management) get theirs one by one,
+    // and each of them must be saveable while the others still have none. The entry form asks for it.
 
     if (invalid) {
       toast("Please complete all timetable entries before saving.");
@@ -1116,7 +1189,7 @@ export default function ExamTimetables() {
   const filtersActive = Boolean(query) || statusFilter !== "All";
 
   const loading = examsResource.loading || referenceResource.loading;
-  const loadError = examsResource.error || referenceResource.error;
+  const loadError = examsResource.error || referenceResource.error || backlogResource.error;
 
   const inputClass =
     "rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 outline-none transition focus:border-[#8f0014] focus:ring-4 focus:ring-[#8f0014]/10";
@@ -1225,6 +1298,8 @@ export default function ExamTimetables() {
           </div>
         </header>
 
+        {tabs}
+
         {/* Statistics */}
 
         <section className="rise relative overflow-hidden rounded-3xl bg-[#14234b] shadow-xl">
@@ -1319,7 +1394,7 @@ export default function ExamTimetables() {
               disabled={!exams.length}
             >
               {!exams.length && (
-                <option value="">No examination sessions available</option>
+                <option value="">{backlog ? "No backlog exams yet. Add papers in Backlog Management" : "No examination sessions available"}</option>
               )}
 
               {exams.map((exam, index) => {
@@ -1328,6 +1403,8 @@ export default function ExamTimetables() {
                 return (
                   <option key={id || index} value={id}>
                     {getExamName(exam)}
+                    {/* One backlog exam per course and semester, often with the same name. */}
+                    {backlog ? ` — ${programName(exam) || "Course"}, Semester ${exam.semester}` : ""}
                   </option>
                 );
               })}
@@ -1344,7 +1421,7 @@ export default function ExamTimetables() {
                 </p>
 
                 <p className="mt-1 text-xs text-slate-500">
-                  {activeExam.programName || activeExam.program || "Programme"}
+                  {programName(activeExam) || "Programme"}
                   {activeExam.semester
                     ? ` · Semester ${activeExam.semester}`
                     : ""}
@@ -1803,7 +1880,7 @@ export default function ExamTimetables() {
       {(modal?.type === "add" || modal?.type === "edit") && (
         <TimetableForm
           initial={modal.type === "edit" ? modal.entry : null}
-          subjects={subjects}
+          subjects={choosable}
           examSemester={examSemester}
           existingRows={schedule}
           examStartsOn={dayOf(activeExam?.examStartsAt)}

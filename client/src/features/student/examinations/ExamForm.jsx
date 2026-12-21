@@ -118,7 +118,11 @@ function FormSection() {
             {status.rejected.note ? ` Reason: ${status.rejected.note}` : ""} Correct it below and submit again.
           </Notice>
         )}
-        <p className="lead">Review the subjects you will appear for this session. Major subjects are compulsory; uncheck any other subject you are not appearing for.</p>
+        <p className="lead">
+          {exam.isBacklog
+            ? "Review the backlog papers you will write in this exam; uncheck any you are not appearing for."
+            : "Review the subjects you will appear for this session. Major subjects are compulsory; uncheck any other subject you are not appearing for."}
+        </p>
         {groups.map((group) => (
           <div key={group || "other"}>
             <p className="check-group">
@@ -130,7 +134,7 @@ function FormSection() {
         ))}
         {backlog.length > 0 && (
           <>
-            <p className="lead" style={{ marginTop: 18 }}><b>Backlog papers</b> from earlier semesters, written with this exam on the same form.</p>
+            {!exam.isBacklog && <p className="lead" style={{ marginTop: 18 }}><b>Backlog papers</b> from earlier semesters, written with this exam on the same form.</p>}
             {subjectList(backlog, "Backlog papers for this exam")}
           </>
         )}

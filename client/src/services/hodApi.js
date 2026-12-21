@@ -1,5 +1,6 @@
 import http from "./http";
 import { decideMarks } from "./marksService";
+import { createAllocation, listAllocations, removeAllocation, updateAllocation } from "./academicsService";
 import { listStaffRegistrations, approveStaffRegistration, rejectStaffRegistration } from "./staffRegistrationService";
 import {
   fetchAllPages,
@@ -99,23 +100,25 @@ export async function fetchHodTeachers() {
   );
 }
 
+// Saved allocations (current academic year). Weekly hours are the lectures the timetable already has for each one.
 export async function fetchHodAllocations() {
-  const [slots, programs] = await Promise.all([timetableSlots(), programNames()]);
-  const groups = new Map();
-  slots.forEach((slot) => {
-    const key = [idOf(slot.subjectId), idOf(slot.teacherUserId), idOf(slot.programId), slot.semester, slot.division].join("|");
-    const row = groups.get(key) || {
-      _id: key,
-      name: slot.subjectId?.name || slot.subjectId?.code || "Subject",
-      teacher: slot.teacherUserId?.fullName || "—",
-      className: `${programs.get(idOf(slot.programId)) || "Programme"} · Sem ${roman(slot.semester)} · Div ${slot.division}`,
-      hours: 0,
-      status: "Allocated",
-    };
-    row.hours = round1(row.hours + slotHours(slot));
-    groups.set(key, row);
-  });
-  return [...groups.values()];
+  const [allocations, slots] = await Promise.all([listAllocations(), timetableSlots()]);
+  const keyOf = (r) => [idOf(r.subjectId), idOf(r.teacherUserId), idOf(r.programId), r.semester, String(r.division).trim().toUpperCase()].join("|");
+  const hours = new Map();
+  slots.forEach((slot) => hours.set(keyOf(slot), (hours.get(keyOf(slot)) || 0) + slotHours(slot)));
+  return allocations.map((a) => ({
+    _id: a._id,
+    name: a.subjectId?.name || a.subjectId?.code || "Subject",
+    teacher: a.teacherUserId?.fullName || "—",
+    className: `${a.programId?.name || "Programme"} · Sem ${roman(a.semester)} · Div ${a.division}`,
+    hours: round1(hours.get(keyOf(a)) || 0),
+    status: "Allocated",
+    // What the Edit form starts with.
+    allocation: {
+      academicYearId: idOf(a.academicYearId), programId: idOf(a.programId), semester: a.semester, division: a.division,
+      subjectId: idOf(a.subjectId), teacherUserId: idOf(a.teacherUserId),
+    },
+  }));
 }
 
 // ---------------------------------------------------------------- Manage Students
@@ -313,14 +316,19 @@ const cycle = (list, current) => list[(list.indexOf(current) + 1) % list.length]
 export const HOD_ACTIONS = {
   ManageTeachers: {
     teachers: {
-      info: "Teachers cannot be added here. They join through Teacher Registration, and their requests appear on this page for your approval. Assign subjects and classes from the Timetable page.",
+      info: "Teachers cannot be added here. They join through Teacher Registration, and their requests appear on this page for your approval. Give them subjects in the Subject Allocation tab.",
       // Approve / reject a pending teacher registration of this department (server checks the department).
       review: {
         approve: (record) => approveStaffRegistration(record.registrationId),
         reject: (record, reason) => rejectStaffRegistration(record.registrationId, reason),
       },
     },
-    allocations: { info: "Subject allocations come from the department timetable. Use the Timetable page to change who teaches a subject." },
+    allocations: {
+      info: "This subject is allocated. Use Edit to change the allocation, or Delete to remove it.",
+      create: (data) => createAllocation(data.allocation),
+      update: (record, data) => updateAllocation(record._id, data.allocation),
+      remove: (record) => removeAllocation(record._id),
+    },
   },
   ManageStudents: {
     students: { info: "Student records are maintained by the Admission office. The HOD has read-only access." },

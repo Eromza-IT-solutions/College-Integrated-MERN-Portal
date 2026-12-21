@@ -15,6 +15,7 @@ import Student from '../src/models/Student.js';
 import Enrollment from '../src/models/Enrollment.js';
 import AcademicYear from '../src/models/AcademicYear.js';
 import Timetable from '../src/models/Timetable.js';
+import SubjectAllocation from '../src/models/SubjectAllocation.js';
 import Attendance from '../src/models/Attendance.js';
 import Marks from '../src/models/Marks.js';
 import TeachingPlan from '../src/models/TeachingPlan.js';
@@ -318,6 +319,7 @@ describe('HOD data is limited to the department AND the section', () => {
     expect(wrong.body.error.code).toBe('SECTION_MISMATCH');
     const changeTeacher = await hodPG().patch(`/timetable/${w.slotPG._id}`, { teacherUserId: String(w.tUG._id) });
     expect(changeTeacher.body.error.code).toBe('SECTION_MISMATCH');
+    await SubjectAllocation.create({ ...base, programId: w.mcom._id, departmentId: w.mcom.departmentId, subjectId: w.subPG._id, teacherUserId: w.tOld._id });
     const ok = await hodPG().post('/timetable', { ...base, programId: String(w.mcom._id), subjectId: String(w.subPG._id), teacherUserId: String(w.tOld._id), period: 6 });
     expect(ok.status).toBe(201);
     await Timetable.deleteOne({ _id: ok.body.data._id });

@@ -246,7 +246,7 @@ describe('document review and the approval workflow', () => {
     expect((await as(admissionAdmin).get(`/api/v1/admissions/documents/${docs[1]._id}/download`)).status).toBe(200);
     expect((await as(flowApplicant).get(`/api/v1/admissions/documents/${docs[1]._id}/download`)).status).toBe(200);
     expect((await as(otherApplicant).get(`/api/v1/admissions/documents/${docs[1]._id}/download`)).status).toBe(404);
-    expect((await as(w.stu1User).get(`/api/v1/admissions/documents/${docs[1]._id}/download`)).status).toBe(403);
+    expect((await as(w.stu1User).get(`/api/v1/admissions/documents/${docs[1]._id}/download`)).status).toBe(404); // a student: own documents only
   });
 
   test('return for correction lets the applicant replace a document, then the office approves everything', async () => {

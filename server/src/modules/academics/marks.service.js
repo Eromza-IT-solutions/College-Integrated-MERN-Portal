@@ -114,7 +114,7 @@ async function listMarks(req, q) {
   const client = clean({ subjectId: q.subjectId, semester: q.semester, academicYearId: q.academicYearId, studentId: q.studentId, status: q.status });
   const filter = both(client, await markScope(req));
   const [rows, total] = await Promise.all([
-    Marks.find(filter).sort({ component: 1, createdAt: -1 }).skip(skipOf(q)).limit(q.limit)
+    Marks.find(filter).sort({ component: 1, createdAt: -1, _id: -1 }).skip(skipOf(q)).limit(q.limit)
       .populate('subjectId', 'code name').populate('studentId', 'enrollmentNumber rollNumber').lean(),
     Marks.countDocuments(filter),
   ]);
