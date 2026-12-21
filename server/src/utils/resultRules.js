@@ -7,10 +7,11 @@ const round2 = (n) => Math.round(n * 100) / 100;
  * The college's CBCS 10-point credit system. Everything here is pure: nothing is saved.
  *
  * Per subject:
- *  - Pass needs at least 40% in the internal part (CIE) AND at least 40% in the external part (SEE).
+ *  - Pass needs at least 35% in the internal part (CIE: 14 out of 40) AND at least 40% in the external part (SEE).
  *    Failing either part means grade F, grade point 0 and no credits, even if the total looks high.
  *  - An absent student gets grade AB (grade point 0) and fails the subject.
  *  - A passed subject gets its letter grade and grade point from the total percentage (O 90+, A+ 80+, A 70+, B+ 55+, B 50+, C 45+, P 40+).
+ *    Passing both parts with a total just under 40% (14 + 24 = 38) is still a pass: the lowest passing grade, P.
  * Per semester: SGPA = sum(credits x grade point) / sum(credits), over subjects that count for CGPA. A backlog paper
  *  (isBacklog) belongs to an earlier semester, so it is graded and counts for CGPA but not for this semester's SGPA.
  * Overall: CGPA is the same sum over all semesters. The final letter grade comes from the SGPA or CGPA (O 9.5+ ... P 4.0+, else F).
@@ -79,7 +80,8 @@ function evaluate(lines, grading = GRADING) {
         out.status = passed ? RESULT_LINE_STATUS.PASS : RESULT_LINE_STATUS.FAIL;
         if (passed) {
           const g = gradeForMarks(total, max, grading.gradeBands);
-          out.grade = g.grade; out.gradePoint = g.point;
+          const lowest = grading.gradeBands[grading.gradeBands.length - 1];
+          out.grade = g.point ? g.grade : lowest.grade; out.gradePoint = g.point || lowest.point;
         } else {
           out.grade = 'F'; out.gradePoint = 0;
         }

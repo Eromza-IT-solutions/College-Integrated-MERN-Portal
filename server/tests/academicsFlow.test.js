@@ -3,6 +3,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { createTestMongo } from './helpers/memoryMongo.js';
 import Attendance from '../src/models/Attendance.js';
+import SubjectAllocation from '../src/models/SubjectAllocation.js';
 import AuditLog from '../src/models/AuditLog.js';
 import Marks from '../src/models/Marks.js';
 import Revision from '../src/models/Revision.js';
@@ -36,6 +37,10 @@ describe('timetable', () => {
     academicYearId: String(w.year._id), programId: String(w.progA._id), semester: 1, division: 'A', subjectId: String(w.subject2._id),
     teacherUserId: String(w.teacher2._id), dayOfWeek: 2, period: 2, ...over,
   });
+
+  beforeAll(() => SubjectAllocation.create({
+    academicYearId: w.year._id, programId: w.progA._id, departmentId: w.deptA._id, semester: 1, division: 'A', subjectId: w.subject2._id, teacherUserId: w.teacher2._id,
+  }));
 
   test('401 when nobody is signed in', async () => {
     const res = await request(as(null)).get('/timetable');

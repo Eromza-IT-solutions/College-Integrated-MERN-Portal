@@ -30,6 +30,7 @@ import './Subject.js';
 import './Teacher.js';
 import './TeachingPlan.js';
 import './Timetable.js';
+import './SubjectAllocation.js';
 import './User.js';
 import './WebsiteContent.js';
 import './Assignment.js';

@@ -833,12 +833,16 @@ paths:
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/AcademicYearIdQuery' }
         - { $ref: '#/components/parameters/ProgramIdQuery' }
+        - name: isBacklog
+          in: query
+          description: true for backlog exams only, false for the class exams only
+          schema: { type: boolean }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
     post:
       tags: [Examinations]
-      summary: Create exam session
+      summary: Create exam session, or a backlog exam (isBacklog true, with its papers in schedule)
       requestBody: { $ref: '#/components/requestBodies/Exam' }
       responses:
         '201': { $ref: '#/components/responses/Created' }
@@ -877,6 +881,13 @@ paths:
                           academicYears: { type: array, items: { $ref: '#/components/schemas/Ref' } }
                           programs: { type: array, items: { $ref: '#/components/schemas/Ref' } }
                           subjects: { type: array, items: { $ref: '#/components/schemas/Ref' } }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /exams/backlog:
+    get:
+      tags: [Examinations]
+      summary: Courses, semesters and papers with students still to clear them, and those students
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
   /exams/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -1137,6 +1148,40 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /timetable/allocations:
+    get:
+      tags: [Timetable]
+      summary: List subject allocations of the HOD's department (which teacher takes which subject)
+      parameters:
+        - { $ref: '#/components/parameters/ProgramIdQuery' }
+        - { $ref: '#/components/parameters/SemesterQuery' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    post:
+      tags: [Timetable]
+      summary: Allocate a subject of a class division to a teacher
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/DefaultError' }
+  /timetable/allocations/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Timetable]
+      summary: Change a subject allocation that has no lectures
+      requestBody: { $ref: '#/components/requestBodies/Object' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
+    delete:
+      tags: [Timetable]
+      summary: Remove a subject allocation that has no lectures
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
         default: { $ref: '#/components/responses/DefaultError' }
   /timetable/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -2160,6 +2205,7 @@ components:
         formClosesAt: { type: string, format: date-time }
         examStartsAt: { type: string, format: date, nullable: true, description: First day of papers; give both exam days or neither. }
         examEndsAt: { type: string, format: date, nullable: true, description: Last day of papers; every paper of the schedule must fall inside. }
+        isBacklog: { type: boolean, description: A backlog exam. Its papers are subjects of its semester that students still have to clear. Fixed when the exam is created. }
         schedule:
           type: array
           items: { $ref: '#/components/schemas/ExamScheduleItem' }

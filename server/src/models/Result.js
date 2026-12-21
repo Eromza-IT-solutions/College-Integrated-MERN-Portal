@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
 import { evaluate, cgpa } from '../utils/resultRules.js';
+import { yearOfSemester } from '../utils/academic.js';
 import {
   EXAM_FORM_STATUS, RESULT_OUTCOME_VALUES, RESULT_LINE_STATUS, RESULT_LINE_STATUS_VALUES, GRADE_LETTERS, GRADING, SUBJECT_CATEGORIES,
 } from '../utils/constants.js';
@@ -22,6 +23,10 @@ const resultSchema = new Schema(
     // Copied from the exam form for printing.
     enrollmentNumber: String,
     fullName: String,
+    // The class the marks belong to, from the exam: course, academic year, year of study (1 = F.Y.) and semester.
+    programId: { type: Schema.Types.ObjectId, ref: 'Program', index: true },
+    academicYearId: { type: Schema.Types.ObjectId, ref: 'AcademicYear' },
+    yearOfStudy: Number,
     semester: Number,
     lines: [
       new Schema(
@@ -101,6 +106,13 @@ resultSchema.pre('validate', function calculate() {
   if (this.isPublished && !r.isComplete) this.invalidate('isPublished', 'An incomplete result cannot be published');
 });
 
+/** The class fields of a sheet for this exam: { programId, academicYearId, yearOfStudy, semester }. */
+resultSchema.statics.classOfExam = async function classOfExam(examId, { session } = {}) {
+  const exam = await this.db.model('Exam').findById(examId).session(session || null);
+  if (!exam) throw new AppError('Exam not found', 404);
+  return { programId: exam.programId, academicYearId: exam.academicYearId, yearOfStudy: yearOfSemester(exam.semester), semester: exam.semester };
+};
+
 /**
  * Open the result sheet for a student whose exam form was approved: one line per ticked subject, marks still empty.
  * Maximum marks (CIE and SEE), credits and the CGPA flag are copied from each Subject; a subject that cannot be found gets the
@@ -118,7 +130,8 @@ resultSchema.statics.openForApprovedForm = async function openForApprovedForm(ex
   const [sheet] = await this.create(
     [{
       examId: form.examId, studentId: form.studentId, examFormId: form._id,
-      enrollmentNumber: form.details.enrollmentNumber, fullName: form.details.fullName, semester: form.details.semester,
+      enrollmentNumber: form.details.enrollmentNumber, fullName: form.details.fullName,
+      ...(await this.classOfExam(form.examId, { session })),
       lines: form.subjects.map((x) => {
         const sub = subjectById.get(String(x.subjectId)) || {};
         const pick = (v, d) => (v == null ? d : v);
@@ -219,6 +232,25 @@ resultSchema.statics.backlogFor = async function backlogFor({ studentId, program
   if (!open.length) return [];
   return this.db.model('Subject').find({ _id: { $in: open }, programId, semester: { $lt: beforeSemester } })
     .sort({ semester: 1, code: 1 }).session(s);
+};
+
+/**
+ * Every failed paper in the published results, one row per student and subject:
+ * [{ studentId, subjectId, cleared }]. cleared: the student has passed it in a published result as well.
+ */
+resultSchema.statics.failedPapers = async function failedPapers({ subjectIds } = {}) {
+  const toId = (id) => new mongoose.Types.ObjectId(String(id));
+  const ofSubjects = subjectIds ? [{ $match: { 'lines.subjectId': { $in: subjectIds.map(toId) } } }] : [];
+  const has = (status) => ({ $max: { $eq: ['$lines.status', status] } });
+  return this.aggregate([
+    { $match: { isPublished: true } },
+    ...ofSubjects,
+    { $unwind: '$lines' },
+    ...ofSubjects,
+    { $group: { _id: { studentId: '$studentId', subjectId: '$lines.subjectId' }, failed: has(RESULT_LINE_STATUS.FAIL), cleared: has(RESULT_LINE_STATUS.PASS) } },
+    { $match: { failed: true } },
+    { $project: { _id: 0, studentId: '$_id.studentId', subjectId: '$_id.subjectId', cleared: 1 } },
+  ]);
 };
 
 /**

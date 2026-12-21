@@ -79,7 +79,7 @@ describe('error answers carry a proper code', () => {
     const anon = await request(appWith(null)).get('/applications');
     expect(anon.status).toBe(401);
     expect(anon.body.error.code).toBe('UNAUTHENTICATED');
-    const denied = await request(as('student')).get('/applications');
+    const denied = await request(as('teacher')).get('/applications');
     expect(denied.status).toBe(403);
     expect(denied.body.error.code).toBe('FORBIDDEN');
   });
@@ -386,7 +386,12 @@ describe('separation between the administrators', () => {
   test('students, teachers and HODs cannot reach any administrator area', async () => {
     for (const role of ['student', 'teacher', 'hod']) {
       const c = as(role, { departmentId: DEPT_A });
-      expect((await request(c).get('/applications')).status).toBe(403);
+      const applications = await request(c).get('/applications');
+      if (role === 'student') {
+        // A student keeps access to the application they were admitted with, and to no other.
+        expect(applications.status).toBe(200);
+        expect(applications.body.scope).toBe('own');
+      } else expect(applications.status).toBe(403);
       expect((await request(c).get('/results/create-check')).status).toBe(403);
       expect((await request(c).get('/fee-refund-approve')).status).toBe(403);
     }

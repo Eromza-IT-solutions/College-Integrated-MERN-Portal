@@ -13,9 +13,11 @@ import {
   DAY_NAMES,
   createTimetableSlot,
   fetchTimetableReference,
+  listAllocations,
   listTimetable,
   updateTimetableSlot,
 } from "../../services/academicsService";
+import { classesOf } from "../../utils/classYears";
 import { TEACHING_DAYS, slotTimes, to12h } from "../../utils/periodTimes";
 
 // Show the server's field-by-field errors when there are any.
@@ -28,15 +30,6 @@ const DAYS = TEACHING_DAYS; // Monday to Saturday (Sunday is a holiday)
 const MIN_PERIODS = 8;
 const MAX_PERIOD = 12; // same limit as the server
 const SEMESTERS = Array.from({ length: 8 }, (_, i) => i + 1);
-
-// One class = one year of study of a program ("F.Y. B.B.A. Finance"). A one-year program is shown by its name alone.
-const classesOf = (programs) => programs.flatMap((p) => (p.years?.length ? p.years : [{ year: 1, label: "", semesters: SEMESTERS }])
-  .map((y) => ({
-    key: `${p._id}:${y.year}`,
-    programId: p._id,
-    semesters: y.semesters,
-    label: p.years?.length > 1 ? `${y.label} ${p.name}` : p.name,
-  })));
 
 const blankForm =(day = "1", period = "1") => ({
   dayOfWeek: day, period, subjectId: "", teacherUserId: "", startTime: "", endTime: "", room: "",
@@ -54,7 +47,7 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
   const [division, setDivision] = useState("A");
   const [notice, setNotice] = useState(null); // { type: "ok" | "error", text }
 
-  // Dropdown data. Subjects and teachers arrive once a class is chosen.
+  // Dropdown data. Teachers arrive once a class is chosen.
   const ref = useApiData(
     () => fetchTimetableReference({ ...(programId ? { programId, semester } : {}) }),
     `${programId}|${semester}`,
@@ -69,7 +62,6 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
     const next = classes.find((c) => c.key === key);
     if (next) setSemester(String(next.semesters[0]));
   };
-  const subjects = ref.data?.subjects ?? [];
   const teachers = ref.data?.teachers ?? [];
 
   // Start on the current academic year.
@@ -87,6 +79,15 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
     slotsKey,
   );
   const slots = useMemo(() => slotsData.data ?? [], [slotsData.data]);
+
+  // Who may teach what in this class division, from the HOD's Subject Allocation screen.
+  const allocationData = useApiData(
+    () => (ready
+      ? listAllocations({ academicYearId: yearId, programId, semester, division: division.trim() })
+      : Promise.resolve([])),
+    slotsKey,
+  );
+  const allocations = allocationData.data ?? [];
 
   const cellOf = useMemo(() => {
     const map = new Map();
@@ -177,6 +178,18 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
   }
 
   const program = programs.find((p) => p._id === programId);
+  // Adding: the subjects allocated to the chosen teacher. Editing: the subject is fixed, so only teachers who have it.
+  const teacherSubjects = allocations.filter((a) => a.teacherUserId?._id === form.teacherUserId).map((a) => a.subjectId).filter(Boolean)
+    .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+  const teacherChoices = adding
+    ? teachers
+    : teachers.filter((t) => t._id === editing?.teacherUserId?._id
+      || allocations.some((a) => a.teacherUserId?._id === t._id && a.subjectId?._id === editing?.subjectId?._id));
+  const subjectHint = () => {
+    if (!form.teacherUserId) return "Select a teacher first...";
+    if (allocationData.loading) return "Loading...";
+    return teacherSubjects.length ? "Select a subject..." : "No subject allocated to this teacher";
+  };
   const canSave = adding
     ? form.subjectId && form.teacherUserId
     : form.teacherUserId;
@@ -295,20 +308,32 @@ export default function TimetableManager({ eyebrow = "Timetable", className = ""
         )}
       >
         <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            label="Teacher"
+            className="sm:col-span-2"
+            value={form.teacherUserId}
+            onChange={(e) => setForm((f) => ({ ...f, teacherUserId: e.target.value, ...(adding ? { subjectId: "" } : {}) }))}
+          >
+            <option value="">Select a teacher...</option>
+            {teacherChoices.map((t) => <option key={t._id} value={t._id}>{t.fullName}</option>)}
+          </Select>
           {adding ? (
-            <Select label="Subject" className="sm:col-span-2" value={form.subjectId} onChange={setField("subjectId")}>
-              <option value="">Select a subject...</option>
-              {subjects.map((s) => <option key={s._id} value={s._id}>{s.code} - {s.name}</option>)}
-            </Select>
+            <div className="sm:col-span-2">
+              <Select label="Subject" value={form.subjectId} disabled={!teacherSubjects.length} onChange={setField("subjectId")}>
+                <option value="">{subjectHint()}</option>
+                {teacherSubjects.map((s) => <option key={s._id} value={s._id}>{s.code} - {s.name}</option>)}
+              </Select>
+              {allocationData.error ? (
+                <p role="alert" className="mt-1.5 text-xs text-eromza-error">{allocationData.error.message}</p>
+              ) : form.teacherUserId && !allocationData.loading && !teacherSubjects.length ? (
+                <p className="mt-1.5 text-xs text-eromza-muted">Allocate a subject of this class to this teacher first: Manage Teachers, Subject Allocation tab.</p>
+              ) : null}
+            </div>
           ) : (
             <p className="text-sm font-medium text-eromza-text sm:col-span-2">
               {editing?.subjectId ? `${editing.subjectId.code} - ${editing.subjectId.name}` : ""}
             </p>
           )}
-          <Select label="Teacher" className="sm:col-span-2" value={form.teacherUserId} onChange={setField("teacherUserId")}>
-            <option value="">Select a teacher...</option>
-            {teachers.map((t) => <option key={t._id} value={t._id}>{t.fullName}</option>)}
-          </Select>
           <Select label="Day" value={form.dayOfWeek} onChange={setField("dayOfWeek")}>
             {DAYS.map((d) => <option key={d} value={d}>{DAY_NAMES[d]}</option>)}
           </Select>

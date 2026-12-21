@@ -141,3 +141,29 @@ describe("Examination Form subjects", () => {
     expect(api.continueExamForm).toHaveBeenCalledWith("form-new");
   });
 });
+
+describe("a backlog exam beside the class exam", () => {
+  const paper = { _id: "old", code: "BCA101", name: "Basics of Accounting", credits: 4, semester: 1, isBacklog: true };
+  const backlogExam = (over = {}) => openExam({ _id: "exam-backlog", name: "Backlog Exam", isBacklog: true, offered: [paper], ...over });
+  const classExam = (over = {}) => openExam({ _id: "exam-class", semester: 3, ...over });
+
+  it("the class exam opens first and the student can switch to the backlog exam", async () => {
+    api.fetchExamEligibility.mockResolvedValue({ exams: [backlogExam(), classExam()] });
+    api.fetchHallTickets.mockResolvedValue([{ _id: "t1", examId: "exam-class", status: "issued" }]);
+    const first = await loadExamWorkspace();
+    expect(first.exam._id).toBe("exam-class");
+    expect(first.examChoices).toEqual([{ id: "exam-backlog", name: "Backlog Exam" }, { id: "exam-class", name: "End Semester Exam" }]);
+    expect(first.hallTicket._id).toBe("t1");
+
+    const second = await loadExamWorkspace("exam-backlog");
+    expect(second.exams.map((e) => [e.name, e.isBacklog])).toEqual([["Basics of Accounting", true]]);
+    expect(second.hallTicket).toBeNull(); // the class exam's ticket is not this exam's
+  });
+
+  it("opens by itself when the class exam cannot be filled, with no switch to show", async () => {
+    api.fetchExamEligibility.mockResolvedValue({ exams: [classExam({ eligible: false }), backlogExam()] });
+    const ws = await loadExamWorkspace();
+    expect(ws.exam._id).toBe("exam-backlog");
+    expect(ws.examChoices).toEqual([]);
+  });
+});

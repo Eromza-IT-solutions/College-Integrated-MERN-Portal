@@ -221,7 +221,11 @@ describe('uploading, submitting and verifying the right documents', () => {
     expect((await as(other).get(`/api/v1/admissions/documents/${doc.documentId}/download`)).status).toBe(404);
     expect((await as(other).get(`/api/v1/admissions/applications/${appId}`)).status).toBe(404);
     expect((await as(w.teacher1).post(`/api/v1/admissions/documents/${doc.documentId}/verify`).send({ approve: true })).status).toBe(403);
-    expect((await as(w.stu1User).get(`/api/v1/admissions/documents/${doc.documentId}/download`)).status).toBe(403);
+    // A student may open only their own application and documents; another person's do not exist for them.
+    expect((await as(w.stu1User).get(`/api/v1/admissions/documents/${doc.documentId}/download`)).status).toBe(404);
+    expect((await as(w.stu1User).get(`/api/v1/admissions/applications/${appId}`)).status).toBe(404);
+    expect((await as(w.stu1User).get('/api/v1/admissions/applications')).body.data).toEqual([]);
+    expect((await as(w.stu1User).post(`/api/v1/admissions/documents/${doc.documentId}/verify`).send({ approve: true })).status).toBe(403);
     expect((await as(applicant).post(`/api/v1/admissions/documents/${doc.documentId}/verify`).send({ approve: true })).status).toBe(403);
   });
 

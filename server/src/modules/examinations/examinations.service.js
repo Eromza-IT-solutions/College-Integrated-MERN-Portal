@@ -19,6 +19,8 @@ import { examFeeBlock } from '../../utils/installments.js';
 import { notify } from '../../services/notificationService.js';
 import { announceExam, examNoticeKind } from '../../services/examNotices.js';
 import Student from '../../models/Student.js';
+import Result from '../../models/Result.js';
+import { openBacklogs } from './backlog.service.js';
 
 async function programOrThrow(programId) {
   const program = await Program.findById(programId);
@@ -106,6 +108,26 @@ async function assertScheduleSubjects(programId, semester, schedule) {
   }
 }
 
+/**
+ * The papers of a backlog exam: subjects of exactly its program and semester. A paper being added must have at least
+ * one student who still has to clear it; papers already on the timetable stay, even once everyone has cleared them.
+ */
+async function assertBacklogPapers(exam, schedule, already = []) {
+  const ids = schedule.map((item) => String(item.subjectId));
+  const subjects = await Subject.find({ _id: { $in: ids }, programId: exam.programId, semester: exam.semester }).select('_id code').lean();
+  if (subjects.length !== new Set(ids).size) {
+    throw new AppError('Every paper of a backlog exam must be a subject of its course and semester', 400, undefined, 'SCHEDULE_SUBJECT_INVALID');
+  }
+  const kept = new Set(already.map((item) => String(item.subjectId)));
+  const added = subjects.filter((subject) => !kept.has(String(subject._id)));
+  if (!added.length) return;
+  const needed = new Set((await openBacklogs({ subjectIds: added.map((subject) => subject._id) })).map((row) => String(row.subjectId)));
+  const without = added.filter((subject) => !needed.has(String(subject._id)));
+  if (without.length) {
+    throw new AppError(`No student has a backlog in: ${without.map((subject) => subject.code).join(', ')}`, 400, undefined, 'NO_BACKLOG_STUDENTS');
+  }
+}
+
 async function createExam(req, body) {
   const [year, program] = await Promise.all([
     AcademicYear.findById(body.academicYearId),
@@ -113,7 +135,12 @@ async function createExam(req, body) {
   ]);
   if (!year) throw new AppError('Academic year not found', 404);
   if (!(await programInScope(req, program))) throw new AppError('This program belongs to another department', 403);
-  await assertScheduleSubjects(body.programId, body.semester, body.schedule);
+  if (body.isBacklog) {
+    if (!body.schedule?.length) throw new AppError('Choose at least one backlog paper', 400, undefined, 'BACKLOG_PAPERS_MISSING');
+    await assertBacklogPapers(body, body.schedule);
+  } else {
+    await assertScheduleSubjects(body.programId, body.semester, body.schedule);
+  }
   assertExamPeriod(body);
 
   const exam = await Exam.create(body);
@@ -121,7 +148,7 @@ async function createExam(req, body) {
     action: 'examCreated',
     entityType: 'exam',
     entityId: exam._id,
-    details: { academicYearId: body.academicYearId, programId: body.programId, semester: body.semester },
+    details: { academicYearId: body.academicYearId, programId: body.programId, semester: body.semester, ...(body.isBacklog ? { isBacklog: true } : {}) },
   });
   return exam;
 }
@@ -133,6 +160,7 @@ async function listExams(req, query) {
       programId: query.programId,
       semester: query.semester,
       status: query.status,
+      isBacklog: query.isBacklog === false ? { $ne: true } : query.isBacklog, // older exams have no isBacklog field
     }),
     await examScopeFilter(req)
   );
@@ -152,7 +180,12 @@ async function getExam(req, id) {
 
 async function updateExam(req, id, body) {
   const exam = await getExam(req, id);
-  if (body.schedule) await assertScheduleSubjects(body.programId || exam.programId, body.semester || exam.semester, body.schedule);
+  if (exam.isBacklog) {
+    if ((body.programId && body.programId !== String(exam.programId)) || (body.semester && body.semester !== exam.semester)) {
+      throw new AppError('The course and semester of a backlog exam cannot be changed. Add a new one instead.', 409, undefined, 'BACKLOG_CLASS_FIXED');
+    }
+    if (body.schedule) await assertBacklogPapers(exam, body.schedule, exam.schedule);
+  } else if (body.schedule) await assertScheduleSubjects(body.programId || exam.programId, body.semester || exam.semester, body.schedule);
   const before = {
     status: exam.status, programId: exam.programId, semester: exam.semester, formOpensAt: exam.formOpensAt, formClosesAt: exam.formClosesAt,
   };
@@ -171,47 +204,59 @@ async function updateExam(req, id, body) {
   return exam;
 }
 
+// The exams of the student's own class: those of their current semester, and backlog exams of semesters up to it.
+const examsOfStudent = (student) => ({
+  programId: student.programId,
+  $or: [
+    { isBacklog: { $ne: true }, semester: student.currentSemester },
+    { isBacklog: true, semester: { $lte: student.currentSemester } },
+  ],
+});
+
+/**
+ * Adds to each exam its form (or null) and the subjects the student may tick. Backlog exams are kept only while they
+ * concern this student: a paper to clear in them, or a form whose result is not published yet.
+ */
+async function withStudentForms(student, exams, formFields) {
+  const examIds = exams.map((exam) => exam._id);
+  const [forms, finished] = await Promise.all([
+    ExamForm.find({ studentId: student._id, examId: { $in: examIds } }).select(formFields).lean(),
+    Result.find({ studentId: student._id, examId: { $in: examIds }, isPublished: true }).distinct('examId'),
+  ]);
+  const byExam = new Map(forms.map((form) => [String(form.examId), form]));
+  const done = new Set(finished.map(String));
+  const rows = [];
+  for (const exam of exams) {
+    if (exam.isBacklog && done.has(String(exam._id))) continue;
+    const form = byExam.get(String(exam._id)) || null;
+    const offered = await ExamForm.offeredFor({ exam, student });
+    if (exam.isBacklog && !form && !offered.length) continue;
+    rows.push({ exam, form, offered });
+  }
+  return rows;
+}
+
 async function availableExams(req) {
   const student = await studentOfActor(req);
   const now = new Date();
   const exams = await Exam.find({
-    programId: student.programId,
-    semester: student.currentSemester,
+    ...examsOfStudent(student),
     status: EXAM_STATUS.OPEN,
     formOpensAt: { $lte: now },
     formClosesAt: { $gte: now },
   }).sort({ formClosesAt: 1 }).lean();
-
-  const forms = await ExamForm.find({
-    studentId: student._id,
-    examId: { $in: exams.map((exam) => exam._id) },
-  }).select('examId status feeAmountPaise submittedAt').lean();
-  const byExam = new Map(forms.map((form) => [String(form.examId), form]));
-
-  return exams.map((exam) => ({ ...exam, form: byExam.get(String(exam._id)) || null }));
+  const rows = await withStudentForms(student, exams, 'examId status feeAmountPaise submittedAt');
+  return rows.map(({ exam, form }) => ({ ...exam, form }));
 }
 
-// Every published exam of the student's own class, each marked eligible or not, with the reasons.
+// Every published exam of the student's own class (and the backlog exams they have a paper in), each marked eligible or not, with the reasons.
 async function examEligibility(req) {
   const student = await studentOfActor(req);
   const now = new Date();
-  const exams = await Exam.find({
-    programId: student.programId,
-    semester: student.currentSemester,
-    status: { $ne: EXAM_STATUS.DRAFT },
-  }).sort({ formClosesAt: -1 }).lean();
-
-  const forms = await ExamForm.find({
-    studentId: student._id,
-    examId: { $in: exams.map((exam) => exam._id) },
-  }).select('examId status').lean();
-  const byExam = new Map(forms.map((form) => [String(form.examId), form]));
-  // Every exam here is for the student's own class and current semester, so they share one subject list: the
-  // subjects the student ticks on the form (with any backlog papers), shown before the form is started.
-  const offered = exams.length
-    ? await ExamForm.offeredFor({ studentId: student._id, programId: student.programId, semester: student.currentSemester })
-    : [];
-  const application = exams.length
+  const exams = await Exam.find({ ...examsOfStudent(student), status: { $ne: EXAM_STATUS.DRAFT } }).sort({ formClosesAt: -1 }).lean();
+  // offered: the subjects the student ticks on the form, shown before the form is started.
+  const rows = await withStudentForms(student, exams, 'examId status');
+  const application = rows.length
     ? await Application.findById(student.applicationId).select('feeAmountPaise installmentPlan yearOfStudy').lean()
     : null;
 
@@ -221,17 +266,18 @@ async function examEligibility(req) {
       currentSemester: student.currentSemester,
       status: student.status,
     },
-    exams: exams.map((exam) => ({
+    exams: rows.map(({ exam, form, offered }) => ({
       _id: exam._id,
       name: exam.name,
       semester: exam.semester,
+      isBacklog: Boolean(exam.isBacklog),
       status: exam.status,
       formOpensAt: exam.formOpensAt,
       formClosesAt: exam.formClosesAt,
       schedule: exam.schedule || [], // paper dates/rooms, shown on the student's examination pages
-      ...checkEligibility(student, exam, now, byExam.has(String(exam._id)) ? null : examFeeBlock(application, exam.semester)),
+      ...checkEligibility(student, exam, now, form ? null : examFeeBlock(application, exam.semester)),
       offered,
-      form: byExam.get(String(exam._id)) || null,
+      form,
     })),
   };
 }

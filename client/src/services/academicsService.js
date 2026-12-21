@@ -1,4 +1,5 @@
 import http from "./http";
+import { fetchAllPages } from "./staffApi";
 
 export const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -55,6 +56,24 @@ export async function retryAbsenceEmails(attendanceId) {
 export async function fetchTimetableReference(params = {}) {
   const { data } = await http.get("/timetable/reference", { params });
   return data.data; // { academicYears, programs, subjects, teachers } (subjects and teachers only once programId is sent)
+}
+
+/** Subject allocations of the HOD's department: which teacher takes which subject of a class division. */
+export const listAllocations = (params = {}) => fetchAllPages("/timetable/allocations", params);
+
+export async function createAllocation(body) {
+  const { data } = await http.post("/timetable/allocations", body);
+  return data.data;
+}
+
+export async function updateAllocation(id, body) {
+  const { data } = await http.put(`/timetable/allocations/${id}`, body);
+  return data.data;
+}
+
+export async function removeAllocation(id) {
+  const { data } = await http.delete(`/timetable/allocations/${id}`);
+  return data.data;
 }
 
 export async function createTimetableSlot(body) {

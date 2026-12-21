@@ -43,9 +43,10 @@ const examBody = z.object({
   examStartsAt: examDay('Exam start date'),
   examEndsAt: examDay('Exam end date'),
   schedule: z.array(scheduleItem).max(60).optional(),
+  isBacklog: z.boolean().optional(), // fixed when the exam is made
 }).strict();
 
-const examUpdateBody = examBody.partial().extend({
+const examUpdateBody = examBody.omit({ isBacklog: true }).partial().extend({
   status: z.enum(EXAM_STATUS_VALUES).optional(),
 }).strict().refine(atLeastOne, 'Send at least one field to change');
 
@@ -54,6 +55,7 @@ const examQuery = z.object({
   programId: objectId('programId').optional(),
   semester: z.coerce.number().int().min(1).max(12).optional(),
   status: z.enum(EXAM_STATUS_VALUES).optional(),
+  isBacklog: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   ...pageFields,
 }).strict();
 

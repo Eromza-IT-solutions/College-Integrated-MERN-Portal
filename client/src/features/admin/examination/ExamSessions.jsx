@@ -10,30 +10,8 @@ import {
 import { createExam, fetchExamReference, fetchExams, updateExam } from "../../../services/adminApi";
 import { useApiData } from "../../../hooks/useApiData";
 import { placePapers } from "./utils/paperDays";
+import { ROMAN, STATUS_OPTIONS, dayEnd, dayStart, describe, localDay, toServerStatus } from "./utils/examDates";
 import "../../../assets/styles/aisc-premium.css";
-
-/* -------------------------------------------------------
-   Server <-> page: status words and dates
-------------------------------------------------------- */
-
-// The page shows Active / Scheduled / Completed / Draft; the server stores draft / open / closed.
-const toServerStatus = (status) => (status === "Draft" ? "draft" : status === "Completed" ? "closed" : "open");
-const dayStart = (d) => new Date(`${d}T00:00:00`).toISOString();
-const dayEnd = (d) => new Date(`${d}T23:59:59`).toISOString();
-// A stored form date as the day on this computer's calendar (the reverse of dayStart / dayEnd). Cutting the text of the
-// UTC time instead would show the day before, and every edit would move the opening date one day back.
-const localDay = (value) => {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-};
-const describe = (err) => {
-  const list = err.cause?.response?.data?.error?.errors;
-  return list?.length ? list.map((e) => `${e.field}: ${e.message}`).join(" | ") : err.message;
-};
-const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
-
-const STATUS_OPTIONS = ["Active", "Scheduled", "Completed", "Draft"];
 
 const STATUS_STYLE = {
   Active: "bg-emerald-50 text-emerald-700",
@@ -673,7 +651,7 @@ function SessionForm({ initial, reference, onSave, onClose }) {
 
 export default function ExamSessions() {
   const examsResource = useApiData(
-    () => fetchExams(),
+    () => fetchExams({ isBacklog: false }), // backlog exams are managed on the Backlog Management page
     "examination-sessions"
   );
 

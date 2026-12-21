@@ -40,10 +40,11 @@ timetableSchema.pre('validate', function checkTimes() {
 });
 
 /**
- * Add a slot. Fills the department from the class, checks the subject belongs to that class and semester, and checks the
- * teacher account is a teacher or HOD of that department.
+ * May this teacher be given this subject in this class? The subject must belong to that class and semester, and the
+ * teacher account must be an active teacher or HOD of the class's department. Returns the class (program).
+ * Used for lectures and for subject allocations.
  */
-timetableSchema.statics.addSlot = async function addSlot(data, { session } = {}) {
+timetableSchema.statics.checkAssignment = async function checkAssignment(data, { session } = {}) {
   const s = session || null;
   const [program, subject, teacher] = await Promise.all([
     this.db.model('Program').findById(data.programId).session(s),
@@ -56,8 +57,14 @@ timetableSchema.statics.addSlot = async function addSlot(data, { session } = {})
     throw new AppError('This subject is not taught in that class and semester', 400);
   }
   if (!teacher || !['teacher', 'hod'].includes(teacher.role)) throw new AppError('The teacher account was not found', 404);
-  if (teacher.status !== 'active') throw new AppError('Only approved, active teachers can be given lectures', 400);
+  if (teacher.status !== 'active') throw new AppError('Only approved, active teachers can be given subjects and lectures', 400);
   if (String(teacher.departmentId) !== String(program.departmentId)) throw new AppError('The teacher belongs to another department', 400);
+  return program;
+};
+
+/** Add a slot. Fills the department from the class and checks the subject and teacher (checkAssignment). */
+timetableSchema.statics.addSlot = async function addSlot(data, { session } = {}) {
+  const program = await this.checkAssignment(data, { session });
   const [slot] = await this.create([{ ...data, departmentId: program.departmentId }], { session });
   return slot;
 };

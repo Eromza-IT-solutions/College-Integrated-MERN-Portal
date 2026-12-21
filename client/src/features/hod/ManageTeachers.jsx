@@ -26,6 +26,7 @@ import {
 
 import * as hodApi from "../../services/hodApi";
 import { useApiData } from "../../hooks/useApiData";
+import AllocationForm from "./AllocationForm";
 import "../../assets/styles/aisc-premium.css";
 
 /* -------------------------------------------------------
@@ -549,7 +550,7 @@ export default function ManageTeachers() {
       const searchMatch =
         !q ||
         [shortId(config, item._id), ...Object.values(item)].some((value) =>
-          String(value ?? "").toLowerCase().includes(q)
+          typeof value !== "object" && String(value ?? "").toLowerCase().includes(q)
         );
 
       return statusMatch && dropdownMatch && searchMatch;
@@ -693,13 +694,12 @@ export default function ManageTeachers() {
       const approve = data.status === "Approved";
       if (!approve && !data.reviewNote) {
         toast("Please tell the teacher what needs to change.");
-        return;
+        return undefined;
       }
-      run(() => hodApi.decideMarkRequest(target, { approve, note: data.reviewNote }), `${target.name}: marks ${approve ? "approved" : "returned to the teacher"}.`);
-      return;
+      return run(() => hodApi.decideMarkRequest(target, { approve, note: data.reviewNote }), `${target.name}: marks ${approve ? "approved" : "returned to the teacher"}.`);
     }
-    if (target) run(() => actions.update(target, data), `${data.name || target.name} was updated.`);
-    else run(() => actions.create(data), `${data.name} was added.`);
+    if (target) return run(() => actions.update(target, data), `${data.name || target.name} was updated.`);
+    return run(() => actions.create(data), `${data.name} was added.`);
   };
 
   const confirmDelete = () => {
@@ -1329,6 +1329,14 @@ export default function ManageTeachers() {
                 </button>
               </div>
             </div>
+          </Modal>
+        ) : tab === "allocations" ? (
+          <Modal title={`${modal.type === "edit" ? "Edit" : "Add"} Allocation`} onClose={() => setModal(null)} wide>
+            <AllocationForm
+              initial={modal.type === "edit" ? modal.record.allocation : null}
+              onSave={(allocation, name) => saveRecord({ allocation, name: name || "Subject" })}
+              onClose={() => setModal(null)}
+            />
           </Modal>
         ) : (
           <RecordForm

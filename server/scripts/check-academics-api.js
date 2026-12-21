@@ -25,6 +25,8 @@ const check = (name, ok) => { results.push(ok); console.log(`${ok ? 'PASS' : 'FA
     // Timetable
     check('no login => 401', (await request(appFor(null)).get('/timetable')).status === 401);
     const slot = { academicYearId: String(w.year._id), programId: String(w.progA._id), semester: 1, division: 'A', subjectId: String(w.subject2._id), teacherUserId: String(w.teacher2._id), dayOfWeek: 2, period: 2 };
+    const { dayOfWeek: _day, period: _period, ...allocation } = slot;
+    check('HOD allocates the subject to the teacher (201)', (await request(hod).post('/timetable/allocations').send(allocation)).status === 201);
     check('HOD adds a slot (201)', (await request(hod).post('/timetable').send(slot)).status === 201);
     check("other department's HOD is refused (403)", (await request(otherHod).post('/timetable').send({ ...slot, dayOfWeek: 3 })).status === 403);
     check('same teacher + same period again => 409', (await request(hod).post('/timetable').send(slot)).status === 409);

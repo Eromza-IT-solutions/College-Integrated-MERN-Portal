@@ -6,6 +6,7 @@ import { examBody, examUpdateBody, examQuery, formQuery, referenceQuery, hallTic
 import {
   createExam, listExams, getExam, updateExam, referenceData, availableExams, examEligibility, startForm, listForms,
 } from './examinations.service.js';
+import { backlogOverview } from './backlog.service.js';
 import { generateTickets, listTickets } from './hallTickets.service.js';
 
 const router = express.Router();
@@ -25,6 +26,11 @@ router.get('/eligibility', requirePermission('examForms', 'create'), asyncHandle
 
 router.get('/reference', requirePermission('exams', 'view'), asyncHandler(async (req, res) => {
   ok(req, res, await referenceData(req, parse(referenceQuery, req.query)));
+}));
+
+// Courses and subjects with students still to clear them, and those students (Backlog Management page).
+router.get('/backlog', requirePermission('exams', 'view'), asyncHandler(async (req, res) => {
+  ok(req, res, await backlogOverview());
 }));
 
 router.post('/', requirePermission('exams', 'create'), asyncHandler(async (req, res) => {

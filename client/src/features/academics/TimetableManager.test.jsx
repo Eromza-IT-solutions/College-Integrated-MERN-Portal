@@ -18,6 +18,7 @@ vi.mock("../../services/academicsService", () => ({
     subjects: [], teachers: [],
   })),
   listTimetable: vi.fn(async () => []),
+  listAllocations: vi.fn(async () => []),
   createTimetableSlot: vi.fn(),
   updateTimetableSlot: vi.fn(),
 }));
@@ -39,6 +40,60 @@ describe("timetable class = year of study", () => {
     await waitFor(() => expect(api.fetchTimetableReference).toHaveBeenLastCalledWith({ programId: "p1", semester: "3" }));
     await waitFor(() => expect(api.listTimetable).toHaveBeenLastCalledWith(expect.objectContaining({ programId: "p1", semester: "3" })));
     expect(screen.getByText(/S\.Y\. B\.B\.A\. Finance - Semester 3/)).toBeTruthy();
+  });
+});
+
+describe("lecture form: teacher first, then the subjects allocated to that teacher", () => {
+  const teacher = (n) => ({ _id: `t${n}`, fullName: `Teacher ${n}` });
+  const subject = (n) => ({ _id: `s${n}`, code: `BB10${n}`, name: `Subject ${n}` });
+  const optionsOf = (select) => [...select.querySelectorAll("option")].map((o) => o.textContent);
+  const openClass = async () => {
+    const reference = await api.fetchTimetableReference();
+    api.fetchTimetableReference.mockResolvedValue({ ...reference, subjects: [subject(1), subject(2), subject(3)], teachers: [teacher(1), teacher(2), teacher(3)] });
+    api.listAllocations.mockResolvedValue([
+      { _id: "a1", teacherUserId: teacher(1), subjectId: subject(1) },
+      { _id: "a2", teacherUserId: teacher(1), subjectId: subject(2) },
+      { _id: "a3", teacherUserId: teacher(2), subjectId: subject(3) },
+    ]);
+    render(<TimetableManager eyebrow="HOD" />);
+    const classSelect = await screen.findByLabelText("Class");
+    await waitFor(() => expect(classSelect.querySelectorAll("option").length).toBe(5));
+    fireEvent.change(classSelect, { target: { value: "p1:1" } });
+    await waitFor(() => expect(api.listAllocations).toHaveBeenLastCalledWith({ academicYearId: "y1", programId: "p1", semester: "1", division: "A" }));
+  };
+
+  it("offers only the chosen teacher's subjects and saves the lecture", async () => {
+    await openClass();
+    fireEvent.click(await screen.findByLabelText("Add lecture on Tuesday, period 2"));
+    const teacherSelect = screen.getByLabelText("Teacher");
+    const subjectSelect = screen.getByLabelText("Subject");
+    expect(teacherSelect.compareDocumentPosition(subjectSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(subjectSelect.disabled).toBe(true);
+    expect(optionsOf(subjectSelect)).toEqual(["Select a teacher first..."]);
+
+    fireEvent.change(teacherSelect, { target: { value: "t1" } });
+    await waitFor(() => expect(optionsOf(subjectSelect)).toEqual(["Select a subject...", "BB101 - Subject 1", "BB102 - Subject 2"]));
+    fireEvent.change(subjectSelect, { target: { value: "s2" } });
+    fireEvent.change(teacherSelect, { target: { value: "t2" } });
+    expect(subjectSelect.value).toBe(""); // another teacher: choose again
+    expect(optionsOf(subjectSelect)).toEqual(["Select a subject...", "BB103 - Subject 3"]);
+
+    fireEvent.change(teacherSelect, { target: { value: "t3" } });
+    expect(subjectSelect.disabled).toBe(true);
+    expect(screen.getByText(/Allocate a subject of this class to this teacher first/)).toBeTruthy();
+
+    fireEvent.change(teacherSelect, { target: { value: "t1" } });
+    fireEvent.change(subjectSelect, { target: { value: "s1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createTimetableSlot).toHaveBeenCalledWith(expect.objectContaining({ teacherUserId: "t1", subjectId: "s1", dayOfWeek: 2, period: 2 })));
+  });
+
+  it("an existing lecture can go only to a teacher who has its subject", async () => {
+    api.listTimetable.mockResolvedValue([{ _id: "x1", dayOfWeek: 1, period: 1, subjectId: subject(1), teacherUserId: teacher(3) }]);
+    await openClass();
+    fireEvent.click(await screen.findByText("BB101"));
+    expect(optionsOf(screen.getByLabelText("Teacher"))).toEqual(["Select a teacher...", "Teacher 1", "Teacher 3"]);
+    api.listTimetable.mockResolvedValue([]);
   });
 });
 

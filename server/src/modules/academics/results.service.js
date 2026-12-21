@@ -4,7 +4,7 @@ import Exam from '../../models/Exam.js';
 import Student from '../../models/Student.js';
 import { getActor } from '../../middleware/requirePermission.js';
 import { auditSafe } from '../../services/auditService.js';
-import { notifyResultsPublished } from '../../services/notificationService.js';
+import { announceResults } from '../../services/resultNotices.js';
 import { studentIdsInDepartment } from '../../services/studentScope.js';
 import { restrictedSection } from '../../utils/sectionScope.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
@@ -41,7 +41,7 @@ async function listResults(req, q) {
   const client = clean({ examId: q.examId, studentId: q.studentId, isPublished: q.isPublished });
   const filter = both(client, await scopeOf(req));
   const [rows, total] = await Promise.all([
-    Result.find(filter).sort({ createdAt: -1 }).skip(skipOf(q)).limit(q.limit).lean(),
+    Result.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skipOf(q)).limit(q.limit).lean(),
     Result.countDocuments(filter),
   ]);
   // Each sheet keeps the enrollment number it was made with; the class roll number comes from the student record.
@@ -61,6 +61,8 @@ async function enterResultMarks(req, id, { entries }) {
   const actor = getActor(req);
   const sheet = await Result.findById(id);
   if (!sheet) throw new AppError('Result not found', 404);
+  // Sheets opened before the class was stored on them get it now.
+  if (!sheet.programId) sheet.set(await Result.classOfExam(sheet.examId));
   await sheet.enterMarks(entries, { byUserId: actor.id });
   await auditSafe(req, { action: 'resultMarksEntered', entityType: 'result', entityId: sheet._id, details: { subjects: entries.map((e) => String(e.subjectId)) } });
   return sheet;
@@ -70,7 +72,7 @@ async function publishOne(req, id) {
   const actor = getActor(req);
   const result = await Result.publish(id, { byUserId: actor.id }); // incomplete ho to 409 "Enter all marks before publishing"
   await auditSafe(req, { action: 'resultPublished', entityType: 'result', entityId: result._id, details: { examId: result.examId, studentId: result.studentId } });
-  await notifyResultsPublished([result]); // once per publication (keyed on publishedAt), so a repeat call is silent
+  await announceResults([result]); // once per publication (keyed on publishedAt), so a repeat call is silent
   return result;
 }
 
@@ -84,8 +86,8 @@ async function publishAll(req, { examId }) {
   await auditSafe(req, { action: 'resultExamPublished', entityType: 'exam', entityId: exam._id, details: summary });
   if (summary.published) {
     // Only the results this call just published (not ones published earlier).
-    const fresh = await Result.find({ examId, isPublished: true, publishedByUserId: actor.id, publishedAt: { $gte: startedAt } }).select('studentId publishedAt').lean();
-    await notifyResultsPublished(fresh);
+    const fresh = await Result.find({ examId, isPublished: true, publishedByUserId: actor.id, publishedAt: { $gte: startedAt } }).select('studentId examId semester publishedAt').lean();
+    await announceResults(fresh);
   }
   return summary;
 }

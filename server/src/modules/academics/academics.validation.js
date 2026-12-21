@@ -30,6 +30,8 @@ const slotBody = z.object({
   room: z.string().trim().max(40).optional(),
 }).strict();
 
+const allocationBody = slotBody.pick({ academicYearId: true, programId: true, semester: true, division: true, subjectId: true, teacherUserId: true }).strict();
+
 const slotUpdateBody = z.object({
   teacherUserId: objectId('teacherUserId').optional(),
   dayOfWeek: z.number().int().min(1, 'dayOfWeek must be 1 (Monday) to 6 (Saturday)').max(6, 'Sunday is a holiday: dayOfWeek must be 1 (Monday) to 6 (Saturday)').optional(),
@@ -49,6 +51,7 @@ const slotQuery = z.object({
   dayOfWeek: z.coerce.number().int().min(1).max(7).optional(),
   ...pageFields,
 });
+const allocationQuery = slotQuery.omit({ dayOfWeek: true });
 
 // ---------- Attendance ----------
 const rosterQuery = z.object({ slotId: objectId('slotId'), lectureDate: dateText.optional() });
@@ -152,7 +155,7 @@ function parse(schema, input) {
 }
 
 export {
-  slotBody, slotUpdateBody, slotQuery,
+  slotBody, slotUpdateBody, slotQuery, allocationBody, allocationQuery,
   rosterQuery, markBody, registerQuery, summaryQuery, myRecordsQuery,
   marksEnterBody, marksSubmitBody, marksDecisionBody, marksQuery,
   resultOpenBody, resultMarksBody, resultPublishExamBody, resultUnpublishBody, resultQuery,

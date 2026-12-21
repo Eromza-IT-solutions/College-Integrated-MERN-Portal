@@ -27,6 +27,9 @@ const examSchema = new mongoose.Schema(
     // Optional; once set, every paper of the timetable must fall inside it.
     examStartsAt: { type: Date, default: null },
     examEndsAt: { type: Date, default: null },
+    // A backlog exam (made on the Backlog Management page): its papers are subjects of this semester that students of
+    // the program still have to clear. Only those students see it, whatever semester they are in now.
+    isBacklog: { type: Boolean, default: false },
     status: { type: String, enum: EXAM_STATUS_VALUES, default: EXAM_STATUS.DRAFT, index: true },
     schedule: { type: [scheduleItemSchema], default: [] },
     // What the students of this class were already told (bell + email), so each notice goes out once.

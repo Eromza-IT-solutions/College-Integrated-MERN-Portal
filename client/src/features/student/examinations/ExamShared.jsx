@@ -98,6 +98,8 @@ export function ExamProvider({
   student = DEFAULT_STUDENT,
   session = DEFAULT_SESSION,
   exam = null,
+  examChoices = [],
+  onChooseExam,
   exams = DEFAULT_EXAMS,
   deadlines = DEFAULT_DEADLINES,
   initialStatus,
@@ -127,7 +129,7 @@ export function ExamProvider({
   const progress = Math.round((steps.slice(0, 4).filter((s) => s.done).length / 4) * 100);
 
   return (
-    <ExamContext.Provider value={{ student, session, exam, exams, deadlines, status, setStatus, steps, progress, now, go, feeItems, resultExams, hallTicket, actions }}>
+    <ExamContext.Provider value={{ student, session, exam, examChoices, onChooseExam, exams, deadlines, status, setStatus, steps, progress, now, go, feeItems, resultExams, hallTicket, actions }}>
       {children}
     </ExamContext.Provider>
   );
@@ -135,7 +137,7 @@ export function ExamProvider({
 
 /** Banner + styles used by every page (no sidebar, no top bar). */
 export function PageShell({ title, children }) {
-  const { student, now } = useExam();
+  const { student, now, exam, examChoices, onChooseExam } = useExam();
   const initials = student.name.split(" ").map((p) => p[0]).slice(0, 2).join("");
   return (
     <div className="ex">
@@ -152,6 +154,13 @@ export function PageShell({ title, children }) {
         <div className="hero-date">{now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
         <span className="ring r1" aria-hidden="true" /><span className="ring r2" aria-hidden="true" />
       </section>
+      {examChoices?.length > 1 && (
+        <div className="exam-switch" role="group" aria-label="Choose the examination">
+          {examChoices.map((choice) => (
+            <button key={choice.id} type="button" aria-pressed={choice.id === exam?._id} onClick={() => onChooseExam?.(choice.id)}>{choice.name}</button>
+          ))}
+        </div>
+      )}
       <div className="view" style={{ marginTop: 22 }}>{children}</div>
     </div>
   );
@@ -181,6 +190,11 @@ const css = `
 .r2{width:180px;height:180px;right:140px;bottom:-110px;border-color:rgba(227,184,43,.12)}
 
 .view{animation:rise .3s ease}
+/* switch between exams (only when there is more than one) */
+.exam-switch{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.exam-switch button{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font:600 13px 'Poppins',system-ui,sans-serif;cursor:pointer}
+.exam-switch button[aria-pressed=true]{background:var(--crimson);border-color:var(--crimson);color:#fff}
+
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 /* cards */
