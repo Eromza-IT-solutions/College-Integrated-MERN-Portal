@@ -125,6 +125,12 @@ export async function openResult(examFormId) {
   return dataOf(response);
 }
 
+/** Internal marks fetched from the teachers: [{ subjectId, source, marks, waitingFor }]. */
+export async function fetchInternalMarks(resultId) {
+  const response = await http.get(`/results/${resultId}/internal-marks`);
+  return response.data.data;
+}
+
 export async function enterMarks(resultId, entries) {
   const response = await http.put(`/results/${resultId}/marks`, { entries });
   return dataOf(response);

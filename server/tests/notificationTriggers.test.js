@@ -4,7 +4,7 @@ import request from 'supertest';
 import express from 'express';
 import mongoose from 'mongoose';
 import { createTestMongo } from './helpers/memoryMongo.js';
-import { prepareDatabase, buildWorld } from './helpers/academicsWorld.js';
+import { prepareDatabase, buildWorld, approvedMarks } from './helpers/academicsWorld.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import resultsRoutes from '../src/modules/academics/results.routes.js';
 import notificationsRoutes from '../src/modules/notifications/notifications.routes.js';
@@ -89,7 +89,11 @@ describe('results published', () => {
   });
 
   test('entering marks applies the 14 out of 40 rule and stores the course, year and semester on an older sheet', async () => {
-    const send = (internalMarks) => request(examAdmin()).put(`/results/${one._id}/marks`).send({ entries: [{ subjectId: String(w.subject1._id), internalMarks, externalMarks: 30 }] });
+    const given = await approvedMarks(w, w.stu1, w.subject1, 0);
+    const send = async (internalMarks) => {
+      await given.set({ obtained: internalMarks }).save();
+      return request(examAdmin()).put(`/results/${one._id}/marks`).send({ entries: [{ subjectId: String(w.subject1._id), externalMarks: 30 }] });
+    };
     expect((await send(13.5)).body.data.lines[0]).toMatchObject({ status: 'fail', grade: 'F' });
     expect((await send(20)).body.data.lines[0].status).toBe('pass');
     const saved = await Result.findById(one._id).lean();
@@ -114,7 +118,7 @@ describe('results published', () => {
   test('each publication also sends one email per student, and none when it is announced again', async () => {
     const result = { _id: one._id, studentId: w.stu1._id, examId: w.exam._id, semester: 1, publishedAt: new Date() };
     const mails = [];
-    setEmailTransportForTests({ verify: async () => true, sendMail: async (mail) => { mails.push(mail); } });
+    setEmailTransportForTests({ verify: async () => true, sendMail: async (mail) => { if (mail.to === 'stu1@test.edu') mails.push(mail); } }); // stu2's email from the test above may still be on its way
     try {
       const first = await announceResults([result]);
       expect([first.notified, await first.emails]).toEqual([1, { sent: 1, notSent: 0 }]);

@@ -6,7 +6,7 @@ const { Schema } = mongoose;
 const submissionSchema = new Schema(
   {
     studentId: { type: Schema.Types.ObjectId, ref: 'Student', required: true },
-    submittedAt: { type: Date, default: Date.now },
+    submittedAt: { type: Date, default: Date.now }, // null: marked by the teacher without an online submission
     marks: { type: Number, min: 0, default: null },
     gradedAt: { type: Date, default: null },
   },

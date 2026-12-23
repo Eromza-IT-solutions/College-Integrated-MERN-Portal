@@ -5,7 +5,7 @@ import {
   resultOpenBody, resultMarksBody, resultPublishExamBody, resultUnpublishBody, resultQuery, idParam, parse,
 } from './academics.validation.js';
 import {
-  openSheet, listResults, getResult, enterResultMarks, publishOne, publishAll, unpublishOne,
+  openSheet, listResults, getResult, getInternalMarks, enterResultMarks, publishOne, publishAll, unpublishOne,
 } from './results.service.js';
 import { ok, paged } from './academics.helpers.js';
 import { sendPdf, pdfFilename } from '../../utils/pdf.js';
@@ -39,6 +39,11 @@ router.get('/:id/pdf', requirePermission('results', 'view'), asyncHandler(async 
 
 router.get('/:id', requirePermission('results', 'view'), asyncHandler(async (req, res) => {
   ok(req, res, await getResult(req, parse(idParam, req.params.id)));
+}));
+
+// GET /api/v1/results/:id/internal-marks   what the teachers gave, for the marks entry form
+router.get('/:id/internal-marks', requirePermission('results', 'update'), asyncHandler(async (req, res) => {
+  ok(req, res, await getInternalMarks(parse(idParam, req.params.id)));
 }));
 
 // PUT /api/v1/results/:id/marks   { entries: [{ subjectId, internalMarks, externalMarks, absent?, maxInternal?, maxExternal? }] }

@@ -58,7 +58,7 @@ describe("SuperAdmin_Topbar title follows the current page", () => {
 });
 
 describe("SuperAdmin_Topbar notification bell", () => {
-  it("opens the notifications panel and marks all as read", async () => {
+  it("opens the notifications panel, and marking as read empties it", async () => {
     const { listNotifications } = await import("../../../services/staffApi");
     renderTopbar("/super-admin/dashboard");
 
@@ -69,8 +69,9 @@ describe("SuperAdmin_Topbar notification bell", () => {
     expect(screen.getByText("New admission application received")).toBeInTheDocument();
 
     listNotifications.mockResolvedValue({ rows: [], unread: 0 });
-    fireEvent.click(screen.getByRole("button", { name: /mark all as read/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
     expect(await screen.findByText("0 unread updates")).toBeInTheDocument();
+    expect(screen.queryByText("New admission application received")).toBeNull();
     expect(bell).not.toHaveTextContent(/\d/);
   });
 });

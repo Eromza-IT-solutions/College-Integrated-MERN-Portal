@@ -12,7 +12,7 @@ import Timetable from '../src/models/Timetable.js';
 import Marks from '../src/models/Marks.js';
 import TeachingPlan from '../src/models/TeachingPlan.js';
 import AuditLog from '../src/models/AuditLog.js';
-import { prepareDatabase, appFor, buildWorld } from './helpers/academicsWorld.js';
+import { prepareDatabase, appFor, buildWorld, approvedMarks } from './helpers/academicsWorld.js';
 
 jest.setTimeout(60000);
 
@@ -247,6 +247,9 @@ describe('cross-department reads are 404', () => {
     expect(open.status).toBe(201);
     const id = open.body.data._id;
 
+    // Both subjects have a teacher by now, so their internal marks must be approved ones.
+    await Marks.deleteMany({ studentId: w.stu1._id });
+    for (const subject of [w.subject1, w.subject2]) await approvedMarks(w, w.stu1, subject, 25);
     const put = await request(examAdmin()).put(`/results/${id}/marks`).send({
       entries: [
         { subjectId: String(w.subject1._id), internalMarks: 25, externalMarks: 50 },

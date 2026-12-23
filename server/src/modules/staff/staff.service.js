@@ -3,6 +3,7 @@ import AppError from '../../utils/AppError.js';
 import Leave from '../../models/Leave.js';
 import ExamDuty from '../../models/ExamDuty.js';
 import Assignment from '../../models/Assignment.js';
+import Student from '../../models/Student.js';
 import FacultyAttendance from '../../models/FacultyAttendance.js';
 import DepartmentRecord from '../../models/DepartmentRecord.js';
 import Timetable from '../../models/Timetable.js';
@@ -176,8 +177,14 @@ export async function createAssignment(req, body) {
 export async function gradeSubmission(req, id, studentId, { marks }) {
   const assignment = await loadScoped(req, Assignment, id, ASSIGNMENT_FIELDS, 'Assignment');
   if (String(assignment.teacherUserId) !== getActor(req).id) throw notFound('Assignment');
-  const sub = assignment.submissions.find((s) => String(s.studentId) === String(studentId));
-  if (!sub) throw new AppError('This student has not submitted the assignment', 404, undefined, 'NOT_FOUND');
+  let sub = assignment.submissions.find((s) => String(s.studentId) === String(studentId));
+  if (!sub) {
+    // Work handed in on paper: any student of the class can be marked.
+    const { programId, semester, division } = assignment;
+    if (!(await Student.exists({ _id: studentId, programId, currentSemester: semester, division }))) throw notFound('Student');
+    assignment.submissions.push({ studentId, submittedAt: null });
+    sub = assignment.submissions[assignment.submissions.length - 1];
+  }
   if (marks != null && marks > assignment.maxMarks) throw new AppError(`Marks cannot be more than ${assignment.maxMarks}`, 400, undefined, 'VALIDATION_ERROR');
   sub.marks = marks;
   sub.gradedAt = marks == null ? null : new Date();

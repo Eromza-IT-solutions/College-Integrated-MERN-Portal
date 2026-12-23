@@ -1298,8 +1298,9 @@ export default function MarksAndResults() {
                             type="button"
                             onClick={() => openEdit(record)}
                             aria-label={`Edit ${record.name}`}
-                            title="Edit"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]"
+                            title={record.isPublished ? "A published result cannot be edited" : "Edit"}
+                            disabled={record.isPublished}
+                            className="rounded-lg p-2 text-slate-500 transition enabled:hover:bg-[#f2c200]/25 enabled:hover:text-[#946500] disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Pencil size={17} />
                           </button>
@@ -1574,7 +1575,9 @@ export default function MarksAndResults() {
                 onClick={() =>
                   openEdit(modal.record)
                 }
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
+                disabled={modal.record.isPublished}
+                title={modal.record.isPublished ? "A published result cannot be edited" : undefined}
+                className="disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110"
               >
                 <Pencil size={15} />
                 Edit

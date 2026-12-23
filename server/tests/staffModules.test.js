@@ -210,15 +210,14 @@ describe('assignments', () => {
     expect((await request(student()).get('/assignments')).status).toBe(403);
   });
 
-  test('grading needs a submission and respects the maximum', async () => {
+  test('the teacher marks any student of the class, online submission or not, up to the maximum', async () => {
     const a = await Assignment.findOne({ teacherUserId: w.teacher1._id });
-    expect((await request(teacher()).put(`/assignments/${a._id}/submissions/${w.stu1._id}`).send({ marks: 8 })).status).toBe(404);
-    a.submissions.push({ studentId: w.stu1._id });
-    await a.save();
+    expect((await request(teacher()).put(`/assignments/${a._id}/submissions/${w.teacher1._id}`).send({ marks: 8 })).status).toBe(404); // not a student of the class
     expect((await request(teacher()).put(`/assignments/${a._id}/submissions/${w.stu1._id}`).send({ marks: 12 })).status).toBe(400);
     const res = await request(teacher()).put(`/assignments/${a._id}/submissions/${w.stu1._id}`).send({ marks: 8 });
     expect(res.status).toBe(200);
-    expect(res.body.data.submissions[0].marks).toBe(8);
+    expect(res.body.data.submissions).toHaveLength(1);
+    expect(res.body.data.submissions[0]).toMatchObject({ studentId: String(w.stu1._id), marks: 8, submittedAt: null });
   });
 });
 

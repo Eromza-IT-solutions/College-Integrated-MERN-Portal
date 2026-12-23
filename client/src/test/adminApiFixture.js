@@ -110,6 +110,7 @@ export function createAdminApiMock() {
     downloadAdminExamFormPdf: vi.fn(),
     fetchResults: vi.fn(async () => adminApiFixtures.results),
     openResult: vi.fn(async () => result()),
+    fetchInternalMarks: vi.fn(async () => []),
     enterMarks: vi.fn(async () => result()),
     publishResult: vi.fn(async () => ({ ...result(), isPublished: true })),
     publishExamResults: vi.fn(async () => ({ published: 1, incomplete: 0 })),

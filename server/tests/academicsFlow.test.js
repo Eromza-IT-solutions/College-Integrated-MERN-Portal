@@ -7,7 +7,7 @@ import SubjectAllocation from '../src/models/SubjectAllocation.js';
 import AuditLog from '../src/models/AuditLog.js';
 import Marks from '../src/models/Marks.js';
 import Revision from '../src/models/Revision.js';
-import { prepareDatabase, appFor, buildWorld, shiftDate } from './helpers/academicsWorld.js';
+import { prepareDatabase, appFor, buildWorld, shiftDate, approvedMarks } from './helpers/academicsWorld.js';
 
 // Asli MongoDB (memory me) par poora flow: timetable -> attendance -> marks -> result publish.
 // Pehli baar mongodb-memory-server ek mongod binary download karta hai (internet chahiye), isliye timeout bada hai.
@@ -211,6 +211,12 @@ describe('exam results and publishing', () => {
   const examAdmin = () => as({ id: w.examAdmin._id, role: 'examAdmin' });
   const student = () => as({ id: w.stu1User._id, role: 'student' });
   let sheetId;
+
+  // The teacher's approved marks: subject 1 has 18 out of 20 from the test above, plus 12 out of 20 here.
+  beforeAll(async () => {
+    await approvedMarks(w, w.stu1, w.subject1, 12, { outOf: 20, component: 'Assignment' });
+    await approvedMarks(w, w.stu1, w.subject2, 35);
+  });
 
   test('the exam admin opens the sheet (201), opening again returns the same one (200); a student cannot (403)', async () => {
     const first = await request(examAdmin()).post('/results/open').send({ examFormId: String(w.examForm._id) });

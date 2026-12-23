@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchInternalMarks } from "../../../services/adminApi";
 import { MIN_EXTERNAL_PERCENT, MIN_INTERNAL_PERCENT, passMark, subjectStatus } from "../../../utils/gradingRules";
 
 const DEFAULT_INTERNAL = 40;
@@ -22,6 +23,24 @@ const rowOf = (line) => ({
   absent: Boolean(line.absent),
 });
 
+/** What the exam admin sees under the internal marks, and whether they may type them. */
+const sourceNote = ({ source, waitingFor }) => {
+  if (source === "teacher") return "From the teacher";
+  if (source === "previous") return "Passed earlier, kept";
+  if (source === "waiting") return waitingFor === "hod" ? "Waiting for HOD approval" : "Not given by the teacher yet";
+  return source === "default" ? "No teacher allocated" : "";
+};
+const isFetched = (source) => ["teacher", "previous", "waiting"].includes(source);
+
+/** Put the teachers' internal marks on the rows. A default (30) does not replace marks saved earlier. */
+const withInternal = (rows, found) =>
+  rows.map((row) => {
+    const item = found.find((x) => String(x.subjectId) === String(row.subjectId));
+    if (!item) return row;
+    const fetched = isFetched(item.source) ? item.marks ?? "" : row.internal !== "" ? row.internal : item.marks ?? "";
+    return { ...row, source: item.source, waitingFor: item.waitingFor, fetched, internal: row.absent ? "" : fetched };
+  });
+
 const markError = (value, max) => {
   if (value === "") return "";
   const number = Number(value);
@@ -44,6 +63,19 @@ export default function EnterMarksForm({ record, onSave, onCancel }) {
   const [rows, setRows] = useState(() => (record.lines || []).map(rowOf));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchInternalMarks(record._id)
+      .then((found) => {
+        if (!active) return;
+        setRows((current) => withInternal(current, found || []));
+        setLoading(false);
+      })
+      .catch((failure) => active && setError(`Could not fetch the internal marks from the teachers. Close this window and try again. ${failure?.message || ""}`.trim()));
+    return () => { active = false; };
+  }, [record._id]);
 
   const change = (subjectId, patch) =>
     setRows((current) => current.map((row) => (row.subjectId === subjectId ? { ...row, ...patch } : row)));
@@ -85,7 +117,7 @@ export default function EnterMarksForm({ record, onSave, onCancel }) {
         max={max}
         step="0.5"
         value={row[key]}
-        disabled={row.absent}
+        disabled={row.absent || loading || (key === "internal" && isFetched(row.source))}
         aria-label={`${row.code} ${label}`}
         onChange={(event) => change(row.subjectId, { [key]: event.target.value })}
         className="w-20 rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"
@@ -131,14 +163,19 @@ export default function EnterMarksForm({ record, onSave, onCancel }) {
                       </span>
                       <span className="block text-xs text-slate-500">{row.name}</span>
                     </th>
-                    <td className="px-3 py-2.5">{markInput(row, "internal", row.maxInternal, "internal marks")}</td>
+                    <td className="px-3 py-2.5">
+                      {markInput(row, "internal", row.maxInternal, "internal marks")}
+                      {sourceNote(row) && (
+                        <span className={`mt-1 block text-[11px] ${row.source === "waiting" ? "text-amber-700" : "text-slate-400"}`}>{sourceNote(row)}</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5">{markInput(row, "external", row.maxExternal, "external marks")}</td>
                     <td className="px-3 py-2.5 text-center">
                       <input
                         type="checkbox"
                         checked={row.absent}
                         aria-label={`${row.code} absent`}
-                        onChange={(event) => change(row.subjectId, event.target.checked ? { absent: true, internal: "", external: "" } : { absent: false })}
+                        onChange={(event) => change(row.subjectId, event.target.checked ? { absent: true, internal: "", external: "" } : { absent: false, internal: row.fetched ?? "" })}
                         className="h-4 w-4 accent-[#8f0014]"
                       />
                     </td>
@@ -156,15 +193,15 @@ export default function EnterMarksForm({ record, onSave, onCancel }) {
       <p className="text-xs leading-relaxed text-slate-500">
         {filled} of {rows.length} subjects filled{failed ? `, ${failed} failed` : ""}. To pass, a subject needs at least{" "}
         {passMark(DEFAULT_INTERNAL, MIN_INTERNAL_PERCENT)} out of {DEFAULT_INTERNAL} internal and{" "}
-        {passMark(DEFAULT_EXTERNAL, MIN_EXTERNAL_PERCENT)} out of {DEFAULT_EXTERNAL} external. You can save now and fill the rest later.
+        {passMark(DEFAULT_EXTERNAL, MIN_EXTERNAL_PERCENT)} out of {DEFAULT_EXTERNAL} external. Internal marks come from the teacher after the HOD approves them. You can save now and fill the rest later.
       </p>
 
       {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">{error}</p>}
 
       <div className="flex justify-end gap-3">
         <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button>
-        <button type="submit" disabled={saving || rows.length === 0} className="rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2 text-sm font-semibold text-white disabled:opacity-60">
-          {saving ? "Saving..." : "Save marks"}
+        <button type="submit" disabled={saving || loading || rows.length === 0} className="rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-5 py-2 text-sm font-semibold text-white disabled:opacity-60">
+          {saving ? "Saving..." : loading && !error ? "Loading..." : "Save marks"}
         </button>
       </div>
     </form>

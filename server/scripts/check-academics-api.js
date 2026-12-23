@@ -5,7 +5,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import env from '../src/config/env.js';
 import AuditLog from '../src/models/AuditLog.js';
-import { prepareDatabase, appFor, buildWorld } from '../tests/helpers/academicsWorld.js';
+import { prepareDatabase, appFor, buildWorld, approvedMarks } from '../tests/helpers/academicsWorld.js';
 
 const results = [];
 const check = (name, ok) => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`); };
@@ -52,7 +52,9 @@ const check = (name, ok) => { results.push(ok); console.log(`${ok ? 'PASS' : 'FA
     check('own HOD approves', (await request(hod).post('/marks/decision').send({ ids, approve: true })).body.data.decided === 1);
     check('student now sees the approved mark', (await request(student).get('/marks')).body.meta.total === 1);
 
-    // Results
+    // Results (internal marks are fetched from the teachers' approved marks: 18 + 12 out of 40, and 35 out of 40)
+    await approvedMarks(w, w.stu1, w.subject1, 12, { outOf: 20, component: 'Assignment' });
+    await approvedMarks(w, w.stu1, w.subject2, 35);
     const opened = await request(examAdmin).post('/results/open').send({ examFormId: String(w.examForm._id) });
     check('result sheet opened (201)', opened.status === 201);
     const sheet = opened.body.data._id;
