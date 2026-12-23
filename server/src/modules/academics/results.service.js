@@ -8,6 +8,7 @@ import { announceResults } from '../../services/resultNotices.js';
 import { studentIdsInDepartment } from '../../services/studentScope.js';
 import { restrictedSection } from '../../utils/sectionScope.js';
 import { both, clean, isStudent, skipOf, studentOfActor } from './academics.helpers.js';
+import { internalMarksFor, internalMarksToSave } from './internalMarks.service.js';
 
 // Exam results. Examination Admin marks daalta hai, total / class apne aap nikalta hai (Result model + resultRules.js),
 // aur student ko result tabhi dikhta hai jab publish ho jaye.
@@ -56,14 +57,30 @@ async function getResult(req, id) {
   return row;
 }
 
-// Marks daalna / sudhaarna. Published result badalne se pehle unpublish karna padta hai (model ka rule, 409).
-async function enterResultMarks(req, id, { entries }) {
-  const actor = getActor(req);
+async function sheetWithClass(id) {
   const sheet = await Result.findById(id);
   if (!sheet) throw new AppError('Result not found', 404);
   // Sheets opened before the class was stored on them get it now.
   if (!sheet.programId) sheet.set(await Result.classOfExam(sheet.examId));
-  await sheet.enterMarks(entries, { byUserId: actor.id });
+  return sheet;
+}
+
+/** The internal marks of the sheet's subjects, fetched from the teachers. */
+async function getInternalMarks(id) {
+  return internalMarksFor(await sheetWithClass(id));
+}
+
+// Marks daalna / sudhaarna. Published result badalne se pehle unpublish karna padta hai (model ka rule, 409).
+// Internal marks come from the teacher, whatever the request says (see internalMarks.service.js).
+async function enterResultMarks(req, id, { entries }) {
+  const actor = getActor(req);
+  const sheet = await sheetWithClass(id);
+  const internal = new Map((await internalMarksFor(sheet)).map((x) => [x.subjectId, x]));
+  const resolved = entries.map((e) => {
+    const found = internal.get(String(e.subjectId));
+    return found && !e.absent ? { ...e, internalMarks: internalMarksToSave(found, e.internalMarks) } : e;
+  });
+  await sheet.enterMarks(resolved, { byUserId: actor.id });
   await auditSafe(req, { action: 'resultMarksEntered', entityType: 'result', entityId: sheet._id, details: { subjects: entries.map((e) => String(e.subjectId)) } });
   return sheet;
 }
@@ -99,4 +116,4 @@ async function unpublishOne(req, id, { reason }) {
   return result;
 }
 
-export { openSheet, listResults, getResult, enterResultMarks, publishOne, publishAll, unpublishOne };
+export { openSheet, listResults, getResult, getInternalMarks, enterResultMarks, publishOne, publishAll, unpublishOne };

@@ -7,7 +7,7 @@ vi.mock("../../../services/adminApi", async () => {
   return createAdminApiMock();
 });
 
-import { enterMarks, fetchResults, publishResult } from "../../../services/adminApi";
+import { enterMarks, fetchInternalMarks, fetchResults, publishResult } from "../../../services/adminApi";
 import MarksAndResults from "./MarksAndResults";
 
 afterEach(() => {
@@ -39,6 +39,7 @@ describe("MarksAndResults", () => {
     fireEvent.click(await screen.findByTitle("Enter marks"));
 
     const dialog = screen.getByRole("dialog");
+    await within(dialog).findByRole("button", { name: "Save marks" });
 
     fireEvent.change(
       within(dialog).getByRole("spinbutton", {
@@ -80,7 +81,9 @@ describe("MarksAndResults", () => {
     fetchResults.mockResolvedValueOnce([blankSheet]);
     renderPage();
     fireEvent.click(await screen.findByTitle("Enter marks"));
-    return within(screen.getByRole("dialog"));
+    const dialog = within(screen.getByRole("dialog"));
+    await dialog.findByRole("button", { name: "Save marks" });
+    return dialog;
   };
   const type = (dialog, name, value) => fireEvent.change(dialog.getByRole("spinbutton", { name }), { target: { value } });
 
@@ -105,6 +108,37 @@ describe("MarksAndResults", () => {
     expect(entries[0]).toMatchObject({ subjectId: "s1", absent: false, internalMarks: 14, externalMarks: 60 });
     expect(entries[1]).toMatchObject({ subjectId: "s2", absent: true, internalMarks: undefined, externalMarks: undefined });
     expect(entries[2]).toMatchObject({ subjectId: "s3", absent: false, internalMarks: undefined, externalMarks: undefined });
+  });
+
+  it("fetches internal marks from the teacher, and uses 30 when nobody teaches the subject", async () => {
+    fetchInternalMarks.mockResolvedValueOnce([
+      { subjectId: "s1", source: "teacher", marks: 12, waitingFor: null },
+      { subjectId: "s2", source: "default", marks: 30, waitingFor: null },
+      { subjectId: "s3", source: "waiting", marks: null, waitingFor: "hod" },
+    ]);
+    const dialog = await openSheet();
+    const box = (code) => dialog.getByRole("spinbutton", { name: `${code} internal marks` });
+    expect(box("CS-1")).toHaveValue(12);
+    expect(box("CS-1")).toBeDisabled();
+    expect(dialog.getByText("Fail · Backlog")).toBeInTheDocument();
+    expect(box("CS-2")).toHaveValue(30);
+    expect(box("CS-2")).toBeEnabled();
+    expect(box("CS-3")).toHaveValue(null);
+    expect(dialog.getByText("Waiting for HOD approval")).toBeInTheDocument();
+
+    const absent = dialog.getByRole("checkbox", { name: "CS-1 absent" });
+    fireEvent.click(absent);
+    expect(box("CS-1")).toHaveValue(null);
+    fireEvent.click(absent);
+    expect(box("CS-1")).toHaveValue(12);
+  });
+
+  it("a published result cannot be edited", async () => {
+    fetchResults.mockResolvedValueOnce([{ ...blankSheet, isPublished: true, isComplete: true }]);
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Edit Sample Student" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "View Sample Student" }));
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Edit" })).toBeDisabled();
   });
 
   it("refuses marks above the maximum, and keeps the window open when saving fails", async () => {

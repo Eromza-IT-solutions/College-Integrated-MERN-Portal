@@ -42,7 +42,7 @@ function StatusBadge({ status }) {
   );
 }
 
-export default function EnquiriesInbox({ title = "Student Enquiries" }) {
+export default function EnquiriesInbox() {
   const [searchParams, setSearchParams] = useSearchParams();
   const reference = searchParams.get("ref") || "";
   const [status, setStatus] = useState("");

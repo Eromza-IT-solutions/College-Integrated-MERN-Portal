@@ -124,7 +124,7 @@ export default function TopNavbar({
   notifications = [],
   onMenuClick, // opens the sidebar drawer on mobile
   onProfile,
-  onViewNotices,
+  onMarkRead, // marks every notification as read, which empties the panel
   onLogout,
   onNavigate, // (pageKey) => void, used by the search box
   onOpenNotification, // optional (notification) => void: makes each notification clickable
@@ -226,13 +226,12 @@ export default function TopNavbar({
               </ul>
             )}
             <button
-              onClick={() => {
-                setBellOpen(false);
-                onViewNotices?.();
-              }}
-              className="w-full border-t border-slate-100 px-4 py-3 text-sm font-medium text-[#8b0f1f] hover:bg-slate-50"
+              type="button"
+              onClick={() => onMarkRead?.()}
+              disabled={count === 0}
+              className="w-full border-t border-slate-100 px-4 py-3 text-sm font-medium text-[#8b0f1f] hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
             >
-              View all notices
+              Mark as read
             </button>
           </div>
         )}

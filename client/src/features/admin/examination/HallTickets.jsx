@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Search, Plus, Eye, Pencil, Trash2, ChevronLeft, ChevronRight,
+  Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight,
   ChevronUp, ChevronDown, ArrowUpDown, X, Download, Undo2,
   CheckCircle2, SearchX, Ticket, TicketCheck, Clock, Ban,
-  GraduationCap, RefreshCw, Printer, AlertTriangle, Users,
+  GraduationCap, RefreshCw, AlertTriangle, Users,
 } from "lucide-react";
 
 import { fetchExams, fetchExamTickets, generateHallTickets, updateHallTicket, downloadAdminHallTicketPdf } from "../../../services/adminApi";
@@ -446,9 +446,6 @@ export default function HallTickets() {
               <button type="button" onClick={() => setModal({ type: "generate" })} disabled={!activeExam} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#14234b] to-[#0c1732] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#14234b]/20 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
                 <RefreshCw size={15} /> Generate
               </button>
-              <button type="button" onClick={() => setModal({ type: "generate" })} disabled={!activeExam} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#a30018] to-[#6d000f] px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#8f0014]/25 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-                <Plus size={16} /> Add Tickets
-              </button>
             </div>
           </div>
 
@@ -519,7 +516,7 @@ export default function HallTickets() {
                       <div className="flex justify-end gap-1">
                         <button type="button" onClick={() => setModal({ type: "view", ticket })} aria-label={`View ${ticket.fullName}`} title="View" className="rounded-lg p-2 text-slate-500 transition hover:bg-[#14234b]/10 hover:text-[#14234b]"><Eye size={17} /></button>
                         <button type="button" onClick={() => setModal({ type: "edit", ticket })} aria-label={`Edit ${ticket.fullName}`} title="Edit" className="rounded-lg p-2 text-slate-500 transition hover:bg-[#f2c200]/25 hover:text-[#946500]"><Pencil size={17} /></button>
-                        <button type="button" onClick={() => downloadTicket(ticket)} aria-label={`Download ${ticket.fullName}`} title="Download PDF" className="rounded-lg p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700"><Printer size={17} /></button>
+                        <button type="button" onClick={() => downloadTicket(ticket)} aria-label={`Download ${ticket.fullName}`} title="Download PDF" className="rounded-lg p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700"><Download size={17} /></button>
                         <button type="button" onClick={() => setModal({ type: "delete", ticket })} aria-label={`Delete ${ticket.fullName}`} title="Delete" className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"><Trash2 size={17} /></button>
                       </div>
                     </td>

@@ -54,8 +54,9 @@ it("a submitted exam form shows the student's programme", async () => {
 it("opening a form shows its regular subjects and its backlog papers", async () => {
   await show();
   fireEvent.click(screen.getByRole("button", { name: "View Aman Shaikh" }));
-  expect(screen.getByText("Retail Marketing (MK201)")).toBeTruthy();
-  expect(screen.getByText("Principles of Marketing (MK101, Semester I)")).toBeTruthy();
+  const line = (code) => within(screen.getByRole("dialog")).getByText(code).closest("li").textContent;
+  expect(line("MK201")).toBe("MK201Retail Marketing");
+  expect(line("MK101")).toBe("MK101Principles of Marketing · Semester I");
 });
 
 it("only a submitted form can be reviewed, and approving it records the decision", async () => {

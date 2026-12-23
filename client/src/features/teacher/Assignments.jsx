@@ -60,7 +60,7 @@ export default function Assignments() {
             {assignments.map((a) => {
               const c = CLASSES.find((x) => x.id === a.classId) || EMPTY_CLASS;
               const total = studentsOf(a.classId).length;
-              const done = Object.keys(a.subs).length;
+              const done = Object.values(a.subs).filter((s) => s.on || s.marks !== null).length;
               const graded = Object.values(a.subs).filter((s) => s.marks !== null).length;
               const left = daysLeft(a.due, now);
               return (
@@ -91,9 +91,9 @@ export default function Assignments() {
                 return (
                   <tr key={s.id}>
                     <td><div className="who"><Avatar name={s.name} /><span><b>{s.name}</b><small>{s.roll}</small></span></div></td>
-                    <td>{sub ? <Pill tone="green">Submitted · {fmt(sub.on, { day: "numeric", month: "short" })}</Pill> : <Pill tone="gray">Not submitted</Pill>}</td>
-                    <td>{sub ? <input className="score" inputMode="decimal" aria-label={`Marks for ${s.name}`} value={draft[key] ?? (sub.marks ?? "")} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value.replace(/[^\d.]/g, "") }))} /> : <span className="muted">—</span>}</td>
-                    <td className="r">{sub && <button type="button" className="mini" onClick={() => saveMark(open, s.id)}><Save size={13} /> {sub.marks !== null ? "Update" : "Save"}</button>}</td>
+                    <td>{sub?.on ? <Pill tone="green">Submitted · {fmt(sub.on, { day: "numeric", month: "short" })}</Pill> : <Pill tone={(sub?.marks ?? null) !== null ? "green" : "gray"}>{(sub?.marks ?? null) !== null ? "Marked" : "Not submitted"}</Pill>}</td>
+                    <td><input className="score" inputMode="decimal" aria-label={`Marks for ${s.name}`} value={draft[key] ?? (sub?.marks ?? "")} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value.replace(/[^\d.]/g, "") }))} /></td>
+                    <td className="r"><button type="button" className="mini" onClick={() => saveMark(open, s.id)}><Save size={13} /> {(sub?.marks ?? null) !== null ? "Update" : "Save"}</button></td>
                   </tr>
                 );
               })}

@@ -109,6 +109,21 @@ async function settle(entries) {
   return { out, errors };
 }
 
+/**
+ * Fills the empty Assignment boxes of the Internal Marks page from the marks given on the Assignments page: the average
+ * of the student's marked assignments, out of 10, in steps of half a mark. The teacher can change it; it is stored on save.
+ */
+export function prefillAssignmentMarks({ marks, classes, studentsByClass, assignments }) {
+  const { outOf } = MARK_COMPONENTS.assign;
+  classes.forEach(({ id }) => (studentsByClass[id] || []).forEach((student) => {
+    if (marks[id]?.[student.id]?.assign !== undefined) return;
+    const shares = assignments.filter((a) => a.classId === id && (a.subs[student.id]?.marks ?? null) !== null).map((a) => a.subs[student.id].marks / a.max);
+    if (!shares.length) return;
+    const average = shares.reduce((sum, share) => sum + share, 0) / shares.length;
+    marks[id] = { ...marks[id], [student.id]: { ...marks[id]?.[student.id], assign: String(Math.round(average * outOf * 2) / 2) } };
+  }));
+}
+
 /** Loads the whole teacher workspace. Sections that fail are reported in `errors` (never replaced by sample data). */
 export async function loadTeacherWorkspace(user) {
   const { out, errors } = await settle({
@@ -233,6 +248,8 @@ export async function loadTeacherWorkspace(user) {
     created: day(a.createdAt),
     subs: Object.fromEntries((a.submissions || []).map((s) => [idOf(s.studentId), { on: day(s.submittedAt), marks: s.marks ?? null }])),
   }));
+
+  prefillAssignmentMarks({ marks, classes, studentsByClass, assignments });
 
   const notices = (out.notices?.items || []).map((n) => ({
     id: n.id,

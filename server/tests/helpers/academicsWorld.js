@@ -129,9 +129,17 @@ async function buildWorld() {
   return { deptA, deptB, progA, year, teacher1, teacher2, hodA, hodB, stu1User, stu2User, stu1, stu2, examAdmin, superAdmin, subject1, subject2, slot1, exam, examForm, today };
 }
 
+/** Internal marks a teacher gave and the HOD approved: the result sheet fetches them. */
+function approvedMarks(w, student, subject, obtained, { outOf = 40, component = 'Internal' } = {}) {
+  return Marks.create({
+    studentId: student._id, subjectId: subject._id, programId: w.progA._id, departmentId: w.deptA._id, semester: 1, academicYearId: w.year._id,
+    component, obtained, outOf, enteredByUserId: w.teacher1._id, status: 'approved',
+  });
+}
+
 // "YYYY-MM-DD" me din jodna / ghatana (lecture date banane ke kaam aata hai).
 function shiftDate(dateText, days) {
   return new Date(new Date(`${dateText}T00:00:00Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
 }
 
-export { prepareDatabase, appFor, buildWorld, shiftDate };
+export { prepareDatabase, appFor, buildWorld, shiftDate, approvedMarks };

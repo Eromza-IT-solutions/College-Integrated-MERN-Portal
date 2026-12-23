@@ -214,7 +214,7 @@ export default function StudentLayout() {
   onNavigate={setActivePage}
   onOpenNotification={openNotification}
   onProfile={() => setActivePage("profile")}
-  onViewNotices={() => setActivePage("notices")}
+  onMarkRead={() => notifications.markAllRead().catch(() => {})}
   onLogout={async () => {
     await logout();
     window.location.href = "/login";

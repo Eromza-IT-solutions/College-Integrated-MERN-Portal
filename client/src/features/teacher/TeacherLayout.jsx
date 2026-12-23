@@ -41,7 +41,7 @@ export default function TeacherLayout({ teacher: authTeacher = DEFAULT_TEACHER }
   const workspace = useTeacher();
   const teacher = workspace?.teacher || { name: authTeacher?.name || authTeacher?.fullName };
   // Checked every minute so timetable changes made by the HOD show up without a page reload.
-  const { items: notifications, markRead } = useNotifications({ refreshMs: 60000 });
+  const { items: notifications, markRead, markAllRead } = useNotifications({ refreshMs: 60000 });
   // A notification opens its page (e.g. /teacher/timetable) and is marked read.
   const openNotification = (n) => {
     markRead(n.id).catch(() => {});
@@ -97,7 +97,7 @@ const logout = async () => {
   notifications={notifications}
   searchItems={TEACHER_SEARCH_ITEMS}
   onMenuClick={() => setMenuOpen(true)}
-  onViewNotices={() => navigate("/teacher/notices")}
+  onMarkRead={() => markAllRead().catch(() => {})}
   onLogout={logout}
   onNavigate={(path) => navigate(path)}
   onOpenNotification={openNotification}

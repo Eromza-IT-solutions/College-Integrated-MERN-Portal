@@ -272,9 +272,13 @@ export const GRADING = Object.freeze({
     Object.freeze({ min: 4, grade: 'P' }),
   ]),
   defaultMaxInternal: 40,
+  defaultInternalShare: 0.75, // internal marks when nobody teaches the subject: 30 out of 40
   defaultMaxExternal: 60,
   defaultCredits: 2,
 });
+
+/** Where the internal marks on a result sheet come from (see modules/academics/internalMarks.service.js). */
+export const INTERNAL_MARKS_SOURCE = Object.freeze({ TEACHER: 'teacher', WAITING: 'waiting', DEFAULT: 'default', PREVIOUS: 'previous', MANUAL: 'manual' });
 
 // ---- Teaching: timetable, attendance, teaching plans, internal marks ----
 export const ATTENDANCE_STATUS = Object.freeze({"PRESENT": "present", "ABSENT": "absent", "LEAVE": "leave"});

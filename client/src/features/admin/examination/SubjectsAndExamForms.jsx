@@ -162,6 +162,8 @@ async function loadForms() {
       endDate: toDay(form.decidedAt),
       fee: form.feeAmountPaise != null ? form.feeAmountPaise / 100 : "—",
       decisionNote: form.decisionNote || "",
+      regularList: subjects.filter((s) => !s.isBacklog),
+      backlogList: subjects.filter((s) => s.isBacklog),
       regularSubjects: subjects.filter((s) => !s.isBacklog).map((s) => `${s.name} (${s.code})`).join(", ") || "—",
       backlogPapers: subjects.filter((s) => s.isBacklog).map((s) => `${s.name} (${s.code}, Semester ${romanOf(s.semester)})`).join(", ") || "—",
       status: FORM_STATUS[form.status] || "Draft",
@@ -169,9 +171,28 @@ async function loadForms() {
   });
 }
 
+/* Detail boxes that list subjects: full width, one subject with its code per line. */
+const SUBJECT_LISTS = { regularSubjects: "regularList", backlogPapers: "backlogList" };
+
 /* -------------------------------------------------------
    REUSABLE COMPONENTS
 ------------------------------------------------------- */
+
+function SubjectList({ subjects }) {
+  return (
+    <ul className="mt-2 space-y-2">
+      {subjects.map((s) => (
+        <li key={s.subjectId || s.code} className="flex min-w-0 items-start gap-3 text-sm">
+          <span className="w-28 shrink-0 break-words font-bold text-[#14234b]">{s.code || "—"}</span>
+          <span className="min-w-0 break-words text-slate-600">
+            {s.name}
+            {s.isBacklog && s.semester ? <span className="text-slate-400"> · Semester {romanOf(s.semester)}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function StatusBadge({ status }) {
   const label = status || "Draft";
@@ -1229,17 +1250,24 @@ export default function SubjectsAndExamForms() {
 
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[[`${config.singular} ID`, "_id"], ...config.details].map(
-                ([label, key]) => (
-                  <div key={label} className="min-w-0 rounded-xl bg-slate-50 p-3">
-                    <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                      {label}
-                    </p>
+                ([label, key]) => {
+                  const subjects = modal.record[SUBJECT_LISTS[key]] || [];
+                  return (
+                    <div key={label} className={`min-w-0 rounded-xl bg-slate-50 p-3 ${SUBJECT_LISTS[key] ? "sm:col-span-3" : ""}`}>
+                      <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                        {label}
+                      </p>
 
-                    <p className="mt-1 break-words text-sm font-bold text-[#14234b]">
-                      {displayValue(key, modal.record[key])}
-                    </p>
-                  </div>
-                )
+                      {subjects.length > 0 ? (
+                        <SubjectList subjects={subjects} />
+                      ) : (
+                        <p className="mt-1 break-words text-sm font-bold text-[#14234b]">
+                          {displayValue(key, modal.record[key])}
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
               )}
             </div>
 

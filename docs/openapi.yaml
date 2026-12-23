@@ -1330,6 +1330,14 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
         default: { $ref: '#/components/responses/DefaultError' }
+  /results/{id}/internal-marks:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Results]
+      summary: Internal marks of the sheet's subjects, fetched from the teachers
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        default: { $ref: '#/components/responses/DefaultError' }
   /results/{id}/marks:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     put:
@@ -1808,7 +1816,7 @@ paths:
         schema: { type: string }
     put:
       tags: [Staff]
-      summary: Grade a submission
+      summary: Give a student of the class marks for an assignment
       requestBody: { $ref: '#/components/requestBodies/Object' }
       responses:
         '200': { $ref: '#/components/responses/Ok' }

@@ -8,8 +8,8 @@ import { useNotifications } from "../../hooks/useNotifications";
 // button design; without it the default button below is used.
 export default function NotificationBell({ renderTrigger }) {
   const [open, setOpen] = useState(false);
-  // The signed-in user's own notifications (GET /notifications); "Mark all as read" is saved on the server.
-  const feed = useNotifications({ unreadOnly: false });
+  // The signed-in user's unread notifications (GET /notifications). "Mark as read" is saved on the server and empties the panel.
+  const feed = useNotifications();
   const notifications = feed.items.slice(0, 8).map((item) => ({ id: item.id, title: item.title, detail: item.message, time: item.time, unread: !item.read, link: item.link }));
   const navigate = useNavigate();
   const menuRef = useRef(null);
@@ -78,6 +78,9 @@ export default function NotificationBell({ renderTrigger }) {
           </div>
 
           <div className="max-h-80 overflow-y-auto">
+            {notifications.length === 0 && (
+              <p className="px-4 py-6 text-center text-xs text-eromza-muted">You&apos;re all caught up.</p>
+            )}
             {notifications.map((item) => (
               <div
                 key={item.id}
@@ -114,7 +117,7 @@ export default function NotificationBell({ renderTrigger }) {
             className="flex w-full items-center justify-center gap-2 border-t border-eromza-border px-4 py-2.5 text-xs font-medium text-eromza-accent transition hover:bg-eromza-bg disabled:cursor-not-allowed disabled:text-eromza-subtle"
           >
             <CheckCheck size={14} />
-            Mark all as read
+            Mark as read
           </button>
         </div>
       ) : null}
